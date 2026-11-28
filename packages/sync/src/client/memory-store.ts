@@ -36,8 +36,15 @@ export class MemorySyncStore implements SyncStore {
     this.records.clear();
   }
 
+  /** Queued records keep their place; the rest join the back of the queue, oldest change first. */
   async markAllPending(): Promise<void> {
-    for (const entry of this.records.values()) entry.pending = true;
+    const waiting = [...this.records.values()]
+      .filter((e) => !e.pending)
+      .sort((a, b) => a.record.updated_at - b.record.updated_at);
+    for (const entry of waiting) {
+      entry.pending = true;
+      entry.order = this.order++;
+    }
   }
 
   /** Test helper: every record, with its pending flag. */

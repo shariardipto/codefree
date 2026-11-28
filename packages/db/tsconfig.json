@@ -1,5 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["node", "@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"] },
-  "include": ["src", "test", "scripts", "*.ts"]
+  "compilerOptions": {
+    "types": ["node", "@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]
+  },
+  "include": ["src", "test", "scripts", "*.ts"],
+  "exclude": ["test/**/*.bun.ts"]
 }

@@ -30,3 +30,4 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm --filter @codefree/crypto test:bun
+      - run: pnpm --filter @codefree/db test:bun

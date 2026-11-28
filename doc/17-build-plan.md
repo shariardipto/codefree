@@ -163,7 +163,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
   - **SyncHub:** notify, using hibernation.
 - **Done:** sync tests pass on both runtimes, plus a two-client conflict test.
 
-### P1-05 [ ] packages/db client schema
+### P1-05 [x] packages/db client schema
 
 - **Read:** 08-data-api (client tables).
 - **Make:** the client schema and migrations (bun:sqlite), plus a matching IndexedDB store for the web app.

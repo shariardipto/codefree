@@ -7,22 +7,27 @@
   "exports": {
     ".": "./src/index.ts",
     "./server": "./src/server/schema.ts",
+    "./client": "./src/client/index.ts",
     "./node": "./src/node.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
     "gen:auth": "auth generate --config scripts/auth-schema.config.ts --output src/server/auth-schema.ts --yes",
-    "gen:migration": "drizzle-kit generate"
+    "gen:migration": "drizzle-kit generate",
+    "gen:migration:client": "drizzle-kit generate --config drizzle.client.config.ts",
+    "test:bun": "npx -y bun@1.4.5 test/client.bun.ts"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4"
   },
   "devDependencies": {
     "@types/better-sqlite3": "9.6.0",
+    "@vitest/browser-playwright": "5.1.2",
     "auth": "1.7.28",
     "better-auth": "1.7.28",
     "better-sqlite3": "13.2.0",
-    "drizzle-kit": "0.31.11"
+    "drizzle-kit": "0.31.11",
+    "playwright": "1.65.1"
   }
 }

@@ -17,8 +17,10 @@ export {
   TransportError,
 } from './client/engine.js';
 export { HttpSyncTransport, type HttpSyncTransportOptions } from './client/http.js';
+export { IndexedDbSyncStore } from './client/idb-store.js';
 export { LiveClient, type LiveClientOptions, type LiveSocket } from './client/live.js';
 export { MemorySyncStore } from './client/memory-store.js';
+export { SqliteSyncStore } from './client/sqlite-store.js';
 export { newerThan, type Versioned } from './conflict.js';
 export {
   LiveMessage,

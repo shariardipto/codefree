@@ -3,7 +3,9 @@
 There are two schemas in packages/db:
 
 - `server/`: D1 or a SQLite file.
-- `client/`: local SQLite. The web app mirrors it in IndexedDB.
+- `client/`: local SQLite (bun:sqlite in the CLI; migrations in `migrations/client`). The web app keeps the same rows in IndexedDB (`client/idb.ts`, no library), without the CLI-only tables (local_token, chat, chat_message), plus playground_history.
+
+The sync engine stores `sync_record` and `outbox` through a `SyncStore` (memory, SQLite and IndexedDB, all passing one contract suite). The other client tables are the readable projection, rebuilt from records once the vault is unlocked.
 
 ## Server tables
 
@@ -38,14 +40,15 @@ Generate the Better Auth tables with its CLI, and keep them in the Drizzle schem
 
 | Table | Purpose | Synced as |
 | --- | --- | --- |
-| meta | device_id, server URL, user_id, last_rev, vault state | Not synced |
+| meta | Key/value: device_id, server URL, user_id, last_rev, vault state | Not synced |
+| sync_record | item_id, updated_at, deleted, ciphertext (base64url), device_id: the synced items exactly as on the wire. The kind is inside the ciphertext | (is the sync layer) |
 | connection | Provider ID or custom URL, label, enabled models, discovery results, health | connection |
-| credential | connection_id, secret (encrypted at rest with the vault key or the local master key), hint, health, monthly budget | credential |
+| credential | connection_id, secret_enc (encrypted at rest), key_source (vault \| local), hint, health, monthly budget | credential |
 | profile, profile_model | Name, mode, strategy, filters. Ordered models with weights | profile |
 | model_alias | Name → profile or model | alias |
 | setting | Routing, agent and client preferences | routing, agent_settings, preference |
 | mcp_server | MCP configs without machine paths | mcp_server |
-| outbox | item_id, op, updated_at, attempts | Not synced |
+| outbox | item_id, seq: pending local changes, oldest first. Deleting a record clears its entry | Not synced |
 | local_token | cfk hash, tool, profile, scopes, created, expires, last_used, revoked | Not synced |
 | router_state | Snapshot of penalties, cooldowns and quotas | Not synced |
 | usage_log | One row per attempt: time, tool, provider, model, tokens, cost, latency, error class | Not synced |
