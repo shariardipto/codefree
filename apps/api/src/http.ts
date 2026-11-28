@@ -104,14 +104,3 @@ export function auditQuery(
     meta: entry.meta ?? null,
   });
 }
-
-type Query = PromiseLike<unknown>;
-
-/** Runs statements as one D1 batch when the driver has batch(), otherwise one after another (better-sqlite3). */
-export async function runBatch(db: ServerDb, queries: [Query, ...Query[]]): Promise<unknown[]> {
-  const batch = (db as { batch?: (q: Query[]) => Promise<unknown[]> }).batch;
-  if (typeof batch === 'function') return batch.call(db, queries);
-  const results: unknown[] = [];
-  for (const query of queries) results.push(await query);
-  return results;
-}

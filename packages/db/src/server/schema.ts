@@ -92,6 +92,9 @@ export const syncCounter = sqliteTable('sync_counter', {
   bytes: integer('bytes').notNull().default(0),
   /** Tombstones up to this rev were purged; a client syncing from an older rev must resync from 0. */
   purgedRev: integer('purged_rev').notNull().default(0),
+  /** Pushes in the current hour (doc/05, quotas). Kept on this row because every push writes it anyway. */
+  pushWindowStart: integer('push_window_start').notNull().default(0),
+  pushes: integer('pushes').notNull().default(0),
 });
 
 /**

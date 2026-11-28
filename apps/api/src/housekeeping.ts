@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The daily housekeeping job (doc/09-hosting.md, what runs where): purges what the retention rules say has expired.
 // Runs from the Worker's cron trigger, or a daily timer in the Node server.
-import { purgeCountersQuery, type ServerDb, serverSchema as s } from '@codefree/db';
+import { purgeCountersQuery, runAtomic, type ServerDb, serverSchema as s } from '@codefree/db';
 import { and, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
-import { runBatch } from './http.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Revoked or orphaned device rows stay this long, so the device list can explain recent changes. */
@@ -14,7 +13,7 @@ const SHORT_RETENTION_MS = 2 * DAY;
 export async function runHousekeeping(db: ServerDb, now: number): Promise<void> {
   const tombstoneCutoff = now - s.TOMBSTONE_RETENTION_MS;
   const oldTombstone = and(eq(s.syncItem.deleted, true), lt(s.syncItem.updatedAt, tombstoneCutoff));
-  await runBatch(db, [
+  await runAtomic(db, [
     // Record the purge point first, so clients that synced before it know to resync from 0.
     db
       .update(s.syncCounter)

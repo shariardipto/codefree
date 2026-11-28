@@ -9,4 +9,5 @@ export * as serverSchema from './server/schema.js';
 // biome-ignore lint/suspicious/noExplicitAny: the run-result type differs per driver.
 export type ServerDb = BaseSQLiteDatabase<'sync' | 'async', any, typeof schema>;
 
+export { runAtomic } from './server/atomic.js';
 export { bumpCounter, bumpCounterQuery, purgeCountersQuery, windowStartOf } from './server/counters.js';

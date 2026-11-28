@@ -15,6 +15,13 @@
       "when": 1795904098768,
       "tag": "0001_quotas",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795904864773,
+      "tag": "0002_push_window",
+      "breakpoints": true
     }
   ]
 }

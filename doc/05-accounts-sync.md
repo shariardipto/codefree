@@ -73,7 +73,10 @@
 
 - The last write wins per item, by `updated_at`. A tie goes to the higher `device_id`.
 - If a push is older than the stored item, the server returns `stale` with the current item, and the client keeps the server copy.
-- **Outbox:** clients push from it and clear entries when they're acknowledged.
+- **Enforced in the write:** the upsert only overwrites when the incoming item wins. So two pushes racing for the same item can never store the older one, and revisions come from the counter inside the same batch (`packages/sync/src/server/push.ts`).
+- **Clock skew:** an item may claim to be at most 1 h in the future. Anything later is refused as `invalid_request`.
+- **Outbox:** clients push from it and clear entries when they're acknowledged. If a record changed again while its push was in flight, it stays in the outbox. A push doesn't advance the client's `last_rev`; the next pull brings the client's own items back, harmlessly.
+- **Engine:** `SyncEngine` in packages/sync owns the merge rule. Stores only get and put records, so the SQLite, IndexedDB and memory stores can't diverge.
 - **Restore case:** if the server's `rev` is lower than the client's last known one, the client re-pushes its newer local items.
 - **Tombstones** are purged after 30 days.
 
@@ -87,6 +90,7 @@
 **Failures:**
 
 - On a network error, 429 or 5xx, back off from 2 s up to 10 min with jitter, and show "Sync paused".
+- On 401 or 403, or any other 4xx such as `quota_exceeded`, stop and tell the user. Retrying can't help.
 - On `429 daily_quota`, wait until `Retry-After` (00:00 UTC).
 
 **Signing in after using local mode:**

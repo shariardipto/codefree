@@ -79,7 +79,7 @@ The agent engine stores its sessions in the client SQLite database.
 | PUT /api/v1/vault | sync | `{key_version, previous_key_version, kdf, wrap_passphrase, wrap_recovery}`. Create: previous null and version 1. Rewrap: the same version. Rotate: version + 1, web only. A mismatch with the stored version returns 409 `stale_vault` |
 | POST /api/v1/vault/reset | account (web) | `{confirm: <account email>}`. Deletes the items and the vault, and sets a purge point so every device resyncs (pull `reset: true`) |
 | GET /api/v1/sync/pull?since=&limit= | sync | `{rev, items[], more, reset}`. Items are `{item_id, rev, updated_at, deleted, ciphertext (base64url) \| null, device_id}` |
-| POST /api/v1/sync/push | sync | Up to 50 items |
+| POST /api/v1/sync/push | sync | `{items: [{item_id, updated_at, deleted, ciphertext \| null}]}`: up to 50, each item_id once, ciphertext null exactly for deletions. Returns `{rev, results: [{item_id, status: ok, rev} \| {item_id, status: stale, current}]}` |
 | GET /api/v1/sync/live | sync | WebSocket to SyncHub |
 
 Error body: `{ "error": { "code", "message", "retry_after"? } }`

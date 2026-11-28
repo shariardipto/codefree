@@ -177,6 +177,58 @@ export function accountSuite(runtime: string, h: () => Harness) {
       });
     });
 
+    it('pushes and pulls encrypted items over HTTP, with validation and stale answers', async () => {
+      const db = h().db();
+      await seedUser(db, 'u10', 'sync@example.com');
+      await seedSession(db, 'u10', 'cli', 'tok-cli-10');
+      await seedSession(db, 'u10', 'web', 'tok-web-10');
+      const item = (n: number, updated_at: number, ciphertext: string | null = 'AQID') => ({
+        item_id: itemId(100 + n),
+        updated_at,
+        deleted: ciphertext === null,
+        ciphertext,
+      });
+      const push = (token: string, items: unknown[]) => call('POST', '/api/v1/sync/push', token, { items });
+
+      const first = await push('tok-cli-10', [item(1, 10), item(2, 10)]);
+      expect(first.status).toBe(200);
+      expect(await first.json()).toMatchObject({
+        rev: 2,
+        results: [
+          { status: 'ok', rev: 1 },
+          { status: 'ok', rev: 2 },
+        ],
+      });
+      const stale = await push('tok-web-10', [item(1, 5, 'BAUG')]);
+      expect(await stale.json()).toMatchObject({
+        results: [{ status: 'stale', current: { updated_at: 10, ciphertext: 'AQID' } }],
+      });
+
+      const pulled = await call('GET', '/api/v1/sync/pull?since=1&limit=10', 'tok-web-10');
+      expect(await pulled.json()).toMatchObject({
+        rev: 2,
+        more: false,
+        reset: false,
+        items: [{ rev: 2, device_id: 'device-tok-cli-10' }],
+      });
+
+      const badDelete = await push('tok-cli-10', [{ ...item(3, 10), deleted: true }]);
+      expect(badDelete.status).toBe(400);
+      expect(await badDelete.json()).toMatchObject({
+        error: { message: expect.stringContaining('ciphertext') },
+      });
+      expect(
+        (
+          await push(
+            'tok-cli-10',
+            Array.from({ length: 51 }, (_, n) => item(10 + n, 1)),
+          )
+        ).status,
+      ).toBe(400);
+      expect((await push('tok-cli-10', [item(4, 1), item(4, 2)])).status).toBe(400);
+      expect((await call('GET', '/api/v1/sync/pull?limit=500', 'tok-cli-10')).status).toBe(400);
+    });
+
     it('housekeeping purges what has expired and records the tombstone purge point', async () => {
       const db = h().db();
       const now = Date.parse('2026-12-31T03:17:00Z');

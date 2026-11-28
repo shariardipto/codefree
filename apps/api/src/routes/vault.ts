@@ -2,13 +2,13 @@
 // The vault record (doc/06-crypto.md; doc/08-data-api.md, vault): KDF parameters and two key wraps. The server
 // stores them as opaque text and never sees the vault key (R2).
 import { assertKdfParams } from '@codefree/crypto/params';
-import { serverSchema as s } from '@codefree/db';
+import { runAtomic, serverSchema as s } from '@codefree/db';
 import { Base64Url, CodefreeError } from '@codefree/shared';
 import { counterOf } from '@codefree/sync/server';
 import { and, eq } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { type AppEnv, auditQuery, jsonBody, nowOf, requireCaller, runBatch } from '../http.js';
+import { type AppEnv, auditQuery, jsonBody, nowOf, requireCaller } from '../http.js';
 import { Confirm, sameEmail } from './account.js';
 
 const KeyVersion = z.number().int().min(1).max(1_000_000);
@@ -115,7 +115,7 @@ export function vaultRoutes(app: Hono<AppEnv>): void {
     const userId = caller.user.id;
     const now = nowOf(c);
     const rev = (await counterOf(db, userId)).rev + 1;
-    await runBatch(db, [
+    await runAtomic(db, [
       db.delete(s.syncItem).where(eq(s.syncItem.userId, userId)),
       db.delete(s.vaultKey).where(eq(s.vaultKey.userId, userId)),
       db

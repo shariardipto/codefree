@@ -20,7 +20,7 @@ export function toWireItem(row: ItemRow): WireItem {
 
 export async function counterOf(db: ServerDb, userId: string) {
   const [row] = await db.select().from(s.syncCounter).where(eq(s.syncCounter.userId, userId)).limit(1);
-  return row ?? { userId, rev: 0, items: 0, bytes: 0, purgedRev: 0 };
+  return row ?? { userId, rev: 0, items: 0, bytes: 0, purgedRev: 0, pushWindowStart: 0, pushes: 0 };
 }
 
 /** Changes after `since`, oldest first, at most `limit` (one indexed range read). */

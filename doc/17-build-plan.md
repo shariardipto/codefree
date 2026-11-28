@@ -154,7 +154,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
   - the daily housekeeping cron: a `scheduled()` handler, and the trigger in deploy/wrangler.jsonc (left out until then)
 - **Done:** API tests pass on both runtimes.
 
-### P1-04 [ ] packages/sync (review)
+### P1-04 [x] packages/sync (review)
 
 - **Read:** 05-accounts-sync (sync); 06-crypto (formats).
 - **Make:**
@@ -243,6 +243,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
 - **Read:** 09-hosting (CI/CD, discovery); 16-operations (backups, monitoring).
 - **Make:**
   - `deploy.yml`, `uptime.yml`, `quota-watch.yml`
+  - the in-process live hub for the Docker server (until then, self-hosted clients sync on start, on focus and after their own pushes)
   - `ops/endpoints.json`
   - `ops/backup` and `ops/restore/verify.ts`
   - a docs note on setting up the private backups repo
