@@ -5,7 +5,6 @@ Resolve each question in the phase listed. Move the answer into the doc it belon
 | # | Question | How to resolve | Phase |
 | --- | --- | --- | --- |
 | Q1 | Google sign-in works on workers.dev while the app is in Testing (checked 2026-11-29). Can it be published for everyone? Brand verification may need the domain verified in Search Console | Try before Gate B (Audience → Publish app). If refused, Google stays test-users-only until there's a domain | 1 |
-| Q4 | Is the Workers rate-limit binding available on the Free plan? | Check the docs and test it in P1-03, which builds the rate limiter. If not, use a DO counter plus an IP-hash counter | 0 |
 | Q5 | Are static assets still served after the daily Worker limit is hit? | Test on a spare free account | 1 |
 | Q6 | Which providers allow CORS, and which headers do they need? | Probe in catalog.yml and record the results in the manifests | 1 |
 | Q7 | Does the models.dev data license allow bundling it? | Read the license. If not, fetch at build time and keep only the facts | 1 |

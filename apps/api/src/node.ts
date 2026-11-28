@@ -4,6 +4,7 @@
 import { CLIENT_IP_HEADER, createAuth, type OAuthApp } from '@codefree/auth';
 import { serverSchema } from '@codefree/db';
 import { serverMigrationsDir } from '@codefree/db/node';
+import { MemoryRateLimiter, systemClock } from '@codefree/platform';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
@@ -17,6 +18,7 @@ export interface NodeConfig {
   baseURL: string;
   google?: OAuthApp | undefined;
   github?: OAuthApp | undefined;
+  now?: () => number;
 }
 
 export function createNodeDeps(config: NodeConfig): AppDeps & { close(): void } {
@@ -36,6 +38,9 @@ export function createNodeDeps(config: NodeConfig): AppDeps & { close(): void } 
       // entry.node.ts sets this from the socket or the operator's proxy header, after dropping any client copy.
       clientIpHeader: CLIENT_IP_HEADER,
     }),
+    // One process, so an in-memory limiter is exact here.
+    rateLimiter: new MemoryRateLimiter(config.now ? { now: config.now } : systemClock),
+    ...(config.now ? { now: config.now } : {}),
     close: () => sqlite.close(),
   };
 }

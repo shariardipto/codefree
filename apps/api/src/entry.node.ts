@@ -4,6 +4,7 @@ import { clientIpFromProxyHeader, withClientIp } from '@codefree/auth';
 import { type Http2Bindings, type HttpBindings, serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createApp } from './app.js';
+import { runHousekeeping } from './housekeeping.js';
 import { createNodeDeps } from './node.js';
 
 const env = process.env;
@@ -44,6 +45,13 @@ serve({
   port,
 });
 console.log(`codefree api listening on :${port}`);
+
+// Daily housekeeping, the Node counterpart of the Worker's cron trigger.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const housekeeping = () =>
+  runHousekeeping(deps.db, Date.now()).catch((err: unknown) => console.error('housekeeping failed', err));
+setTimeout(housekeeping, 60_000).unref();
+setInterval(housekeeping, DAY_MS).unref();
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {

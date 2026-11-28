@@ -19,6 +19,7 @@ export default defineConfig({
               compatibilityDate: WORKERD_COMPATIBILITY_DATE,
               d1Databases: ['DB'],
               durableObjects: { SYNC_HUB: 'SyncHub' },
+              ratelimits: { RL_PULL: { namespace_id: '1001', simple: { limit: 20, period: 60 as const } } },
               bindings: {
                 TEST_MIGRATIONS: await readD1Migrations(migrations),
                 BETTER_AUTH_SECRET: 'test-secret-0123456789-0123456789-0123456789',

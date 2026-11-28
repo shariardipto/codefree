@@ -10,12 +10,12 @@ export interface Harness {
   db(): ServerDb;
 }
 
-const req = (path: string, init: RequestInit = {}) =>
+export const req = (path: string, init: RequestInit = {}) =>
   new Request(`${ORIGIN}${path}`, {
     ...init,
     headers: { origin: ORIGIN, ...(init.headers as Record<string, string>) },
   });
-const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+export const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
   req(path, {
     method: 'POST',
     body: JSON.stringify(body),
@@ -95,6 +95,11 @@ export function apiSuite(runtime: string, h: () => Harness) {
       expect(await res.json()).toEqual({
         user: { id: 'u1', email: 'ada@example.com', name: 'Ada', image: null },
         providers: ['github'],
+        quota: {
+          items: { used: 0, limit: 300 },
+          bytes: { used: 0, limit: 262_144 },
+          devices: { used: 2, limit: 10 },
+        },
       });
       const cli = await h().fetch(req('/api/v1/me', { headers: { authorization: 'Bearer tok-cli-1' } }));
       expect(cli.status).toBe(403);
@@ -171,7 +176,7 @@ export function apiSuite(runtime: string, h: () => Harness) {
   });
 }
 
-async function seedUser(db: ServerDb, id: string, email: string) {
+export async function seedUser(db: ServerDb, id: string, email: string) {
   const now = new Date();
   await db
     .insert(s.user)
@@ -179,7 +184,7 @@ async function seedUser(db: ServerDb, id: string, email: string) {
 }
 
 /** A session plus its device row, as sign-in would create them. */
-async function seedSession(db: ServerDb, userId: string, kind: 'web' | 'cli', token: string) {
+export async function seedSession(db: ServerDb, userId: string, kind: 'web' | 'cli', token: string) {
   const now = Date.now();
   await db.insert(s.session).values({
     id: `session-${token}`,

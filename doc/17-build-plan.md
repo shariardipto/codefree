@@ -145,7 +145,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
   - client IP for rate limits: trust `cf-connecting-ip` on Workers, and on Node only a header the operator names (today `x-forwarded-for` is trusted, so it can be spoofed, and without a proxy every client shares one bucket)
 - **Done:** auth tests pass on both runtimes.
 
-### P1-03 [ ] apps/api account endpoints (review)
+### P1-03 [x] apps/api account endpoints (review)
 
 - **Read:** 08-data-api (API table, errors); 05-accounts-sync (quotas).
 - **Make:**

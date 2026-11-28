@@ -5,13 +5,14 @@ import { serverSchema } from '@codefree/db';
 import { drizzle } from 'drizzle-orm/d1';
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src/entry.worker.js';
-import { apiSuite } from './api.suite.js';
+import { accountSuite } from './account.suite.js';
+import { apiSuite, type Harness } from './api.suite.js';
 
 beforeEach(async () => {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
 });
 
-apiSuite('workerd', () => ({
+const harness = (): Harness => ({
   fetch: async (request) => {
     const ctx = createExecutionContext();
     const res = await worker.fetch(request, env, ctx);
@@ -19,7 +20,9 @@ apiSuite('workerd', () => ({
     return res;
   },
   db: () => drizzle(env.DB, { schema: serverSchema }),
-}));
+});
+apiSuite('workerd', harness);
+accountSuite('workerd', harness);
 
 function nextMessage(ws: WebSocket, timeoutMs = 2000): Promise<string | 'timeout'> {
   return new Promise((resolve) => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Better Auth configuration (doc/05-accounts-sync.md). REVIEW REQUIRED.
 // packages/db/scripts/auth-schema.config.ts must list the same plugins and user fields.
-import { type ServerDb, serverSchema } from '@codefree/db';
+import { bumpCounter, type ServerDb, serverSchema } from '@codefree/db';
 import { DEFAULT_QUOTAS, type DeviceKind } from '@codefree/shared';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -14,6 +14,7 @@ import { activeDeviceCount, createDeviceRow, DEVICE_NAME_HEADER, describeDevice 
 export const CLI_CLIENT_ID = 'codefree-cli';
 
 const DAY_SECONDS = 24 * 60 * 60;
+const DAY_MS = DAY_SECONDS * 1000;
 
 export interface OAuthApp {
   clientId: string;
@@ -31,6 +32,8 @@ export interface AuthConfig {
   clientIpHeader: string;
   /** Device cap per account (doc/05, quotas). */
   maxDevices?: number;
+  /** New accounts per client IP per UTC day (doc/05, quotas). */
+  maxSignupsPerIpPerDay?: number;
   now?: () => number;
 }
 
@@ -40,6 +43,21 @@ function kindFromEndpoint(path: string | undefined): DeviceKind | undefined {
   if (path === '/device/token') return 'cli';
   if (path.startsWith('/callback/') || path === '/sign-in/social') return 'web';
   return undefined;
+}
+
+/** Counter key for sign-ups from one IP: an HMAC, so raw addresses are never stored. */
+async function signupKey(secret: string, ip: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const mac = new Uint8Array(
+    await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`signup-ip:${ip}`)),
+  );
+  return `signup:${Array.from(mac.slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
 export const tooManyDevices = (max: number) =>
@@ -54,6 +72,7 @@ interface HookContext {
 export function createAuth(config: AuthConfig) {
   const now = config.now ?? Date.now;
   const maxDevices = config.maxDevices ?? DEFAULT_QUOTAS.devicesPerUser;
+  const maxSignups = config.maxSignupsPerIpPerDay ?? DEFAULT_QUOTAS.newAccountsPerIpPerDay;
 
   return betterAuth({
     database: drizzleAdapter(config.db, {
@@ -91,6 +110,22 @@ export function createAuth(config: AuthConfig) {
     },
     advanced: { ipAddress: { ipAddressHeaders: [config.clientIpHeader] } },
     databaseHooks: {
+      user: {
+        create: {
+          before: async (_user, ctx) => {
+            const context = ctx as HookContext | null;
+            const ip = (context?.headers ?? context?.request?.headers)?.get(config.clientIpHeader)?.trim();
+            if (!ip) return;
+            const count = await bumpCounter(config.db, await signupKey(config.secret, ip), DAY_MS, now());
+            if (count > maxSignups) {
+              throw new APIError('TOO_MANY_REQUESTS', {
+                message: 'Too many new accounts from this network today. Try again tomorrow.',
+                code: 'daily_quota',
+              });
+            }
+          },
+        },
+      },
       session: {
         create: {
           // Browsers always get in (the web is where devices are managed); other devices respect the cap.

@@ -8,3 +8,5 @@ export * as serverSchema from './server/schema.js';
 /** Drizzle handle for the server schema. D1 is async, better-sqlite3 is sync; both are awaitable. */
 // biome-ignore lint/suspicious/noExplicitAny: the run-result type differs per driver.
 export type ServerDb = BaseSQLiteDatabase<'sync' | 'async', any, typeof schema>;
+
+export { bumpCounter, bumpCounterQuery, purgeCountersQuery, windowStartOf } from './server/counters.js';

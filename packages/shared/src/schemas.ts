@@ -38,7 +38,8 @@ export const DEFAULT_QUOTAS = {
   storageBytesPerUser: 256 * 1024,
   devicesPerUser: 10,
   pushesPerUserPerHour: 120,
-  pullsPerUserPerHour: 240,
+  /** Burst limit through the platform rate limiter (Q4: per minute, not per hour). */
+  pullsPerUserPerMinute: 20,
   newAccountsPerIpPerDay: 5,
   maxItemsPerPush: 50,
   maxItemsPerPull: 200,

@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: Apache-2.0
+// What every route shares: dependencies, the caller check, JSON bodies, rate limits and the audit log.
+import {
+  type Auth,
+  authenticate,
+  type Caller,
+  LAST_SEEN_INTERVAL_MS,
+  type Permission,
+  touchDevice,
+} from '@codefree/auth';
+import { type ServerDb, serverSchema as s } from '@codefree/db';
+import type { LiveHub, RateLimiter } from '@codefree/platform';
+import { CodefreeError, DEFAULT_QUOTAS } from '@codefree/shared';
+import type { Context } from 'hono';
+import type { z } from 'zod';
+
+export interface AppDeps {
+  auth: Auth;
+  db: ServerDb;
+  /** Burst limits for pulls and bootstraps: the Workers binding when hosted, in memory in Docker. */
+  rateLimiter: RateLimiter;
+  /** Live "something changed" channel; the Node hub lands with sync. */
+  liveHub?: LiveHub | undefined;
+  now?: () => number;
+}
+
+export type AppEnv = { Bindings: object; Variables: { deps: AppDeps } };
+export type AppContext = Context<AppEnv>;
+
+export const nowOf = (c: AppContext): number => (c.var.deps.now ?? Date.now)();
+
+/** The signed-in caller, holding `permission` if one is given. Records device activity at most hourly. */
+export async function requireCaller(c: AppContext, permission?: Permission): Promise<Caller> {
+  const { auth, db } = c.var.deps;
+  const caller = await authenticate(auth, db, c.req.raw.headers);
+  if (!caller) throw new CodefreeError('unauthorized', 'Sign in first.');
+  if (caller.user.blocked) throw new CodefreeError('forbidden', 'This account is blocked.');
+  if (permission && !caller.permissions.has(permission)) {
+    throw new CodefreeError('forbidden', 'Only a web session can do this. Use the Codefree web app.');
+  }
+  const now = nowOf(c);
+  if (caller.device && caller.device.lastSeenAt < now - LAST_SEEN_INTERVAL_MS) {
+    await touchDevice(db, caller.device.id, now);
+  }
+  return caller;
+}
+
+/** Parses a JSON body; a failure names the field (doc/08, errors). */
+export async function jsonBody<T extends z.ZodType>(c: AppContext, schema: T): Promise<z.infer<T>> {
+  let raw: unknown;
+  try {
+    raw = await c.req.json();
+  } catch {
+    throw new CodefreeError('invalid_request', 'The body must be JSON.');
+  }
+  return parsed(schema, raw);
+}
+
+export function parsed<T extends z.ZodType>(schema: T, raw: unknown): z.infer<T> {
+  const result = schema.safeParse(raw);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    const field = issue?.path.join('.') || 'body';
+    throw new CodefreeError('invalid_request', `${field}: ${issue?.message ?? 'invalid'}`);
+  }
+  return result.data;
+}
+
+/** Pulls and bootstraps: a per-user burst limit (doc/05, quotas; Q4). */
+export const PULL_WINDOW_SECONDS = 60;
+
+export async function limitPulls(c: AppContext, userId: string): Promise<void> {
+  const result = await c.var.deps.rateLimiter.hit(
+    `pull:${userId}`,
+    DEFAULT_QUOTAS.pullsPerUserPerMinute,
+    PULL_WINDOW_SECONDS,
+  );
+  if (!result.allowed) {
+    throw new CodefreeError('rate_limited', 'Too many sync requests. Wait a moment.', {
+      retryAfter: Math.max(1, result.retryAfterSeconds),
+    });
+  }
+}
+
+export type AuditAction =
+  | 'device.rename'
+  | 'device.revoke'
+  | 'vault.create'
+  | 'vault.rewrap'
+  | 'vault.rotate'
+  | 'vault.reset';
+
+/** One audit row (doc/08: kept 90 days, never secrets). */
+export function auditQuery(
+  db: ServerDb,
+  entry: { userId: string; action: AuditAction; deviceId?: string | undefined; meta?: object; now: number },
+) {
+  return db.insert(s.auditLog).values({
+    id: crypto.randomUUID(),
+    userId: entry.userId,
+    action: entry.action,
+    deviceId: entry.deviceId ?? null,
+    createdAt: entry.now,
+    meta: entry.meta ?? null,
+  });
+}
+
+type Query = PromiseLike<unknown>;
+
+/** Runs statements as one D1 batch when the driver has batch(), otherwise one after another (better-sqlite3). */
+export async function runBatch(db: ServerDb, queries: [Query, ...Query[]]): Promise<unknown[]> {
+  const batch = (db as { batch?: (q: Query[]) => Promise<unknown[]> }).batch;
+  if (typeof batch === 'function') return batch.call(db, queries);
+  const results: unknown[] = [];
+  for (const query of queries) results.push(await query);
+  return results;
+}

@@ -131,3 +131,6 @@ export const webRandom: Random = {
 };
 
 export const systemClock: Clock = { now: () => Date.now() };
+
+/** Fixed-window limiter in memory: exact within one process (Node), per isolate on Workers. */
+export { MemoryRateLimiter } from './testing/index.js';

@@ -3,6 +3,7 @@
 import { eq } from 'drizzle-orm';
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 import { expect } from 'vitest';
+import { bumpCounter, purgeCountersQuery } from '../src/server/counters.js';
 import * as s from '../src/server/schema.js';
 
 // biome-ignore lint/suspicious/noExplicitAny: works across the sync (better-sqlite3) and async (D1) drivers.
@@ -72,4 +73,14 @@ export async function exerciseSchema(db: AnyDb): Promise<void> {
   expect(await db.select().from(s.syncItem)).toHaveLength(0);
   expect(await db.select().from(s.vaultKey)).toHaveLength(0);
   expect(await db.select().from(s.syncCounter)).toHaveLength(0);
+
+  // Fixed-window counters: one atomic upsert per event, a fresh count per window, old windows purged.
+  const hour = 3_600_000;
+  const t = Date.parse('2026-11-28T10:15:00Z');
+  expect(await bumpCounter(db, 'push:u2', hour, t)).toBe(1);
+  expect(await bumpCounter(db, 'push:u2', hour, t + 60_000)).toBe(2);
+  expect(await bumpCounter(db, 'push:u3', hour, t)).toBe(1);
+  expect(await bumpCounter(db, 'push:u2', hour, t + hour)).toBe(1);
+  await purgeCountersQuery(db, t - (t % hour) + hour);
+  expect((await db.select().from(s.rateCounter)).map((r) => r.count)).toEqual([1]);
 }

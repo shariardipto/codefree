@@ -90,7 +90,26 @@ export const syncCounter = sqliteTable('sync_counter', {
   rev: integer('rev').notNull().default(0),
   items: integer('items').notNull().default(0),
   bytes: integer('bytes').notNull().default(0),
+  /** Tombstones up to this rev were purged; a client syncing from an older rev must resync from 0. */
+  purgedRev: integer('purged_rev').notNull().default(0),
 });
+
+/**
+ * Exact counters for rare or already-written events (doc/05, quotas): sign-ups per IP per day, pushes per user per
+ * hour. `key` never holds a raw IP (it is an HMAC). Frequent reads use the platform rate limiter instead.
+ */
+export const rateCounter = sqliteTable(
+  'rate_counter',
+  {
+    key: text('key').notNull(),
+    windowStart: integer('window_start').notNull(),
+    count: integer('count').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.key, t.windowStart] }),
+    index('rate_counter_window_idx').on(t.windowStart),
+  ],
+);
 
 export const auditLog = sqliteTable(
   'audit_log',

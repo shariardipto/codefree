@@ -67,18 +67,18 @@ The agent engine stores its sessions in the client SQLite database.
 | GET /privacy, /terms | None | Static pages |
 | /api/auth/* | Varies | Better Auth, deny by default (`authRouteRule` in packages/auth): social sign-in, callbacks, get-session, sign-out, device code, token, lookup, approve and deny, and linking. Anything else returns 404 |
 | GET /api/v1/health | None | Uptime check. No DB access |
-| GET /api/v1/bootstrap?since= | sync | Account, vault status, devices summary, changes |
-| GET /api/v1/me | account | User, linked providers, quota use |
-| DELETE /api/v1/me | account (web) | Delete the account |
+| GET /api/v1/bootstrap?since= | sync | `{account, device, vault: {key_version, updated_at} \| null, devices: {count, recent}, changes}`. `recent` lists other devices added in the last 7 days, for the new-device banner. `changes` is a pull page |
+| GET /api/v1/me | account | `{user, providers, quota: {items, bytes, devices}}`, each `{used, limit}` |
+| DELETE /api/v1/me | account (web) | `{confirm: <account email>}`. Deletes the account |
 | GET /api/v1/devices | devices | List |
-| PATCH /api/v1/devices/:id | devices | Rename |
+| PATCH /api/v1/devices/:id | devices | `{name}`. Web sessions rename any device; other devices rename only themselves |
 | DELETE /api/v1/devices/:id | devices (web) | Revoke and end its session |
 | POST /api/v1/connect/start | devices (web) | `{state, challenge}` (S256) → `{code, expires_at}`. The code has 8 characters, lasts 10 minutes and works once |
 | POST /api/v1/connect/exchange | Code + state + verifier | `{code, state, verifier, name?}` → `{token, device_id, expires_at}` |
 | GET /api/v1/vault | sync | Wraps and KDF parameters |
-| PUT /api/v1/vault | sync | Create or rewrap. Needs the current key_version. Changing key_version needs a web session |
-| POST /api/v1/vault/reset | account (web) | Delete the items and the vault, after typed confirmation |
-| GET /api/v1/sync/pull?since=&limit= | sync | Changes |
+| PUT /api/v1/vault | sync | `{key_version, previous_key_version, kdf, wrap_passphrase, wrap_recovery}`. Create: previous null and version 1. Rewrap: the same version. Rotate: version + 1, web only. A mismatch with the stored version returns 409 `stale_vault` |
+| POST /api/v1/vault/reset | account (web) | `{confirm: <account email>}`. Deletes the items and the vault, and sets a purge point so every device resyncs (pull `reset: true`) |
+| GET /api/v1/sync/pull?since=&limit= | sync | `{rev, items[], more, reset}`. Items are `{item_id, rev, updated_at, deleted, ciphertext (base64url) \| null, device_id}` |
 | POST /api/v1/sync/push | sync | Up to 50 items |
 | GET /api/v1/sync/live | sync | WebSocket to SyncHub |
 

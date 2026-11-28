@@ -5,10 +5,22 @@
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@codefree/crypto": "workspace:*",
+    "@codefree/db": "workspace:*",
+    "@codefree/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
+    "better-sqlite3": "13.2.0"
   }
 }

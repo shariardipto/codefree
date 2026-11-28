@@ -2,7 +2,8 @@
 import { afterEach, beforeEach } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createNodeDeps } from '../src/node.js';
-import { apiSuite, ORIGIN } from './api.suite.js';
+import { accountSuite } from './account.suite.js';
+import { apiSuite, type Harness, ORIGIN } from './api.suite.js';
 
 let deps: ReturnType<typeof createNodeDeps>;
 let app: ReturnType<typeof createApp>;
@@ -19,4 +20,6 @@ beforeEach(() => {
 });
 afterEach(() => deps.close());
 
-apiSuite('node', () => ({ fetch: async (r) => app.request(r), db: () => deps.db }));
+const harness = (): Harness => ({ fetch: async (r) => app.request(r), db: () => deps.db });
+apiSuite('node', harness);
+accountSuite('node', harness);

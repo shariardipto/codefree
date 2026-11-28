@@ -17,9 +17,11 @@
   },
   "dependencies": {
     "@codefree/auth": "workspace:*",
+    "@codefree/crypto": "workspace:*",
     "@codefree/db": "workspace:*",
     "@codefree/platform": "workspace:*",
     "@codefree/shared": "workspace:*",
+    "@codefree/sync": "workspace:*",
     "@hono/node-server": "2.1.11",
     "better-sqlite3": "13.2.0",
     "drizzle-orm": "0.45.4",

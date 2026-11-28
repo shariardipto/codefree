@@ -27,7 +27,7 @@ const CHROME_WINDOWS =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const GITHUB_ACCESS_TOKEN = 'gho_plain_access_token_value';
 
-const makeAuth = (db: ServerDb) =>
+const makeAuth = (db: ServerDb, extra: { maxSignupsPerIpPerDay?: number } = {}) =>
   createAuth({
     db,
     secret: 'test-secret-0123456789-0123456789-0123456789',
@@ -37,6 +37,7 @@ const makeAuth = (db: ServerDb) =>
     clientIpHeader: 'x-test-client-ip',
     maxDevices: 10,
     now: () => T0,
+    ...extra,
   });
 
 const call = (
@@ -62,8 +63,11 @@ const cookiesFrom = (res: Response): string =>
     .map((c) => c.split(';')[0])
     .join('; ');
 
-/** Signs in through the real GitHub callback, with GitHub's endpoints stubbed. Returns the session cookie. */
-async function signInWithGitHub(auth: Auth, who: { githubId: number; email: string; userAgent?: string }) {
+/** Runs the real GitHub callback, with GitHub's endpoints stubbed. Returns the callback response. */
+async function githubCallback(
+  auth: Auth,
+  who: { githubId: number; email: string; userAgent?: string; ip?: string },
+) {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const json = (body: unknown) =>
@@ -87,7 +91,7 @@ async function signInWithGitHub(auth: Auth, who: { githubId: number; email: stri
     return new Response('unexpected request', { status: 599 });
   });
   // Each test user has its own address in the trusted IP header, as real clients do (rate limits are per IP).
-  const ip = { 'x-test-client-ip': `203.0.113.${who.githubId % 250}` };
+  const ip = { 'x-test-client-ip': who.ip ?? `203.0.113.${who.githubId % 250}` };
   const start = await call(auth, '/sign-in/social', {
     body: { provider: 'github', callbackURL: '/' },
     headers: ip,
@@ -97,6 +101,12 @@ async function signInWithGitHub(auth: Auth, who: { githubId: number; email: stri
   const callback = await call(auth, `/callback/github?code=gh-code&state=${state}`, {
     headers: { ...ip, cookie: cookiesFrom(start), 'user-agent': who.userAgent ?? CHROME_WINDOWS },
   });
+  return callback;
+}
+
+/** Signs in through the real GitHub callback. Returns the session cookie. */
+async function signInWithGitHub(auth: Auth, who: { githubId: number; email: string; userAgent?: string }) {
+  const callback = await githubCallback(auth, who);
   expect(callback.status, await callback.clone().text()).toBe(302);
   const cookie = cookiesFrom(callback);
   expect(cookie).toContain('session_token');
@@ -300,6 +310,25 @@ export function authSuite(runtime: string, freshDb: () => Promise<ServerDb>) {
       expect(
         await codefreeError(exchangeConnect(db, auth, { code: d.code, state: STATE, verifier, now: T0 })),
       ).toBe('quota_exceeded');
+    });
+
+    it('limits new accounts per network per day, without storing the IP', async () => {
+      const db = await freshDb();
+      // Three sign-ins from one address: Better Auth's own limit is 3 per 10 seconds per IP.
+      const auth = makeAuth(db, { maxSignupsPerIpPerDay: 1 });
+      const ip = '198.51.100.23';
+      const first = await githubCallback(auth, { githubId: 201, email: 'new201@example.com', ip });
+      expect(cookiesFrom(first)).toContain('session_token');
+      const second = await githubCallback(auth, { githubId: 202, email: 'new202@example.com', ip });
+      expect(second.status).toBe(302);
+      expect(cookiesFrom(second)).not.toContain('session_token');
+      expect(second.headers.get('location')).toMatch(/error/);
+      // A returning user from the same network still gets in.
+      const back = await githubCallback(auth, { githubId: 201, email: 'new201@example.com', ip });
+      expect(cookiesFrom(back)).toContain('session_token');
+      const keys = (await db.select().from(s.rateCounter)).map((r) => r.key).join(' ');
+      expect(keys).toMatch(/^signup:[0-9a-f]{32}/);
+      expect(keys).not.toContain(ip);
     });
 
     it('devices: last seen at most hourly, renamed by their owner, and revoked at once', async () => {

@@ -21,7 +21,10 @@
   ],
   "durable_objects": { "bindings": [{ "name": "SYNC_HUB", "class_name": "SyncHub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncHub"] }],
-  // P1-03 adds `"triggers": { "crons": ["17 3 * * *"] }` together with the scheduled() housekeeping handler.
+  // Daily housekeeping: scheduled() in entry.worker.ts.
+  "triggers": { "crons": ["17 3 * * *"] },
+  // Pull and bootstrap burst limit per user. Must match DEFAULT_QUOTAS.pullsPerUserPerMinute (checked by a test).
+  "ratelimits": [{ "name": "RL_PULL", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }],
   "observability": { "enabled": true },
   "vars": {
     // The public origin (ADR-021). Must match DEFAULT_API_URL in packages/shared/src/endpoints.ts.

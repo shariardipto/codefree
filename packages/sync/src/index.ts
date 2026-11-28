@@ -1,3 +1,3 @@
 // SPDX-License-Identifier: Apache-2.0
-// @codefree/sync: Sync engine: server handlers and client outbox (REVIEW REQUIRED). Phase 1.
-export {};
+// @codefree/sync: the wire format and, from P1-04, the client engine (REVIEW REQUIRED).
+export { PullResponse, WireItem } from './wire.js';

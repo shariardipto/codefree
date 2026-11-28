@@ -9,7 +9,7 @@
   - Accounts auto-link only when the _verified_ emails match. This is Better Auth's default.
   - `trustedProviders` stays empty.
   - After the first sign-in, prompt the user to link the other provider.
-- **Account deletion:** delete every row for the user. Devices keep their local copies.
+- **Account deletion:** web only, after the user types the account email. It deletes every row for the user. Devices keep their local copies.
 
 ## Device sessions
 
@@ -104,7 +104,7 @@
 | Storage per user | 256 KB |
 | Devices | 10 |
 | Pushes per user | 120 an hour |
-| Pulls and bootstraps per user | 240 an hour |
+| Pulls and bootstraps per user | 20 a minute (burst limit through the rate-limit binding, ADR-023) |
 | New accounts per IP | 5 a day |
 
 Over a limit, the API returns 429 or 413 with an error code that names it (08-data-api.md).
