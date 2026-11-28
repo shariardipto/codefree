@@ -4,7 +4,7 @@
 
 - **Providers:** Google (`openid email profile`) and GitHub (`read:user user:email`), through Better Auth.
 - **Cloudflare (later):** needs a domain. Scope `user-details.read`. Never auto-linked.
-- **Untested:** Google with a workers.dev address (15-open-questions.md Q1).
+- **Google on workers.dev:** works while the app is in Testing. Publishing it for everyone is still open (15-open-questions.md Q1).
 - **Linking:**
   - Accounts auto-link only when the _verified_ emails match. This is Better Auth's default.
   - `trustedProviders` stays empty.
@@ -25,7 +25,9 @@
 - **Device rows:**
   - The name comes from `describeDevice` (the OS and the client's name).
   - `last_seen_at` is written at most once an hour.
-  - At most 10 devices per account.
+  - At most 10 devices per account: devices that aren't revoked and still have a session. Browsers can always sign in, because the web is where devices get revoked. CLI and IDE sign-ins are refused at the cap.
+  - A device's kind comes from where its session started: an OAuth callback means web, `/device/token` means CLI, and IDE connect means vscode. The kind decides the permissions.
+- **CLI approval:** the signed-in web page first looks the code up (`GET /api/auth/device?user_code=`), shows it, and then approves or denies it.
 - **New-device notice:** there's no email. Instead, other devices show a "New device… [Revoke]" banner.
 
 | Scope | Allows | Who has it |

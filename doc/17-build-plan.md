@@ -132,7 +132,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
 - **Make:** `e2e/gate-b/*` and `apps/api/test/budget.workerd.test.ts`, both pending.
 - **Done:** both run in CI as pending.
 
-### P1-02 [ ] packages/auth (review)
+### P1-02 [x] packages/auth (review)
 
 - **Read:** 05-accounts-sync (sign-in, sessions, scopes, connect); 13-engineering.
 - **Make:**

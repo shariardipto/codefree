@@ -17,7 +17,7 @@ The server knows nothing, the gateway is local, and the web app is locked down. 
 | SSRF | Only the gateway fetches custom URLs, through url-guard (04-gateway.md). The Worker never fetches user-supplied URLs |
 | Code or secrets sent to providers | Data-policy filters, a Private profile, prompt logging off, isSecretFile, optional secret masking |
 | Agent damage | Agent permission rules, commandRisk, paths confined to the workspace, ask before edit, Undo all |
-| Quota abuse | Per-user and per-IP limits, quotas (05-accounts-sync.md), `blocked_at`, quota alerts |
+| Quota abuse | Per-user and per-IP limits, quotas (05-accounts-sync.md), `blocked_at`, quota alerts. The client IP comes from exactly one trusted header: `cf-connecting-ip` on Workers, or on Node the internal `x-codefree-client-ip`, which the entry sets from the socket or from `CODEFREE_PROXY_IP_HEADER` |
 | Supply chain | Sigstore, SBOM, npm provenance, pinned dependencies with a minimum release age, Dependabot, dependency review |
 | Backup leak | `age` encryption on top of item encryption, private repo, key kept offline |
 | Misuse of the catalog key | Key lives only in an Actions secret. Clients reject bad signatures. Rotation follows R6 in 16-operations.md |

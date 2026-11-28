@@ -65,7 +65,7 @@ The agent engine stores its sessions in the client SQLite database.
 | GET / (and other static files) | None | Web app (static asset) |
 | GET /catalog/v1/catalog.json, .sig | None | Catalog (static) |
 | GET /privacy, /terms | None | Static pages |
-| /api/auth/* | Varies | Better Auth: social sign-in, callbacks, session, sign-out, device/code, device/token, device/approve |
+| /api/auth/* | Varies | Better Auth, deny by default (`authRouteRule` in packages/auth): social sign-in, callbacks, get-session, sign-out, device code, token, lookup, approve and deny, and linking. Anything else returns 404 |
 | GET /api/v1/health | None | Uptime check. No DB access |
 | GET /api/v1/bootstrap?since= | sync | Account, vault status, devices summary, changes |
 | GET /api/v1/me | account | User, linked providers, quota use |
@@ -73,8 +73,8 @@ The agent engine stores its sessions in the client SQLite database.
 | GET /api/v1/devices | devices | List |
 | PATCH /api/v1/devices/:id | devices | Rename |
 | DELETE /api/v1/devices/:id | devices (web) | Revoke and end its session |
-| POST /api/v1/connect/start | devices (web) | IDE code for a state and challenge |
-| POST /api/v1/connect/exchange | Code + verifier | IDE session |
+| POST /api/v1/connect/start | devices (web) | `{state, challenge}` (S256) → `{code, expires_at}`. The code has 8 characters, lasts 10 minutes and works once |
+| POST /api/v1/connect/exchange | Code + state + verifier | `{code, state, verifier, name?}` → `{token, device_id, expires_at}` |
 | GET /api/v1/vault | sync | Wraps and KDF parameters |
 | PUT /api/v1/vault | sync | Create or rewrap. Needs the current key_version. Changing key_version needs a web session |
 | POST /api/v1/vault/reset | account (web) | Delete the items and the vault, after typed confirmation |

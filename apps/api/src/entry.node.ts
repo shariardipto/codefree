@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Node entry for Docker self-hosting (doc/09-hosting.md, self-host). Configure with environment variables.
-import { serve } from '@hono/node-server';
+import { clientIpFromProxyHeader, withClientIp } from '@codefree/auth';
+import { type Http2Bindings, type HttpBindings, serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createApp } from './app.js';
 import { createNodeDeps } from './node.js';
@@ -31,7 +32,17 @@ if (webDir) {
   app.get('*', serveStatic({ root: webDir, path: 'index.html' }));
 }
 const port = Number(env.PORT ?? 8787);
-serve({ fetch: app.fetch, port });
+// Behind a reverse proxy, name the header it writes (e.g. x-forwarded-for); otherwise the socket address is used.
+const proxyHeader = env.CODEFREE_PROXY_IP_HEADER?.toLowerCase();
+serve({
+  fetch: (request: Request, bindings: HttpBindings | Http2Bindings) => {
+    const ip = proxyHeader
+      ? clientIpFromProxyHeader(request.headers.get(proxyHeader), proxyHeader)
+      : bindings.incoming.socket.remoteAddress;
+    return app.fetch(withClientIp(request, ip), bindings);
+  },
+  port,
+});
 console.log(`codefree api listening on :${port}`);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

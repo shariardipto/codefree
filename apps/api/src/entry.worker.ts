@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Cloudflare Worker entry (doc/09-hosting.md). Static assets are served before this runs (run_worker_first: /api/*).
+
+import { createAuth, type OAuthApp, WORKERS_CLIENT_IP_HEADER } from '@codefree/auth';
 import { serverSchema } from '@codefree/db';
 import { DurableObjectLiveHub, SyncHub } from '@codefree/platform/cloudflare';
 import { drizzle } from 'drizzle-orm/d1';
 import { type AppDeps, createApp } from './app.js';
-import { createAuth, type OAuthApp } from './auth.js';
 
 export { SyncHub };
 
@@ -38,6 +39,8 @@ const app = createApp((bindings) => {
         baseURL: env.BETTER_AUTH_URL,
         google: oauth(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
         github: oauth(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET),
+        // Cloudflare sets this itself; clients can't forge it.
+        clientIpHeader: WORKERS_CLIENT_IP_HEADER,
       }),
       liveHub: new DurableObjectLiveHub(env.SYNC_HUB),
     };

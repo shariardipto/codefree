@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Node/Docker dependencies: SQLite file (WAL, foreign keys on), migrations applied on start (doc/08).
+
+import { CLIENT_IP_HEADER, createAuth, type OAuthApp } from '@codefree/auth';
 import { serverSchema } from '@codefree/db';
 import { serverMigrationsDir } from '@codefree/db/node';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import type { AppDeps } from './app.js';
-import { createAuth, type OAuthApp } from './auth.js';
 
 export interface NodeConfig {
   dbPath: string;
@@ -32,6 +33,8 @@ export function createNodeDeps(config: NodeConfig): AppDeps & { close(): void } 
       baseURL: config.baseURL,
       google: config.google,
       github: config.github,
+      // entry.node.ts sets this from the socket or the operator's proxy header, after dropping any client copy.
+      clientIpHeader: CLIENT_IP_HEADER,
     }),
     close: () => sqlite.close(),
   };
