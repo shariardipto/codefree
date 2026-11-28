@@ -121,6 +121,17 @@ Never depend on a third-party catalog feed.
 - **Filters always apply:** context size, tools, vision, budget and data policy. "Private" means no provider that trains on inputs.
 - **Route health:** the `HealthStore` interface (fading outcomes, latency, usage windows, cooldowns). Kept in memory, with a periodic SQLite snapshot.
 - **No silent downgrade:** if no allowed model fits, return an error that names the gap.
+- **Resolving a name** (`resolveName` in gateway-core), in this order:
+  1. `codefree/<profile>` or a profile name
+  2. an alias: an exact name first, then the most specific `*` pattern (e.g. `*sonnet*`)
+  3. a model enabled on any connection, or `provider/model` for one provider's copy
+
+  Anything else is `not_found`, with the available profiles and aliases listed.
+- **Expansion:** every (connection, key) that serves a listed model becomes a route. A pinned entry may name one connection.
+- **Policies:**
+  - Pinned: the `ordered` strategy without exploration, so an agent session keeps its model.
+  - Auto: the profile's strategy (default `balanced`) with exploration, over its pool. An empty pool means every enabled model.
+- **Errors name the fix:** "Profile 'keyless' has no usable model: none of gpt-x is enabled on a connection with a key." An alias that points nowhere is reported as such.
 
 ## Custom and local endpoints
 

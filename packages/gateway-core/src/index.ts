@@ -16,6 +16,19 @@ export {
   type Usage,
 } from './health.js';
 export {
+  type Alias,
+  type Connection,
+  createResolver,
+  type ModelFacts,
+  matchAlias,
+  modelIds,
+  PROFILE_PREFIX,
+  type Profile,
+  type ProfileFilters,
+  type ResolverData,
+  resolveName,
+} from './profiles.js';
+export {
   type AttemptLog,
   type AttemptResult,
   type Classified,

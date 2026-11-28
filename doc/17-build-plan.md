@@ -178,7 +178,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
   - streaming, pass-through, `X-Codefree-Route` and the usage log
 - **Done:** gateway e2e tests pass with fixture providers.
 
-### P1-07 [ ] Profiles and aliases
+### P1-07 [x] Profiles and aliases
 
 - **Read:** 04-gateway (profiles, model aliases).
 - **Make:** pinned and auto modes, aliases, and errors that state exactly what's wrong.
