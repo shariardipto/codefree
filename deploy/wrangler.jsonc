@@ -1,0 +1,32 @@
+// Codefree hosted control plane (doc/09-hosting.md). Field names checked against Wrangler 4.169.
+{
+  "$schema": "../apps/api/node_modules/wrangler/config-schema.json",
+  "name": "codefree",
+  "main": "../apps/api/src/entry.worker.ts",
+  // Keep in step with WORKERD_COMPATIBILITY_DATE in vitest.neutral.ts. Node compatibility is default from 2026-08-04.
+  "compatibility_date": "2026-11-20",
+  "assets": {
+    "directory": "../apps/web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "codefree",
+      // Created 2026-11-29 (region APAC). Not secret: only this account's tokens can reach it.
+      "database_id": "1bca365d-d1f0-4c29-8698-771a0dcfafb1",
+      "migrations_dir": "../packages/db/migrations/server"
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "SYNC_HUB", "class_name": "SyncHub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncHub"] }],
+  // P1-03 adds `"triggers": { "crons": ["17 3 * * *"] }` together with the scheduled() housekeeping handler.
+  "observability": { "enabled": true },
+  "vars": {
+    // The public origin (ADR-021). Must match DEFAULT_API_URL in packages/shared/src/endpoints.ts.
+    "BETTER_AUTH_URL": "https://codefree.shariardipto.workers.dev"
+  }
+  // Secrets (never here): wrangler secret put BETTER_AUTH_SECRET | GOOGLE_CLIENT_ID | GOOGLE_CLIENT_SECRET |
+  // GITHUB_CLIENT_ID | GITHUB_CLIENT_SECRET
+}

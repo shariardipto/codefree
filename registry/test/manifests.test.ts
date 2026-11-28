@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: Apache-2.0
+import { readdirSync, readFileSync } from 'node:fs';
+import { buildHttpRequest, type ProviderEndpoint, QUIRK_NAMES } from '@codefree/adapters';
+import { FORMAT_IDS } from '@codefree/canonical';
+import Ajv2020Module from 'ajv/dist/2020.js';
+import addFormatsModule from 'ajv-formats';
+import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import providerSchema from '../schema/provider.schema.json' with { type: 'json' };
+import toolSchema from '../schema/tool.schema.json' with { type: 'json' };
+
+// CJS interop: both packages ship `module.exports.default`.
+const Ajv2020 = (Ajv2020Module as unknown as { default?: typeof Ajv2020Module }).default ?? Ajv2020Module;
+const addFormats =
+  (addFormatsModule as unknown as { default?: typeof addFormatsModule }).default ?? addFormatsModule;
+
+const ajv = new Ajv2020({ allErrors: true, strict: true });
+addFormats(ajv);
+const validateProvider = ajv.compile(providerSchema);
+
+interface Manifest {
+  id: string;
+  protocol: ProviderEndpoint['protocol'];
+  base_url: string;
+  base_url_params?: string[];
+  local?: boolean;
+  auth: { type: string; name?: string };
+  quirks?: string[];
+}
+
+const dir = new URL('../providers/', import.meta.url);
+const files = readdirSync(dir).filter((f) => f.endsWith('.yaml'));
+const manifests = files.map((file) => ({
+  file,
+  data: parse(readFileSync(new URL(file, dir), 'utf8')) as Manifest,
+}));
+
+describe('provider manifests', () => {
+  it('has at least 20 providers with unique ids', () => {
+    expect(manifests.length).toBeGreaterThanOrEqual(20);
+    expect(new Set(manifests.map((m) => m.data.id)).size).toBe(manifests.length);
+  });
+
+  for (const { file, data } of manifests) {
+    it(`${file} is valid`, () => {
+      expect(validateProvider(data), ajv.errorsText(validateProvider.errors)).toBe(true);
+      expect(file).toBe(`${data.id}.yaml`);
+
+      const isHttp = data.base_url.startsWith('http://');
+      expect(isHttp, 'http:// is only allowed for local servers').toBe(data.local === true);
+      if (data.local) expect(data.auth.type).toBe('none');
+
+      const placeholders = [...data.base_url.matchAll(/\{([a-z_]+)\}/g)].map((m) => m[1]);
+      expect(placeholders.sort()).toEqual([...(data.base_url_params ?? [])].sort());
+
+      // Every manifest must turn into a request the adapters can build.
+      const baseUrl = data.base_url.replace(/\{([a-z_]+)\}/g, 'test-param');
+      const auth = (
+        data.auth.type === 'header' || data.auth.type === 'query'
+          ? { type: data.auth.type, name: data.auth.name ?? '' }
+          : { type: data.auth.type === 'none' ? 'none' : 'bearer' }
+      ) as ProviderEndpoint['auth'];
+      const request = buildHttpRequest(
+        { protocol: data.protocol, baseUrl, auth, quirks: (data.quirks ?? []) as ProviderEndpoint['quirks'] },
+        {
+          model: 'm',
+          system: [],
+          messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+          stream: false,
+        },
+        { apiKey: 'test-key' },
+      );
+      expect(request.method).toBe('POST');
+    });
+  }
+});
+
+describe('schemas stay in step with the code', () => {
+  it('quirk names match @codefree/adapters', () => {
+    expect([...providerSchema.properties.quirks.items.enum].sort()).toEqual([...QUIRK_NAMES].sort());
+  });
+
+  it('protocols match @codefree/canonical', () => {
+    expect([...providerSchema.properties.protocol.enum].sort()).toEqual([...FORMAT_IDS].sort());
+    expect([...toolSchema.properties.protocol.enum].sort()).toEqual([...FORMAT_IDS].sort());
+  });
+
+  it('the tool schema compiles', () => {
+    expect(() => ajv.compile(toolSchema)).not.toThrow();
+  });
+
+  it('rejects a bad manifest', () => {
+    const bad = {
+      id: 'Bad Id',
+      name: 'x',
+      protocol: 'grpc',
+      base_url: 'ftp://x/',
+      auth: { type: 'header' },
+      discovery: { type: 'none' },
+      status: 'unverified',
+    };
+    expect(validateProvider(bad)).toBe(false);
+    const paths = (validateProvider.errors ?? []).map((e) => e.instancePath);
+    expect(paths).toEqual(expect.arrayContaining(['/id', '/protocol', '/base_url', '/auth']));
+  });
+});

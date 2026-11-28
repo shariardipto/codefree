@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: anthropic
+name: "Anthropic"
+protocol: anthropic-messages
+base_url: https://api.anthropic.com/v1
+auth: { type: header, name: x-api-key, key_url: https://console.anthropic.com/settings/keys }
+discovery: { type: anthropic-models }
+models_source: models.dev
+quirks: []
+status: unverified

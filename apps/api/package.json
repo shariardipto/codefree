@@ -1,0 +1,33 @@
+{
+  "name": "@codefree/api",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "build:node": "node scripts/build-node.mjs",
+    "dev:worker": "wrangler dev --config ../../deploy/wrangler.jsonc",
+    "db:migrate:remote": "wrangler d1 migrations apply codefree --remote --config ../../deploy/wrangler.jsonc",
+    "deploy:worker": "wrangler deploy --config ../../deploy/wrangler.jsonc"
+  },
+  "dependencies": {
+    "@codefree/db": "workspace:*",
+    "@codefree/platform": "workspace:*",
+    "@codefree/shared": "workspace:*",
+    "@hono/node-server": "2.1.11",
+    "better-auth": "1.7.28",
+    "better-sqlite3": "13.2.0",
+    "drizzle-orm": "0.45.4",
+    "hono": "4.13.23"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
+    "esbuild": "0.28.2",
+    "wrangler": "4.169.0"
+  }
+}

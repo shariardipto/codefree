@@ -1,0 +1,28 @@
+{
+  "name": "@codefree/db",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/schema.ts",
+    "./node": "./src/node.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "gen:auth": "auth generate --config scripts/auth-schema.config.ts --output src/server/auth-schema.ts --yes",
+    "gen:migration": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.4"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
+    "auth": "1.7.28",
+    "better-auth": "1.7.28",
+    "better-sqlite3": "13.2.0",
+    "drizzle-kit": "0.31.11"
+  }
+}

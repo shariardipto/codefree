@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: Apache-2.0
+// Cloudflare implementations (doc/12-repo.md, platform interfaces): SyncHub Durable Object + LiveHub.
+import { DurableObject } from 'cloudflare:workers';
+import { type LiveHub, revMessage } from '../index.js';
+
+export { systemClock as cloudflareClock, webRandom as cloudflareRandom } from '../index.js';
+
+const DEVICE_HEADER = 'x-codefree-device';
+
+/**
+ * One instance per user (`idFromName(userId)`). Uses the WebSocket Hibernation API so idle sockets cost
+ * no duration (doc/05-accounts-sync.md, live). Sockets are tagged with their device id, which survives
+ * hibernation, unlike in-memory state.
+ */
+export class SyncHub extends DurableObject {
+  override async fetch(request: Request): Promise<Response> {
+    if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
+      return new Response('Expected a WebSocket upgrade', { status: 426 });
+    }
+    const deviceId = request.headers.get(DEVICE_HEADER) ?? 'unknown';
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server, [deviceId]);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** Ping every socket except the writer's. Returns how many sockets were pinged. */
+  async notify(rev: number, exceptDeviceId?: string): Promise<number> {
+    const message = revMessage(rev);
+    let sent = 0;
+    for (const ws of this.ctx.getWebSockets()) {
+      if (exceptDeviceId !== undefined && this.ctx.getTags(ws).includes(exceptDeviceId)) continue;
+      try {
+        ws.send(message);
+        sent++;
+      } catch {
+        // Closed socket: the runtime removes it; never fail a notify.
+      }
+    }
+    return sent;
+  }
+
+  /** Clients never send application messages (doc/05: protocol pings only). */
+  override async webSocketMessage(): Promise<void> {}
+
+  override async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
+    try {
+      ws.close(code, reason);
+    } catch {
+      // Already closed.
+    }
+  }
+}
+
+export class DurableObjectLiveHub implements LiveHub {
+  constructor(private readonly namespace: DurableObjectNamespace<SyncHub>) {}
+
+  private stub(userId: string) {
+    return this.namespace.get(this.namespace.idFromName(userId));
+  }
+
+  async accept(request: Request, userId: string, deviceId: string): Promise<Response> {
+    const headers = new Headers(request.headers);
+    headers.set(DEVICE_HEADER, deviceId);
+    return this.stub(userId).fetch(new Request(request.url, { method: 'GET', headers }));
+  }
+
+  async notify(userId: string, rev: number, exceptDeviceId?: string): Promise<void> {
+    await this.stub(userId).notify(rev, exceptDeviceId);
+  }
+}

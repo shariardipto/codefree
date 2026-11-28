@@ -1,0 +1,98 @@
+# 08 Data model and API
+
+There are two schemas in packages/db:
+
+- `server/`: D1 or a SQLite file.
+- `client/`: local SQLite. The web app mirrors it in IndexedDB.
+
+## Server tables
+
+| Table | Columns | Notes |
+| --- | --- | --- |
+| user | id, email, email_verified, name, image, created_at, updated_at, blocked_at, shard | Better Auth plus extra fields |
+| account | id, user_id, provider_id (google\|github), account_id, tokens | Better Auth |
+| session | id, user_id, token, expires_at, ip_address, user_agent, created_at, updated_at | Better Auth. One per device |
+| verification | id, identifier, value, expires_at | Better Auth (OAuth state) |
+| device_code | Defined by the Better Auth device-authorization plugin | Expires in 30 min |
+| device | id, user_id, session_id, kind (web\|cli\|vscode\|desktop), name, platform, created_at, last_seen_at, revoked_at |  |
+| connect_code | code_hash, user_id, challenge, state, expires_at, used_at | IDE PKCE. 10 min, single use |
+| vault_key | user_id PK, key_version, kdf JSON, wrap_passphrase TEXT, wrap_recovery TEXT, updated_at | Wraps are base64url (tiny; the API sends them as base64url) |
+| sync_item | PK(user_id, item_id), rev, updated_at, deleted, size, ciphertext BLOB ≤ 16 KB, device_id | Index on (user_id, rev) |
+| sync_counter | user_id PK, rev, items, bytes | Written in the same `batch()` as the items |
+| audit_log | id, user_id, action, device_id, created_at, meta JSON (no secrets) | Kept 90 days |
+
+Generate the Better Auth tables with its CLI, and keep them in the Drizzle schema.
+
+**D1 rules:**
+
+- **User filter:** every query filters by the session's `user_id`.
+- **Writes:** go through `batch()`. A push writes its items, the counter and the audit row in one batch.
+- **Reads:** indexed with LIMIT, averaging 20 rows or fewer per request.
+- **Migrations:**
+  - They live in packages/db/migrations/server and only ever add things: new columns are nullable or have defaults.
+  - A destructive change takes two steps and needs a decision record.
+  - CI applies them with `wrangler d1 migrations apply`. Docker applies them on start.
+- **Sharding:** when a database reaches 350 MB, new users get `user.shard` pointing to the next D1 database (10 free). The shard lookup lives inside the platform Database adapter.
+
+## Client tables
+
+| Table | Purpose | Synced as |
+| --- | --- | --- |
+| meta | device_id, server URL, user_id, last_rev, vault state | Not synced |
+| connection | Provider ID or custom URL, label, enabled models, discovery results, health | connection |
+| credential | connection_id, secret (encrypted at rest with the vault key or the local master key), hint, health, monthly budget | credential |
+| profile, profile_model | Name, mode, strategy, filters. Ordered models with weights | profile |
+| model_alias | Name → profile or model | alias |
+| setting | Routing, agent and client preferences | routing, agent_settings, preference |
+| mcp_server | MCP configs without machine paths | mcp_server |
+| outbox | item_id, op, updated_at, attempts | Not synced |
+| local_token | cfk hash, tool, profile, scopes, created, expires, last_used, revoked | Not synced |
+| router_state | Snapshot of penalties, cooldowns and quotas | Not synced |
+| usage_log | One row per attempt: time, tool, provider, model, tokens, cost, latency, error class | Not synced |
+| catalog_cache | Catalog and its etag | Not synced |
+| chat, chat_message | CLI chat history | Not synced |
+| playground_history | Web only (IndexedDB) | Not synced |
+
+The agent engine stores its sessions in the client SQLite database.
+
+## Hosted API (apps/api)
+
+- **Transport:** JSON over HTTPS. Versioned in the path, and only additive changes within v1.
+- **Generated:** OpenAPI 3.1 and packages/sdk come from the Zod schemas.
+
+| Method and path | Scope | Purpose |
+| --- | --- | --- |
+| GET / (and other static files) | None | Web app (static asset) |
+| GET /catalog/v1/catalog.json, .sig | None | Catalog (static) |
+| GET /privacy, /terms | None | Static pages |
+| /api/auth/* | Varies | Better Auth: social sign-in, callbacks, session, sign-out, device/code, device/token, device/approve |
+| GET /api/v1/health | None | Uptime check. No DB access |
+| GET /api/v1/bootstrap?since= | sync | Account, vault status, devices summary, changes |
+| GET /api/v1/me | account | User, linked providers, quota use |
+| DELETE /api/v1/me | account (web) | Delete the account |
+| GET /api/v1/devices | devices | List |
+| PATCH /api/v1/devices/:id | devices | Rename |
+| DELETE /api/v1/devices/:id | devices (web) | Revoke and end its session |
+| POST /api/v1/connect/start | devices (web) | IDE code for a state and challenge |
+| POST /api/v1/connect/exchange | Code + verifier | IDE session |
+| GET /api/v1/vault | sync | Wraps and KDF parameters |
+| PUT /api/v1/vault | sync | Create or rewrap. Needs the current key_version. Changing key_version needs a web session |
+| POST /api/v1/vault/reset | account (web) | Delete the items and the vault, after typed confirmation |
+| GET /api/v1/sync/pull?since=&limit= | sync | Changes |
+| POST /api/v1/sync/push | sync | Up to 50 items |
+| GET /api/v1/sync/live | sync | WebSocket to SyncHub |
+
+Error body: `{ "error": { "code", "message", "retry_after"? } }`
+
+| Code | HTTP |
+| --- | --- |
+| unauthorized | 401 |
+| forbidden | 403 (missing scope, or blocked user) |
+| not_found | 404 |
+| invalid_request | 400 (the message names the field) |
+| stale_vault | 409 |
+| item_too_large, quota_exceeded | 413 |
+| rate_limited, daily_quota | 429, with retry_after. For daily_quota it points to 00:00 UTC |
+| internal | 500 (no internal details) |
+
+The gateway API is in 04-gateway.md.

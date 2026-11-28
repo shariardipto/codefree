@@ -1,0 +1,103 @@
+# 07 Clients
+
+All clients share packages/sdk, sync, crypto, adapters and agent.
+
+## Web app (apps/web)
+
+The web app is the account hub and the Playground, nothing more. The API Worker serves its static files from the same origin. Users must sign in and unlock.
+
+| Page | Contents |
+| --- | --- |
+| Sign in | Google and GitHub buttons. Links to Privacy and Terms |
+| Vault | Create a passphrase and save the recovery key, or unlock |
+| Providers | Catalog search with filters: free or paid, local, protocol, capability, data policy, works in browser. Each card shows limits, pricing, "Get a key" and Connect. The user's own connections show health and a Test button |
+| Keys | Credentials shown as hints. Add, rotate, delete |
+| Profiles | Ordered models (drag to reorder), pinned or auto, strategy, filters |
+| Playground | See below |
+| Setup | CLI install command per OS. A `codefree setup <tool>` command for each tool, with a copy button. VS Code links |
+| Devices | List with last-seen time, revoke. Approve CLI codes (`/device`) and IDE connect (`/connect/vscode`) |
+| Settings | Linked providers, passphrase, recovery key, lock, rotate vault key, theme, language, delete account |
+| Privacy, Terms | Static pages (Google requires them) |
+
+### Playground
+
+- **MVP:**
+  - Only connections with `browser.cors: true`.
+  - System prompt and multi-turn messages. Temperature, top-p, max tokens, stop sequences.
+  - Streaming with Markdown and code highlighting, and a Stop button.
+  - Token counts, time to first token, total time.
+  - Copy as curl, JavaScript or Python.
+  - History in IndexedDB only.
+- **P2:** image attachments.
+- **P3:**
+  - Side-by-side compare.
+  - Routing through the local gateway after pairing: the user confirms in the terminal, which issues a token for the web origin. The browser may ask for local-network permission.
+- **How a request runs:**
+  1. Decrypt the credential in memory.
+  2. Build the call with `packages/adapters`.
+  3. Send it directly to the provider's host.
+- **Provider blocks browser calls:** show "Use it through the CLI" with a link to Setup.
+- **Offline:**
+  - Encrypted items stay in IndexedDB, and a "Sync paused" banner shows.
+  - Edits go to the outbox.
+  - The Playground keeps working.
+
+## CLI (apps/cli, `codefree`)
+
+One binary per OS, for x64 and arm64.
+
+| Command | Phase |
+| --- | --- |
+| `login`, `logout`, `whoami`, `unlock`, `lock` | 1 |
+| `providers add\|list\|test\|remove`, `models`, `profiles` | 1 |
+| `chat` (one-shot or interactive) | 1 |
+| `setup <tool>`, `launch <tool>` | 1 |
+| `gateway start\|stop\|status` | 1 |
+| `tokens list\|revoke`, `sync`, `doctor`, `usage` | 1 |
+| `code`, `run "<task>" --json`, `serve --stdio` | 2 |
+| `acp` | 3 |
+
+**Conventions:**
+
+- `--json` on every command.
+- Exit codes: 0 ok, 1 error, 2 usage, 3 auth required, 4 quota or sync paused.
+- No prompts when `CI=true`.
+- `--server <url>` points at a self-hosted API.
+- The API address comes from discovery (09-hosting.md).
+
+**AgentEngine** is an interface covering sessions, prompts, the event stream and permission requests. Codefree implements it itself (P2), with the local gateway as its only provider.
+
+## VS Code (apps/vscode, P2)
+
+- **Features:**
+  - the panel, PKCE sign-in and SecretStorage
+  - diffs with accept, reject and undo
+  - "Ask about this" and "Fix with…"
+  - safety checks: never send secret files (`isSecretFile`), and rate each command's risk (`commandRisk`)
+- **Engine:** the shared engine through `codefree serve --stdio`.
+  - Download the CLI on first run if it's missing.
+  - Keep text-action as a fallback for models without tool calling.
+- **Modes:** Ask before edits (default), Edit automatically, Plan.
+  - Every run ends with a diff review and "Undo all".
+  - Risky commands always ask first.
+- **Distribution:** one VSIX, published to the Marketplace and Open VSX.
+
+## ACP editors (P3)
+
+`codefree acp` speaks the Agent Client Protocol. Supports Zed, JetBrains and Neovim.
+
+## Desktop (apps/desktop, P3)
+
+- **What it is:** an Electron app with the web UI and the CLI built in.
+- **Tray:** gateway, status, and a Playground that routes through the local gateway.
+- **Signing:** Windows builds are signed through SignPath. macOS builds are unsigned.
+
+## UX rules
+
+1. A first answer within 2 minutes of sign-up.
+2. Show the route (`X-Codefree-Route`) in the CLI and IDE.
+3. Show data-policy badges, free-tier limits with the date they were checked, and "Encrypted on your device".
+4. Use the same words in every client: Providers → Keys → Profiles → Tools → Devices.
+5. A Ctrl+K palette on the web, and consistent CLI verbs.
+6. Errors say what to do. Example: "Sync paused until 00:00 UTC (daily limit). Your changes are saved."
+7. WCAG 2.2 AA, light and dark themes, i18n with English first, then Bangla.

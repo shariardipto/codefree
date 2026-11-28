@@ -1,0 +1,23 @@
+# Self-host Codefree (doc/09-hosting.md). Put HTTPS in front with your own reverse proxy.
+#   BETTER_AUTH_URL=https://ai.example.com BETTER_AUTH_SECRET=$(openssl rand -hex 32) docker compose up -d
+services:
+  codefree:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: codefree-server:local
+    ports:
+      - "8787:8787"
+    environment:
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set the public https URL}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set a long random secret}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+    volumes:
+      - codefree-data:/data
+    restart: unless-stopped
+
+volumes:
+  codefree-data: {}

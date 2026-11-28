@@ -1,0 +1,13 @@
+{
+  "name": "@codefree/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run gate-a -t harness && vitest run gate-b",
+    "gate:a": "vitest run gate-a",
+    "gate:b": "vitest run gate-b"
+  }
+}

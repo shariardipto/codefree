@@ -1,0 +1,28 @@
+{
+  "id": "chatcmpl-1",
+  "type": "message",
+  "role": "assistant",
+  "model": "gpt-x",
+  "content": [
+    {
+      "type": "text",
+      "text": "Paris is sunny at 21°C."
+    },
+    {
+      "type": "tool_use",
+      "id": "call_2",
+      "name": "get_forecast",
+      "input": {
+        "city": "Paris",
+        "days": 3
+      }
+    }
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 105,
+    "output_tokens": 42,
+    "cache_read_input_tokens": 20
+  }
+}

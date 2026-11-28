@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:codefree:registry:tool",
+  "title": "Codefree external-tool definition (doc/04-gateway.md, external agents). Populated in P1-09.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "protocol", "base_url", "config"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$" },
+    "name": { "type": "string", "minLength": 1 },
+    "protocol": { "enum": ["openai-chat", "openai-responses", "anthropic-messages"] },
+    "base_url": { "enum": ["root", "v1"], "description": "Gateway root (Claude Code) or {root}/v1." },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["env", "json", "toml", "yaml"] },
+        "path": { "type": "string", "description": "Config file path, ~ allowed. Omitted for kind env." },
+        "env": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "launch": { "type": "string", "description": "Executable name used by `codefree launch <tool>`." },
+    "docs_url": { "type": "string", "format": "uri" }
+  }
+}

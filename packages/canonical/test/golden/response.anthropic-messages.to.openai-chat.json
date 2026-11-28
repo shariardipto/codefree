@@ -1,0 +1,36 @@
+{
+  "id": "msg_01",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "claude-x",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Paris is sunny at 21°C.",
+        "tool_calls": [
+          {
+            "id": "toolu_2",
+            "type": "function",
+            "function": {
+              "name": "get_forecast",
+              "arguments": "{\"city\":\"Paris\",\"days\":3}"
+            }
+          }
+        ],
+        "reasoning_content": "The user wants a forecast."
+      },
+      "finish_reason": "tool_calls",
+      "logprobs": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 125,
+    "completion_tokens": 42,
+    "total_tokens": 167,
+    "prompt_tokens_details": {
+      "cached_tokens": 20
+    }
+  }
+}

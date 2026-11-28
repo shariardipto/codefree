@@ -1,0 +1,10 @@
+{
+  "id": "msg_01", "type": "message", "role": "assistant", "model": "claude-x",
+  "content": [
+    { "type": "thinking", "thinking": "The user wants a forecast.", "signature": "sig-abc" },
+    { "type": "text", "text": "Paris is sunny at 21°C." },
+    { "type": "tool_use", "id": "toolu_2", "name": "get_forecast", "input": { "city": "Paris", "days": 3 } }
+  ],
+  "stop_reason": "tool_use", "stop_sequence": null,
+  "usage": { "input_tokens": 100, "cache_read_input_tokens": 20, "cache_creation_input_tokens": 5, "output_tokens": 42 }
+}

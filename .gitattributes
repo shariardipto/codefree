@@ -1,0 +1,5 @@
+# Keep LF everywhere: Biome checks line endings, and core.autocrlf would otherwise turn files into CRLF on Windows.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.wasm binary

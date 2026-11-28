@@ -1,0 +1,97 @@
+# 11 Roadmap
+
+There are no dates. Phase N+1 starts once gate N passes. A gate is an automated test suite, written before its phase starts, plus one demo on real accounts. The step-by-step tasks are in 17-build-plan.md.
+
+## Phase 0: Foundations
+
+- **Scaffold:** pnpm, Turborepo, TypeScript strict, lint, Vitest, CI, LICENSE.
+- **canonical:** the schema plus translators for Chat, Responses and Messages.
+- **gateway-core:** the router, route health and tool-call recovery.
+- **adapters:** openai-compat, anthropic and responses, plus 20 manifests.
+- **crypto:** vault key, Argon2id, items, test vectors.
+- **Spike:**
+  - Hono with Better Auth (Google, GitHub, device plugin), D1 and SyncHub, deployed to workers.dev.
+  - The same app running in Docker on Node with SQLite.
+
+**Gate A**
+
+1. Router: the gateway-core tests pass: filters and their error messages, every strategy, exploration, failover, cooldowns, health persistence and tool-call recovery.
+2. Translator golden tests pass for every Chat, Responses and Messages pair.
+3. Crypto test vectors give identical results in Chromium, Bun and workerd.
+4. One API test suite passes on both workerd and Docker.
+5. Demo: Google and GitHub sign-in work on workers.dev. If Google refuses, record it in 15-open-questions.md and continue with GitHub only.
+
+## Phase 1: MVP (connect keys once, use them from any tool on any machine)
+
+- **Accounts:** sign-in, devices, device grant, scopes, quotas, rate limits, audit log.
+- **Vault and sync:**
+  - passphrase and recovery key
+  - encrypted items
+  - bootstrap, pull and push
+  - SyncHub and the outbox
+  - merge from local mode
+- **Gateway:**
+  - endpoints: chat/completions, responses, messages, models, embeddings
+  - pinned and auto profiles, with failover
+  - cfk tokens, usage log, route header
+- **CLI:**
+  - login, unlock, providers, models, profiles, chat, gateway, tokens, sync, doctor, usage
+  - setup and launch for Claude Code, Codex, Cline, Continue and Aider, plus `setup generic`
+- **Web:**
+  - sign-in and vault
+  - Providers, Keys, Profiles, Setup, Devices, Settings
+  - the Playground (direct calls)
+  - Privacy, Terms
+- **Catalog:** about 60 providers with the browser flag, signed and rebuilt nightly.
+- **Ops:** deploy, endpoints.json, backups, uptime, quota-watch, Docker image, budget test.
+
+**Gate B**
+
+1. End-to-end run:
+   1. Sign in on the web, set a passphrase, and add Groq and Gemini keys.
+   2. On two CI machines, run `login`, `unlock`, `setup claude-code` and `setup codex`.
+   3. Both tools complete a request through the local gateway with no key re-entry.
+2. A key added on machine A works on machine B within 10 s.
+3. The Playground streams answers from 3 browser-enabled providers.
+4. With the API stopped, both machines keep serving, and changes sync after it restarts.
+5. The budget test passes.
+6. The maintainer reviews crypto, auth, the sync handlers, the gateway auth and the CSP.
+
+## Phase 2: Coding
+
+- **CLI agent commands:** `codefree code`, `run --json`, `serve --stdio`.
+- **VS Code extension:** the panel, PKCE sign-in, the engine, diffs, undo and modes.
+- **Gateway:** the `/mcp` endpoint.
+- **Catalog:** about 120 providers, with tool-calling probes and recovery.
+- **Playground:** images.
+
+**Gate C**
+
+1. The same agent task succeeds from the terminal and from VS Code, using synced keys and a pinned profile. The task: make a failing test pass in a sample repo.
+2. VS Code shows the diff, and Undo all restores the files.
+3. The agent engine's contract tests (sessions, events, permissions) pass in the CLI and in VS Code.
+
+## Phase 3: Hub at scale
+
+- **Catalog:** 200+ providers, with nightly probes and auto-disable.
+- **Clients:** `codefree acp`, inline completions, the desktop app.
+- **Playground:** routing through the gateway, and compare.
+- **Media endpoints.**
+- **SignPath** signing.
+
+**Gate D**
+
+1. 200 providers pass the probes, and a failing one is disabled within 24 h.
+2. ACP works in Zed and in one JetBrains IDE.
+3. The desktop app runs on Windows, macOS and Linux.
+4. At least 30% headroom remains on every free limit.
+
+## Phase 4: Platform
+
+- **Community registry site:** static, served by the same Worker.
+- **Teams and shared profiles:** within the free limits, with an optional shared self-hosted gateway.
+- **Cloudflare sign-in:** needs a domain.
+- **Encrypted chat sync:** optional, if storage allows.
+- **Plugins.**
+
+What was dropped is listed in the non-goals (01-overview.md) and in 14-decisions.md.

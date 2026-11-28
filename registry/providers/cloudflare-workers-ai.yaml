@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: cloudflare-workers-ai
+name: "Cloudflare Workers AI"
+protocol: openai-chat
+base_url: https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1
+base_url_params: [account_id]
+auth: { type: bearer, key_url: https://dash.cloudflare.com/profile/api-tokens }
+discovery: { type: none }
+models_source: models.dev
+quirks: []
+status: unverified

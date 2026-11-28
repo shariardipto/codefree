@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: sambanova
+name: "SambaNova Cloud"
+protocol: openai-chat
+base_url: https://api.sambanova.ai/v1
+auth: { type: bearer, key_url: https://cloud.sambanova.ai/apis }
+discovery: { type: openai-models }
+models_source: models.dev
+quirks: []
+status: unverified

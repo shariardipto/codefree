@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: huggingface
+name: "Hugging Face Inference Providers"
+protocol: openai-chat
+base_url: https://router.huggingface.co/v1
+auth: { type: bearer, key_url: https://huggingface.co/settings/tokens }
+discovery: { type: openai-models }
+models_source: models.dev
+quirks: []
+status: unverified

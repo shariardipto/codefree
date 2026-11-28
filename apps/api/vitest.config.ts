@@ -1,0 +1,38 @@
+import { fileURLToPath } from 'node:url';
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
+import { defineConfig } from 'vitest/config';
+import { WORKERD_COMPATIBILITY_DATE } from '../../vitest.neutral.js';
+
+const migrations = fileURLToPath(new URL('../../packages/db/migrations/server', import.meta.url));
+
+// One API suite (test/api.suite.ts), two runtimes: workerd with D1 + Durable Objects, and Node with SQLite.
+export default defineConfig({
+  test: {
+    projects: [
+      { extends: true, test: { name: 'node', include: ['test/**/*.node.test.ts'] } },
+      {
+        extends: true,
+        plugins: [
+          cloudflareTest(async () => ({
+            main: './src/entry.worker.ts',
+            miniflare: {
+              compatibilityDate: WORKERD_COMPATIBILITY_DATE,
+              d1Databases: ['DB'],
+              durableObjects: { SYNC_HUB: 'SyncHub' },
+              bindings: {
+                TEST_MIGRATIONS: await readD1Migrations(migrations),
+                BETTER_AUTH_SECRET: 'test-secret-0123456789-0123456789-0123456789',
+                BETTER_AUTH_URL: 'http://localhost',
+                GOOGLE_CLIENT_ID: 'test-google-id',
+                GOOGLE_CLIENT_SECRET: 'test-google-secret',
+                GITHUB_CLIENT_ID: 'test-github-id',
+                GITHUB_CLIENT_SECRET: 'test-github-secret',
+              },
+            },
+          })),
+        ],
+        test: { name: 'workerd', include: ['test/**/*.workerd.test.ts'] },
+      },
+    ],
+  },
+});

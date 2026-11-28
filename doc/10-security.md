@@ -1,0 +1,44 @@
+# 10 Security
+
+The server knows nothing, the gateway is local, and the web app is locked down. A full breach of the hosted side exposes only emails and ciphertext.
+
+## Threats and controls
+
+| Threat | Control |
+| --- | --- |
+| Server or DB breach | End-to-end encryption (06-crypto.md). Nothing on the server can be decrypted |
+| Offline passphrase guessing | Argon2id (64 MiB, t=3), at least 12 characters with zxcvbn ≥ 3. A 256-bit recovery key |
+| XSS in the web app | The CSP below, Trusted Types, no third-party code, sanitized Markdown, a non-extractable vault key |
+| Stolen session | Opaque token with instant revoke. Stored in the keychain, SecretStorage or an HttpOnly cookie. New-device banner. CLI and IDE sessions can't approve devices or delete the account |
+| Stolen unlocked device | Revoke it, rotate the vault key, rotate the provider keys |
+| Google or GitHub account takeover | Link only on verified email, `trustedProviders` empty, audit_log |
+| Leaked `cfk_` token | Limited to one tool and profile, localhost only, stored hashed, revocable. The prefix lets secret scanners find it |
+| A web page attacking the local gateway | Bind to 127.0.0.1. Always require a token. Host allowlist against DNS rebinding. No wildcard CORS. The web origin is allowed only after pairing (P3) |
+| SSRF | Only the gateway fetches custom URLs, through url-guard (04-gateway.md). The Worker never fetches user-supplied URLs |
+| Code or secrets sent to providers | Data-policy filters, a Private profile, prompt logging off, isSecretFile, optional secret masking |
+| Agent damage | Agent permission rules, commandRisk, paths confined to the workspace, ask before edit, Undo all |
+| Quota abuse | Per-user and per-IP limits, quotas (05-accounts-sync.md), `blocked_at`, quota alerts |
+| Supply chain | Sigstore, SBOM, npm provenance, pinned dependencies with a minimum release age, Dependabot, dependency review |
+| Backup leak | `age` encryption on top of item encryption, private repo, key kept offline |
+| Misuse of the catalog key | Key lives only in an Actions secret. Clients reject bad signatures. Rotation follows R6 in 16-operations.md |
+| Provider terms | Users bring their own keys only, terms are linked on connect, and a warning shows for many free accounts |
+
+## Web app CSP (sent with every HTML response)
+
+`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' <browser-enabled provider hosts, generated from the catalog at build>; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; require-trusted-types-for 'script'`
+
+- **Banned:** inline scripts, eval, and third-party scripts, fonts, analytics or CDNs.
+- **Markdown:** sanitized, with raw HTML off.
+- **Logging:** never log headers or keys, not even to the console.
+
+## Code rules
+
+1. Never log secrets, tokens, keys, passphrases, prompts or replies.
+2. Every hosted route checks the session and its scope, and filters by the session's `user_id`.
+3. Validate all input with Zod, in both the API and the gateway.
+4. Compare tokens in constant time, and store only hashes.
+5. No eval, no `new Function`, no dynamic import of user-supplied paths.
+6. For crypto, use only WebCrypto and hash-wasm, with random nonces.
+7. Hosted errors never include stack traces or internal details.
+
+The paths that need maintainer review are listed in AGENTS.md.

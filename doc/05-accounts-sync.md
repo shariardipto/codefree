@@ -1,0 +1,108 @@
+# 05 Accounts, devices, sync
+
+## Sign-in
+
+- **Providers:** Google (`openid email profile`) and GitHub (`read:user user:email`), through Better Auth.
+- **Cloudflare (later):** needs a domain. Scope `user-details.read`. Never auto-linked.
+- **Untested:** Google with a workers.dev address (15-open-questions.md Q1).
+- **Linking:**
+  - Accounts auto-link only when the _verified_ emails match. This is Better Auth's default.
+  - `trustedProviders` stays empty.
+  - After the first sign-in, prompt the user to link the other provider.
+- **Account deletion:** delete every row for the user. Devices keep their local copies.
+
+## Device sessions
+
+| Surface | Flow | Stored in |
+| --- | --- | --- |
+| Web | OAuth. Cookie is HttpOnly, Secure, SameSite=Lax, same origin | Browser |
+| CLI | RFC 8628 device grant (Better Auth plugin) | OS keychain, or a 0600 file as fallback |
+| VS Code | PKCE connect, shared with the local CLI | SecretStorage |
+| ACP, desktop (P3) | Reuse the CLI session | None of their own |
+
+- **Checked every request:** each session is an opaque token checked against D1, so revoking is instant and no refresh calls are needed.
+- **Expiry:** sessions expire after 60 days without use. Renewal happens at most once a day (`updateAge`).
+- **Device rows:**
+  - The name comes from `describeDevice` (the OS and the client's name).
+  - `last_seen_at` is written at most once an hour.
+  - At most 10 devices per account.
+- **New-device notice:** there's no email. Instead, other devices show a "New device… [Revoke]" banner.
+
+| Scope | Allows | Who has it |
+| --- | --- | --- |
+| account | Read and update the account. Delete it (web only) | Web |
+| devices | List devices (everyone). Revoke, approve CLI codes and IDE connect (web only) | Web. CLI and IDE are read-only |
+| sync | Pull, push, live socket, read and replace the vault | All |
+
+## Sync
+
+**Synced, as encrypted items:**
+
+- connections, credentials, profiles, aliases
+- routing preferences, agent settings and permissions
+- MCP configs, without local paths
+- client preferences
+
+**Local only:**
+
+- `cfk_` tokens, router state, usage logs
+- chat and Playground history
+- agent sessions, machine paths
+
+**Server item fields:**
+
+- `item_id` (UUID from the client)
+- `rev` (a per-user counter assigned by the server)
+- `updated_at` (client time in ms)
+- `deleted`
+- `ciphertext` (up to 16 KB; format in 06-crypto.md)
+- `device_id`
+
+**Inside the ciphertext:** `{ kind, schema_version, data }`, where kind is one of connection | credential | profile | alias | routing | agent_settings | mcp_server | preference. Use one item per connection, credential and profile.
+
+| Call | Purpose |
+| --- | --- |
+| `GET /api/v1/bootstrap?since=` | App start: account, vault status, devices summary, first page of changes |
+| `GET /api/v1/sync/pull?since=&limit=200` | Returns `{ rev, items[], more }` |
+| `POST /api/v1/sync/push` | Up to 50 items `{item_id, updated_at, deleted, ciphertext}`. Returns `{ rev, results[{item_id, status: ok\|stale, current?}] }` |
+| `GET /api/v1/sync/live` | WebSocket to the user's SyncHub |
+
+**Conflicts:**
+
+- The last write wins per item, by `updated_at`. A tie goes to the higher `device_id`.
+- If a push is older than the stored item, the server returns `stale` with the current item, and the client keeps the server copy.
+- **Outbox:** clients push from it and clear entries when they're acknowledged.
+- **Restore case:** if the server's `rev` is lower than the client's last known one, the client re-pushes its newer local items.
+- **Tombstones** are purged after 30 days.
+
+**Live updates:**
+
+- The CLI, desktop app and VS Code keep one socket open while running.
+- They send protocol pings every 30 s (not billed), and never app-level heartbeats.
+- After a push, the Worker notifies SyncHub, which sends `{"t":"rev","rev":N}` to the other sockets. Those devices then pull.
+- The web app has no socket. It pulls on load, on focus (at most once per 5 min), and after its own pushes.
+
+**Failures:**
+
+- On a network error, 429 or 5xx, back off from 2 s up to 10 min with jitter, and show "Sync paused".
+- On `429 daily_quota`, wait until `Retry-After` (00:00 UTC).
+
+**Signing in after using local mode:**
+
+1. The CLI offers a merge ("Upload 4 connections, 2 profiles?").
+2. The user picks a winner for each conflict.
+3. The CLI re-encrypts with the vault key and pushes.
+
+## Quotas (hosted; configurable)
+
+| Limit | Value |
+| --- | --- |
+| Items per user | 300 |
+| Item size | 16 KB |
+| Storage per user | 256 KB |
+| Devices | 10 |
+| Pushes per user | 120 an hour |
+| Pulls and bootstraps per user | 240 an hour |
+| New accounts per IP | 5 a day |
+
+Over a limit, the API returns 429 or 413 with an error code that names it (08-data-api.md).

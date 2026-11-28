@@ -1,0 +1,155 @@
+# 04 Gateway and providers
+
+The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--port`). There is no hosted gateway. The Playground reuses `packages/adapters` in the browser.
+
+## Endpoints
+
+| Path | Format | Clients |
+| --- | --- | --- |
+| `/v1/messages`, `/v1/messages/count_tokens` | Anthropic Messages | Claude Code (its base URL is the gateway root) |
+| `/v1/responses` | OpenAI Responses | Codex |
+| `/v1/chat/completions` | OpenAI Chat | Most tools |
+| `/v1/models` | OpenAI | All tools. Profiles are listed as models, e.g. `codefree/coding` |
+| `/v1/embeddings` | OpenAI | Tools that index code |
+| `/v1/completions` (P3) | OpenAI completions, fill-in-the-middle | Inline completions |
+| `/mcp` (P2) | MCP Streamable HTTP | MCP agents |
+| `/local/*` | JSON | CLI control (status, reload, tokens). Needs the local admin token |
+
+Errors use the client's own wire format (OpenAI or Anthropic error objects).
+
+**Local tool tokens:**
+
+- Format: `cfk_` followed by 32 random bytes in base64url.
+- One token per tool and profile. Only its SHA-256 hash is stored, in local SQLite.
+- Required on every request. Never synced.
+- Managed with `codefree tokens list|revoke`.
+
+## Pipeline
+
+1. **Inbound translate:** convert the request to the canonical format (packages/canonical).
+2. **Resolve:** the token identifies the tool. The model name resolves to a profile, an alias or a pinned model.
+3. **Filter:** by tools, context size (estimated), vision, JSON schema and data policy.
+4. **Route** (gateway-core):
+   - Pick a model and key.
+   - On a 429 or 5xx, retry the next candidate, up to the profile's limit (default 8, max 20).
+   - Apply cooldowns and honor Retry-After.
+   - Never fall back below the context size the request needs.
+5. **Outbound adapter:** the key is decrypted in memory for this call only.
+6. **Stream back:**
+   - Unbuffered, with a keep-alive comment every 15 s.
+   - The header `X-Codefree-Route` lists the provider, model and any fallbacks.
+7. **Usage:** one row per attempt in local SQLite (tokens, cost, latency, error class). No prompt text unless logging is on.
+
+**Pass-through:** when the client's format matches the provider's protocol, proxy the request raw, with no translation.
+
+**Canonical schema:** a superset that covers:
+
+- content parts (text, image, audio, file)
+- tool definitions, tool calls and results
+- reasoning blocks and their signatures
+- cache hints and citations
+- usage (input, output, cached, reasoning)
+
+Each format pair has golden tests.
+
+## Adapter tiers
+
+| Tier | Covers | Form |
+| --- | --- | --- |
+| Declarative | OpenAI-compatible APIs, aggregators, local servers | Manifest only |
+| Protocol (about 12) | Anthropic, Responses, Gemini, Vertex, Bedrock Converse, Azure OpenAI, Cohere, Mistral, xAI and others | One module per protocol |
+| Special | Copilot, Claude Agent SDK, keyless and media-only providers | Code plus a manifest |
+
+Adapters use fetch and Web Streams only.
+
+## Manifest (`registry/providers/<id>.yaml`; schema in `registry/schema/provider.schema.json`)
+
+```yaml
+id: example-ai
+name: Example AI
+protocol: openai-chat # adapter module
+base_url: https://api.example.ai/v1
+auth: { type: bearer, key_url: https://example.ai/keys } # bearer|header|query|oauth-pkce|device|none
+discovery: { type: openai-models }
+models_source: models.dev
+free_tier: { rpm: 20, rpd: 500, verified: 2026-11-01 }
+data_policy: { trains_on_inputs: false, retention_days: 30, source: https://example.ai/privacy }
+terms_url: https://example.ai/terms
+browser: { cors: true, extra_headers: {}, verified: 2026-11-01 } # Playground eligibility
+quirks: [no_parallel_tool_calls]
+```
+
+**The `browser` field:**
+
+- Set by the nightly CORS probe.
+- The Playground lists only providers with `cors: true`, and their hosts go into the web CSP's `connect-src`.
+- Anthropic needs the header `anthropic-dangerous-direct-browser-access: "true"`.
+
+## Catalog
+
+**Sources**, merged so the latest value wins per field:
+
+1. Manifests.
+2. models.dev, for pricing, context size and capabilities (license question: 15-open-questions.md Q7).
+3. Live discovery on each connection, when it's added and every 12 h. New models are marked "discovered". Models missing for 7 days are retired.
+
+**Pipeline** (nightly `catalog.yml`):
+
+1. Build `catalog.json`.
+2. Run the probes.
+3. Sign it with Ed25519.
+4. Deploy it as the static asset `/catalog/v1/catalog.json` plus `.sig`.
+5. Mirror it to the GitHub Release `catalog-latest`.
+
+**Clients** verify the signature with a built-in public key, cache the catalog, and refresh it at most once a day.
+
+Never depend on a third-party catalog feed.
+
+## Profiles
+
+| Mode | Behavior | Default for |
+| --- | --- | --- |
+| pinned | One model plus explicit fallbacks. Sticky for the whole agent session | Coding agents |
+| auto | A strategy (balanced, quality, speed, reliability, or custom weights) scores each route on quality, speed, reliability and headroom, exploring by Thompson sampling. `ordered` keeps the profile order | Chat, Playground |
+
+- **Filters always apply:** context size, tools, vision, budget and data policy. "Private" means no provider that trains on inputs.
+- **Route health:** the `HealthStore` interface (fading outcomes, latency, usage windows, cooldowns). Kept in memory, with a periodic SQLite snapshot.
+- **No silent downgrade:** if no allowed model fits, return an error that names the gap.
+
+## Custom and local endpoints
+
+- Any OpenAI-compatible URL can be added. Its models come from `/models`.
+- Auto-detected local servers: Ollama on 11434, LM Studio on 1234, llama.cpp on 8080, vLLM on 8000.
+- Custom and local endpoints work through the gateway only, not the Playground.
+- `url-guard` rules:
+  - Block metadata IPs (169.254.169.254, fd00:ec2::254).
+  - Allow private and loopback addresses only if the user added them.
+  - Re-check the resolved IP at connect time.
+
+## External agents (`registry/tools/`)
+
+| Tool | Protocol | Base URL | Config |
+| --- | --- | --- | --- |
+| Claude Code | Anthropic | `http://127.0.0.1:4141` | `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN` in `~/.claude/settings.json`, or through `launch` |
+| Codex | Responses | `…/v1` | `[model_providers.codefree]` in `~/.codex/config.toml`, with `wire_api = "responses"` |
+| Cline, Roo, Kilo | Chat | `…/v1` | Their OpenAI-compatible settings |
+| Continue, Aider, Goose, Crush, Qwen Code | Chat | `…/v1` | The tool's config file |
+| Cursor | Chat | `…/v1` | Custom base URL. Cursor supports it only partly |
+| Any other tool | Chat | `…/v1` | `setup generic` prints the URL, a token and a sample request |
+
+- **`setup <tool>`:**
+  1. Reads the user's models.
+  2. Mints a token.
+  3. Backs up the tool's config.
+  4. Writes the new config. `--dry-run` shows the diff instead.
+
+  It also offers to autostart the gateway (launchd, a systemd user unit, or Task Scheduler).
+- **`launch <tool>`:** writes nothing. It passes a 12-hour token through environment variables.
+- **Model aliases:** for tools that expect Claude model names. Example: `sonnet` → `codefree/coding`.
+
+## Tool-calling quality
+
+- Probe each model's tool-calling skill, both locally and nightly.
+- Use pinned profiles for agents.
+- Recover tool calls that a model wrote as text (`recoverToolCalls`), only for declared tools.
+- If output can't be repaired, return an error.

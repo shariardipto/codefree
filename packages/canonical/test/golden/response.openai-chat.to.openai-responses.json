@@ -1,0 +1,42 @@
+{
+  "id": "chatcmpl-1",
+  "object": "response",
+  "created_at": 1764288000,
+  "status": "completed",
+  "incomplete_details": null,
+  "model": "gpt-x",
+  "output": [
+    {
+      "id": "msg_1_1",
+      "type": "message",
+      "role": "assistant",
+      "status": "completed",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Paris is sunny at 21°C.",
+          "annotations": []
+        }
+      ]
+    },
+    {
+      "id": "fc_1_2",
+      "type": "function_call",
+      "status": "completed",
+      "call_id": "call_2",
+      "name": "get_forecast",
+      "arguments": "{\"city\":\"Paris\",\"days\":3}"
+    }
+  ],
+  "usage": {
+    "input_tokens": 125,
+    "input_tokens_details": {
+      "cached_tokens": 20
+    },
+    "output_tokens": 42,
+    "output_tokens_details": {
+      "reasoning_tokens": 7
+    },
+    "total_tokens": 167
+  }
+}

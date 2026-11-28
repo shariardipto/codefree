@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+// Node/Docker dependencies: SQLite file (WAL, foreign keys on), migrations applied on start (doc/08).
+import { serverSchema } from '@codefree/db';
+import { serverMigrationsDir } from '@codefree/db/node';
+import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import type { AppDeps } from './app.js';
+import { createAuth, type OAuthApp } from './auth.js';
+
+export interface NodeConfig {
+  dbPath: string;
+  /** Defaults to packages/db/migrations/server; the Docker image sets CODEFREE_MIGRATIONS. */
+  migrationsDir?: string | undefined;
+  secret: string;
+  baseURL: string;
+  google?: OAuthApp | undefined;
+  github?: OAuthApp | undefined;
+}
+
+export function createNodeDeps(config: NodeConfig): AppDeps & { close(): void } {
+  const sqlite = new Database(config.dbPath);
+  sqlite.pragma('journal_mode = WAL');
+  sqlite.pragma('foreign_keys = ON'); // SQLite leaves foreign keys off by default.
+  const db = drizzle(sqlite, { schema: serverSchema });
+  migrate(db, { migrationsFolder: config.migrationsDir ?? serverMigrationsDir });
+  return {
+    db,
+    auth: createAuth({
+      db,
+      secret: config.secret,
+      baseURL: config.baseURL,
+      google: config.google,
+      github: config.github,
+    }),
+    close: () => sqlite.close(),
+  };
+}

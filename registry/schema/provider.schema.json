@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:codefree:registry:provider",
+  "title": "Codefree provider manifest (doc/04-gateway.md, manifest)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "protocol", "base_url", "auth", "discovery", "status"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "protocol": { "enum": ["openai-chat", "openai-responses", "anthropic-messages"] },
+    "base_url": {
+      "type": "string",
+      "pattern": "^https?://[^\\s]+[^/]$",
+      "description": "No trailing slash. May contain {param} placeholders listed in base_url_params. http:// only for local servers."
+    },
+    "base_url_params": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z][a-z_]*$" },
+      "uniqueItems": true
+    },
+    "local": {
+      "type": "boolean",
+      "description": "Runs on the user's machine (Ollama, LM Studio). Gateway only."
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["bearer", "header", "query", "oauth-pkce", "device", "none"] },
+        "name": { "type": "string", "description": "Header or query parameter name for type header/query." },
+        "key_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Where users create a key (\"Get a key\")."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "enum": ["header", "query"] } } },
+          "then": { "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } } }
+        }
+      ]
+    },
+    "discovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": { "type": { "enum": ["openai-models", "anthropic-models", "none"] } }
+    },
+    "models_source": { "enum": ["models.dev", "discovery"] },
+    "free_tier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verified"],
+      "properties": {
+        "rpm": { "type": "integer", "minimum": 0 },
+        "rpd": { "type": "integer", "minimum": 0 },
+        "tpm": { "type": "integer", "minimum": 0 },
+        "tpd": { "type": "integer", "minimum": 0 },
+        "verified": { "type": "string", "format": "date" }
+      }
+    },
+    "data_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "trains_on_inputs": { "type": "boolean" },
+        "retention_days": { "type": "integer", "minimum": 0 },
+        "source": { "type": "string", "format": "uri" }
+      }
+    },
+    "terms_url": { "type": "string", "format": "uri" },
+    "browser": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cors", "verified"],
+      "properties": {
+        "cors": { "type": "boolean" },
+        "extra_headers": { "type": "object", "additionalProperties": { "type": "string" } },
+        "verified": { "type": "string", "format": "date" }
+      }
+    },
+    "quirks": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "max_completion_tokens",
+          "no_parallel_tool_calls",
+          "no_stream_options",
+          "no_strict_tools",
+          "no_reasoning_effort",
+          "no_seed",
+          "no_store"
+        ]
+      }
+    },
+    "status": {
+      "enum": ["unverified", "verified"],
+      "description": "unverified until a maintainer or the nightly probe has confirmed the manifest against the live API."
+    }
+  }
+}

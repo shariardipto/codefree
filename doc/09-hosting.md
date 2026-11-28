@@ -1,0 +1,159 @@
+# 09 Hosting
+
+Hosting costs $0: Cloudflare Workers Free and free GitHub features only. There's no domain and no payment method. Backups, monitoring and runbooks are in 16-operations.md.
+
+## What runs where
+
+| Piece | Service |
+| --- | --- |
+| API | Worker `codefree` at `codefree.<subdomain>.workers.dev` |
+| Web files, catalog, Privacy and Terms pages | Static assets on the same Worker. These are free, unlimited and not counted as requests |
+| Database | D1 `codefree` |
+| Live pings | Durable Object class `SyncHub` (SQLite-backed) |
+| Housekeeping | A daily Cron job purges tombstones, expired codes and old audit rows |
+| Code, CI, releases, the GHCR image | Public GitHub repo |
+| Discovery | `ops/endpoints.json` |
+
+## Free limits
+
+These come from Cloudflare's docs (November 2026). They reset at 00:00 UTC. Over a limit, operations fail. Nothing is billed.
+
+| Resource | Free limit |
+| --- | --- |
+| Worker requests | 100,000 a day |
+| CPU | 10 ms per request |
+| Memory | 128 MB |
+| Subrequests | 50 per request |
+| Static assets | Unlimited |
+| D1 reads | 5M rows a day |
+| D1 writes | 100k rows a day |
+| D1 storage | 500 MB per database, 5 GB total, 10 databases |
+| D1 queries | 50 per invocation (a batch counts as 1) |
+| D1 Time Travel | 7 days |
+| DO requests | 100k a day. Incoming WebSocket messages count 1 per 20 |
+| DO duration | 13,000 GB-s a day. Hibernated objects use none |
+| DO storage | 5 GB |
+
+## Request budget
+
+**Targets, averaged per active user per day:**
+
+- at most 15 Worker requests
+- at most 5 DO requests
+- at most 20 D1 rows read
+
+At these targets the free plan covers about 6,600 daily users.
+
+| Event | Worker requests | DO requests |
+| --- | --- | --- |
+| Web load (static) | 0 | 0 |
+| Web start: bootstrap | 1 | 0 |
+| Web focus pull (at most once per 5 min) | 1 | 0 |
+| Push (2 s debounce, up to 50 items) | 1 | 1 |
+| CLI or desktop start: bootstrap and socket | 2 | 1 |
+| Ping, then pull | 1 | 0 |
+| Socket reconnect | 1 | 1 |
+| Web sign-in | About 3 | 0 |
+| CLI login (code, polls every 5 s, token) | About 5–10, once | 0 |
+| Uptime monitor | 48 a day in total | 0 |
+
+**Rules:**
+
+- **Static paths:** static files and the catalog never go through Worker routes (`run_worker_first: ["/api/*"]`).
+- **Start:** an app start makes one bootstrap call.
+- **No polling:** no timers.
+- **Pushes:** batched.
+- **Sockets:** one per device, with protocol pings only.
+- **Errors:** back off and honor Retry-After.
+- **New hosted calls:** every one must be added to the table above and to `apps/api/test/budget.workerd.test.ts`. That test simulates a day for three user types (web only, CLI plus web, CLI plus VS Code) and fails if any target is exceeded.
+
+## Setup (once)
+
+1. Create a Cloudflare account on the Free plan, with no card. Register its `workers.dev` subdomain (Workers & Pages asks on first visit). The API is then at `https://codefree.<subdomain>.workers.dev`. Treat the subdomain as permanent. Ours: `https://codefree.shariardipto.workers.dev` (ADR-021).
+2. Run `wrangler d1 create codefree` and put the database ID in `deploy/wrangler.jsonc`.
+3. Put that address in `BETTER_AUTH_URL` (`deploy/wrangler.jsonc`) and `DEFAULT_API_URL` (`packages/shared/src/endpoints.ts`).
+4. Create the OAuth apps:
+   - **Google:** a web client with redirect `https://<host>/api/auth/callback/google`. The consent screen links the Privacy and Terms pages. Scopes: `openid email profile`. It works on workers.dev in Testing mode (checked 2026-11-29), where only listed test users can sign in. Publish it before public use (Q1).
+   - **GitHub:** an OAuth App with callback `https://<host>/api/auth/callback/github`.
+5. Run `pnpm run deploy:worker`. It builds `apps/web`, applies the D1 migrations and deploys.
+6. Set secrets with `pnpm --filter @codefree/api exec wrangler secret put <NAME> --config ../../deploy/wrangler.jsonc`: `BETTER_AUTH_SECRET` (32 random bytes, base64url), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`. Each one goes live at once.
+7. Open the address and sign in with each provider (Gate A5).
+8. From P1-15, CI on main runs the deploy and the migrations.
+
+```jsonc
+// deploy/wrangler.jsonc (check field names against the current Wrangler docs)
+{
+  "name": "codefree",
+  "main": "../apps/api/src/entry.worker.ts",
+  "compatibility_date": "<scaffold date>",
+  "assets": {
+    "directory": "../apps/web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "codefree",
+      "database_id": "<id>",
+      "migrations_dir": "../packages/db/migrations/server"
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "SYNC_HUB", "class_name": "SyncHub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncHub"] }],
+  "triggers": { "crons": ["17 3 * * *"] },
+  "observability": { "enabled": true }
+}
+```
+
+## Discovery (`ops/endpoints.json`, read from raw.githubusercontent.com)
+
+```json
+{
+  "version": 1,
+  "api": "https://codefree.<subdomain>.workers.dev",
+  "catalog": "https://codefree.<subdomain>.workers.dev/catalog/v1/catalog.json",
+  "catalog_mirror": "https://github.com/<org>/codefree/releases/download/catalog-latest/catalog.json",
+  "min_client": "0.1.0",
+  "notice": null
+}
+```
+
+- **Who reads it:** the CLI, VS Code and desktop app.
+- **When:** every 24 h, and right away after 10 minutes of API failures.
+- **Fallback:** the last good copy, then the single constant in `packages/shared/src/endpoints.ts`.
+- **`min_client`:** older clients ask the user to update.
+- **`notice`:** shown to the user when set.
+- **Web app:** needs no discovery, because it's on the same origin.
+
+## CI/CD (`.github/workflows`)
+
+| Workflow | Trigger | Does |
+| --- | --- | --- |
+| ci.yml | PR, push | Lint, typecheck, unit tests, API tests in workerd plus the same tests against the Docker build, Playwright, provider fixtures, budget test |
+| deploy.yml | Merge to main | Build the web app, `wrangler deploy`, apply D1 migrations |
+| catalog.yml | Nightly | Build the catalog, run probes (including CORS), sign, deploy as static, update `catalog-latest` |
+| release.yml | Tag `v*` | See below |
+| uptime.yml, quota-watch.yml | Schedule | See 16-operations.md |
+
+**What release.yml does:**
+
+1. Builds the CLI binaries for Windows, macOS and Linux on x64 and arm64, including glibc and musl builds.
+2. Adds checksums, Sigstore signatures and an SBOM.
+3. Publishes the CLI to:
+   - GitHub Releases
+   - npm, with provenance
+   - the Homebrew tap, the Scoop bucket and winget
+4. Publishes the VSIX to the Marketplace and Open VSX.
+5. Pushes the Docker image to GHCR.
+
+There are also `install.sh` and `install.ps1` scripts. macOS builds are not notarized.
+
+## Self-hosting (Docker)
+
+- **Image:** `ghcr.io/<org>/codefree-server`, built from `entry.node.ts`.
+- **Runs with:** a SQLite file at `/data/codefree.db`, an in-process live hub and in-memory rate limits.
+- **Started from:** `deploy/docker/compose.yaml`.
+- **HTTPS:** through the user's own proxy.
+- **Web app:** the container serves it too.
+- **Clients connect with:** `codefree login --server <url>`.
