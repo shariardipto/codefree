@@ -343,6 +343,12 @@ importers:
 
   packages/gateway-core:
     dependencies:
+      '@codefree/adapters':
+        specifier: workspace:*
+        version: link:../adapters
+      '@codefree/canonical':
+        specifier: workspace:*
+        version: link:../canonical
       '@codefree/shared':
         specifier: workspace:*
         version: link:../shared

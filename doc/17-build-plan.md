@@ -169,7 +169,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
 - **Make:** the client schema and migrations (bun:sqlite), plus a matching IndexedDB store for the web app.
 - **Done:** migrations apply, and the store passes CRUD tests.
 
-### P1-06 [ ] Gateway server (review: auth, CORS, Host)
+### P1-06 [x] Gateway server (review: auth, CORS, Host)
 
 - **Read:** 04-gateway (endpoints, pipeline, custom endpoints); 10-security (local gateway); 13-engineering.
 - **Make:**

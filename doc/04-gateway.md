@@ -10,12 +10,14 @@ The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--por
 | `/v1/responses` | OpenAI Responses | Codex |
 | `/v1/chat/completions` | OpenAI Chat | Most tools |
 | `/v1/models` | OpenAI | All tools. Profiles are listed as models, e.g. `codefree/coding` |
-| `/v1/embeddings` | OpenAI | Tools that index code |
+| `/v1/embeddings` (P2) | OpenAI | Tools that index code |
 | `/v1/completions` (P3) | OpenAI completions, fill-in-the-middle | Inline completions |
 | `/mcp` (P2) | MCP Streamable HTTP | MCP agents |
-| `/local/*` | JSON | CLI control (status, reload, tokens). Needs the local admin token |
+| `/local/*` | JSON | CLI control: `GET /local/status`, `POST /local/reload`, `GET /local/tokens`, `POST /local/tokens/revoke {id}`. Needs the local admin token, compared in constant time |
 
 Errors use the client's own wire format (OpenAI or Anthropic error objects).
+
+**Server:** `createGateway` in `@codefree/gateway-core/server` is a fetch handler (`Request → Response`); the CLI binds it to 127.0.0.1. On every request it checks the Host allowlist (loopback names on the gateway's port), then the Origin (no wildcard CORS; browser origins only after pairing), then the token, in that order. The token store, route resolver, usage sink and DNS lookup are injected.
 
 **Local tool tokens:**
 
@@ -40,7 +42,11 @@ Errors use the client's own wire format (OpenAI or Anthropic error objects).
    - The header `X-Codefree-Route` lists the provider, model and any fallbacks.
 7. **Usage:** one row per attempt in local SQLite (tokens, cost, latency, error class). No prompt text unless logging is on.
 
-**Pass-through:** when the client's format matches the provider's protocol, proxy the request raw, with no translation.
+**Pass-through:** when the client's format matches the provider's protocol, the request goes through the canonical form with its unmodelled fields kept (`extra`), so nothing is lost and there is one code path.
+
+**Streaming:** the first event is read inside the routing attempt, so a provider that fails before its first byte still fails over. After that, events are pushed as they arrive, with a keep-alive comment after every 15 s of silence. If the client disconnects, the provider call is aborted.
+
+**Route header:** `X-Codefree-Route: provider/model; fallbacks=provider/model,…`.
 
 **Canonical schema:** a superset that covers:
 

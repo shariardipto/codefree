@@ -61,7 +61,7 @@ There are no dates. Phase N+1 starts once gate N passes. A gate is an automated 
 
 - **CLI agent commands:** `codefree code`, `run --json`, `serve --stdio`.
 - **VS Code extension:** the panel, PKCE sign-in, the engine, diffs, undo and modes.
-- **Gateway:** the `/mcp` endpoint.
+- **Gateway:** the `/mcp` endpoint and `/v1/embeddings`.
 - **Catalog:** about 120 providers, with tool-calling probes and recovery.
 - **Playground:** images.
 
