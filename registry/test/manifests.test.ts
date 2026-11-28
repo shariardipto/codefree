@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import providerSchema from '../schema/provider.schema.json' with { type: 'json' };
 import toolSchema from '../schema/tool.schema.json' with { type: 'json' };
+// @ts-expect-error: a plain .mjs build script without types.
+import { buildDirectory } from '../scripts/build-directory.mjs';
 
 // CJS interop: both packages ship `module.exports.default`.
 const Ajv2020 = (Ajv2020Module as unknown as { default?: typeof Ajv2020Module }).default ?? Ajv2020Module;
@@ -102,5 +104,12 @@ describe('schemas stay in step with the code', () => {
     expect(validateProvider(bad)).toBe(false);
     const paths = (validateProvider.errors ?? []).map((e) => e.instancePath);
     expect(paths).toEqual(expect.arrayContaining(['/id', '/protocol', '/base_url', '/auth']));
+  });
+});
+
+describe('generated provider directory', () => {
+  it('matches providers/*.yaml (run `pnpm --filter @codefree/registry build:directory`)', () => {
+    const committed = readFileSync(new URL('../generated/providers.ts', import.meta.url), 'utf8');
+    expect(committed).toBe(buildDirectory());
   });
 });

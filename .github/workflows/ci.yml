@@ -31,3 +31,20 @@ jobs:
       - run: pnpm test
       - run: pnpm --filter @codefree/crypto test:bun
       - run: pnpm --filter @codefree/db test:bun
+
+  # The CLI ships for Windows, macOS and Linux, so its tests run on all three.
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @codefree/cli test

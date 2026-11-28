@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: Apache-2.0
+// Terminal I/O behind an interface, so every command runs the same in tests and in the binary.
+import { CliError, ExitCode } from './errors.js';
+
+export interface CliIo {
+  out(text: string): void;
+  err(text: string): void;
+  /** Interactive only (a TTY, and CI isn't set). */
+  prompt(question: string, options?: { secret?: boolean }): Promise<string>;
+  /** All of stdin, for --passphrase-stdin and --key-stdin. */
+  readStdin(): Promise<string>;
+  interactive: boolean;
+  openUrl?(url: string): Promise<void>;
+}
+
+/** Prompts, or explains how to pass the value non-interactively (doc/07: no prompts when CI=true). */
+export async function ask(io: CliIo, question: string, how: string, secret = false): Promise<string> {
+  if (!io.interactive) throw new CliError(`Can't prompt here (${how}).`, ExitCode.usage, 'not_interactive');
+  return (await io.prompt(question, { secret })).trim();
+}
+
+/** An in-memory terminal for tests: scripted answers and stdin, captured output. */
+export class MemoryIo implements CliIo {
+  readonly stdout: string[] = [];
+  readonly stderr: string[] = [];
+  readonly opened: string[] = [];
+  constructor(
+    private readonly answers: string[] = [],
+    /** What --passphrase-stdin and --key-stdin read; tests change it between commands. */
+    public stdin = '',
+    readonly interactive = true,
+  ) {}
+  out(text: string): void {
+    this.stdout.push(text);
+  }
+  err(text: string): void {
+    this.stderr.push(text);
+  }
+  async prompt(question: string): Promise<string> {
+    const answer = this.answers.shift();
+    if (answer === undefined) throw new Error(`No scripted answer for: ${question}`);
+    return answer;
+  }
+  async readStdin(): Promise<string> {
+    return this.stdin;
+  }
+  async openUrl(url: string): Promise<void> {
+    this.opened.push(url);
+  }
+  /** Parsed JSON of the last stdout write. */
+  json<T = Record<string, unknown>>(): T {
+    return JSON.parse(this.stdout.at(-1) ?? 'null') as T;
+  }
+}

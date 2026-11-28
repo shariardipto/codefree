@@ -63,7 +63,16 @@ One binary per OS, for x64 and arm64.
 - Exit codes: 0 ok, 1 error, 2 usage, 3 auth required, 4 quota or sync paused.
 - No prompts when `CI=true`.
 - `--server <url>` points at a self-hosted API.
-- The API address comes from discovery (09-hosting.md).
+- The API address comes from discovery (09-hosting.md): `--server`, then `CODEFREE_SERVER`, then the server this install signed in to, then `ops/endpoints.json` (cached for a day), then the built-in default.
+
+**How the CLI keeps things** (apps/cli):
+
+- **Config folder:** `%APPDATA%\codefree`, `~/Library/Application Support/codefree` or `$XDG_CONFIG_HOME/codefree` (override with `CODEFREE_HOME`). It holds the SQLite file (bun:sqlite, WAL).
+- **Secrets:** the session token, vault key, local master key and gateway admin token go in the OS keychain (macOS `security`, Linux `secret-tool`). Otherwise they go in a 0600 `secrets.json`, which is the case on Windows for now. `doctor` says which.
+- **Items:** every connection, credential, profile and alias is an encrypted sync item. The readable tables are rebuilt from items whenever the vault is unlocked. A credential row keeps its item's ciphertext, so a key is decrypted only in memory, for one call.
+- **Login:** the device grant. The CLI prints the code, opens the browser, and polls at the server's interval. A different account on the same install starts sync fresh.
+- **Passphrases:** a hidden prompt, `--passphrase-stdin`, or `CODEFREE_PASSPHRASE` in CI. Never in argv.
+- **New models:** until the catalog (P1-11) knows them, discovered models are assumed to have 128k context and tool calling, and are marked as assumed.
 
 **AgentEngine** is an interface covering sessions, prompts, the event stream and permission requests. Codefree implements it itself (P2), with the local gateway as its only provider.
 

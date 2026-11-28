@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: Apache-2.0
+// Builds the gateway's ResolverData from the projection: connections with their keys, profiles and aliases.
+import type { AuthSpec, ProviderEndpoint } from '@codefree/adapters';
+import { type ClientDb, clientSchema as c } from '@codefree/db/client';
+import type { Connection, ModelFacts, ResolverData } from '@codefree/gateway-core';
+import { PROVIDERS } from '@codefree/registry';
+import { asc } from 'drizzle-orm';
+import { credentialSecret, type ModelEntry } from './items.js';
+import type { ItemKeys } from './vault.js';
+
+export const providerInfo = (id: string) => PROVIDERS.find((p) => p.id === id);
+
+/** The endpoint for a connection: the registry's, with the connection's URL override. */
+export function endpointFor(providerId: string, baseUrl: string | null): ProviderEndpoint | undefined {
+  const info = providerInfo(providerId);
+  if (info) {
+    return {
+      protocol: info.protocol,
+      baseUrl: baseUrl ?? info.baseUrl,
+      auth: info.auth as AuthSpec,
+      quirks: info.quirks as ProviderEndpoint['quirks'],
+    };
+  }
+  return baseUrl ? { protocol: 'openai-chat', baseUrl, auth: { type: 'bearer' } } : undefined;
+}
+
+const factsOf = (m: ModelEntry): ModelFacts => ({
+  id: m.id,
+  contextWindow: m.context_window,
+  ...(m.tools !== undefined ? { tools: m.tools } : {}),
+  ...(m.vision !== undefined ? { vision: m.vision } : {}),
+});
+
+export async function loadResolverData(db: ClientDb, keys: ItemKeys | undefined): Promise<ResolverData> {
+  const connections = await db.select().from(c.connection);
+  const credentials = await db.select().from(c.credential);
+  const profiles = await db.select().from(c.profile);
+  const profileModels = await db.select().from(c.profileModel).orderBy(asc(c.profileModel.position));
+  const aliases = await db.select().from(c.modelAlias);
+
+  const resolved: Connection[] = [];
+  for (const conn of connections) {
+    const endpoint = endpointFor(conn.providerId ?? 'custom', conn.baseUrl);
+    if (!endpoint) continue;
+    const info = providerInfo(conn.providerId ?? '');
+    const discovery = (conn.discovery ?? {}) as { models?: ModelEntry[]; local?: boolean };
+    const local = discovery.local === true || info?.local === true;
+    const mine = credentials.filter((cr) => cr.connectionId === conn.id);
+    const keyless = endpoint.auth.type === 'none';
+    const keySet: Connection['keys'] = keyless
+      ? [{ id: `${conn.id}:none`, secret: async () => undefined }]
+      : keys
+        ? mine.map((cr) => ({ id: cr.id, secret: () => credentialSecret(keys, cr.id, cr.secretEnc) }))
+        : [];
+    resolved.push({
+      id: conn.id,
+      provider: conn.providerId && info ? conn.providerId : conn.label,
+      endpoint,
+      ...(info?.trainsOnInputs !== undefined ? { trainsOnInputs: info.trainsOnInputs } : {}),
+      // Registry providers are trusted URLs; custom and local ones go through the URL guard.
+      ...(!info || local ? { custom: { allowPrivate: local } } : {}),
+      models: (discovery.models ?? []).map(factsOf),
+      keys: keySet,
+    });
+  }
+
+  return {
+    connections: resolved,
+    profiles: profiles.map((p) => ({
+      name: p.name,
+      mode: p.mode,
+      ...(p.strategy ? { strategy: p.strategy as never } : {}),
+      ...(p.filters ? { filters: p.filters as never } : {}),
+      models: profileModels
+        .filter((m) => m.profileId === p.id)
+        .map((m) => ({ model: m.model, connectionId: m.connectionId })),
+    })),
+    aliases: aliases.map((a) => ({ name: a.name, target: { kind: a.targetKind, name: a.target } })),
+  };
+}

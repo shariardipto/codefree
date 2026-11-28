@@ -253,7 +253,45 @@ importers:
         specifier: 4.169.0
         version: 4.169.0(@cloudflare/workers-types@5.20261125.1)(@types/node@26.6.10)(vitest@5.1.2)
 
-  apps/cli: {}
+  apps/cli:
+    dependencies:
+      '@codefree/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
+      '@codefree/canonical':
+        specifier: workspace:*
+        version: link:../../packages/canonical
+      '@codefree/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
+      '@codefree/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@codefree/gateway-core':
+        specifier: workspace:*
+        version: link:../../packages/gateway-core
+      '@codefree/registry':
+        specifier: workspace:*
+        version: link:../../registry
+      '@codefree/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@codefree/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@cloudflare/workers-types@5.20261125.1)(@types/better-sqlite3@9.6.0)(better-sqlite3@13.2.0)(kysely@0.29.9)
+    devDependencies:
+      '@codefree/api':
+        specifier: workspace:*
+        version: link:../api
+      '@types/better-sqlite3':
+        specifier: 9.6.0
+        version: 9.6.0
+      better-sqlite3:
+        specifier: 13.2.0
+        version: 13.2.0
 
   apps/desktop: {}
 

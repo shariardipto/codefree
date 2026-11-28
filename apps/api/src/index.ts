@@ -3,3 +3,4 @@
 
 export { type Auth, CLI_CLIENT_ID, createAuth } from '@codefree/auth';
 export { type AppDeps, createApp } from './app.js';
+export { createNodeDeps, type NodeConfig } from './node.js';

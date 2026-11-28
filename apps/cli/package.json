@@ -9,6 +9,26 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "start": "npx -y bun@1.4.5 src/main.ts"
+  },
+  "bin": {
+    "codefree": "./src/main.ts"
+  },
+  "dependencies": {
+    "@codefree/adapters": "workspace:*",
+    "@codefree/canonical": "workspace:*",
+    "@codefree/crypto": "workspace:*",
+    "@codefree/db": "workspace:*",
+    "@codefree/gateway-core": "workspace:*",
+    "@codefree/registry": "workspace:*",
+    "@codefree/shared": "workspace:*",
+    "@codefree/sync": "workspace:*",
+    "drizzle-orm": "0.45.4"
+  },
+  "devDependencies": {
+    "@codefree/api": "workspace:*",
+    "@types/better-sqlite3": "9.6.0",
+    "better-sqlite3": "13.2.0"
   }
 }

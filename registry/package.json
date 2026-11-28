@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:directory": "node scripts/build-directory.mjs"
   },
   "devDependencies": {
     "@codefree/adapters": "workspace:*",
@@ -14,5 +15,8 @@
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "yaml": "2.9.1"
+  },
+  "exports": {
+    ".": "./generated/providers.ts"
   }
 }

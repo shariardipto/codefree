@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: Apache-2.0
+// The local gateway as the CLI runs it: tool tokens from local_token, routes from the projection, route health
+// persisted in router_state, one usage row per attempt. `codefree gateway start` binds it; `chat` calls it in-process.
+import { toBase64Url } from '@codefree/crypto';
+import { clientSchema as c } from '@codefree/db/client';
+import {
+  createResolver,
+  type HealthSnapshot,
+  MemoryHealthStore,
+  type ResolverData,
+} from '@codefree/gateway-core';
+import { createGateway, type LocalControl, type TokenStore } from '@codefree/gateway-core/server';
+import { eq, like } from 'drizzle-orm';
+import { loadResolverData } from './resolver-data.js';
+import type { Services } from './services.js';
+import { loadItemKeys } from './vault.js';
+
+export const DEFAULT_GATEWAY_PORT = 4141;
+const HEALTH_ROW = 'health';
+
+/** The admin token for /local/*, made once and kept with the other secrets. */
+export async function gatewayAdminToken(services: Services): Promise<string> {
+  const existing = await services.secrets.get('gateway-admin');
+  if (existing) return existing;
+  const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  await services.secrets.set('gateway-admin', token);
+  return token;
+}
+
+export interface LocalGateway {
+  handler: (request: Request) => Promise<Response>;
+  adminToken: string;
+  port: number;
+  /** Writes route health to the database (on shutdown and every few minutes). */
+  saveHealth(): Promise<void>;
+}
+
+export async function createLocalGateway(
+  services: Services,
+  options: { port?: number; tokens?: TokenStore } = {},
+): Promise<LocalGateway> {
+  const db = await services.db();
+  const port = options.port ?? DEFAULT_GATEWAY_PORT;
+  const adminToken = await gatewayAdminToken(services);
+  const now = () => services.clock.now();
+
+  let data: ResolverData = await loadResolverData(db, await loadItemKeys(services));
+  const reload = async () => {
+    data = await loadResolverData(db, await loadItemKeys(services));
+  };
+
+  const health = new MemoryHealthStore();
+  const [saved] = await db.select().from(c.routerState).where(eq(c.routerState.id, HEALTH_ROW));
+  if (saved) {
+    try {
+      health.restore(saved.snapshot as HealthSnapshot, now());
+    } catch {
+      // An older snapshot format: start fresh.
+    }
+  }
+  const saveHealth = async () => {
+    const row = { id: HEALTH_ROW, snapshot: health.snapshot(now()), savedAt: now() };
+    await db.insert(c.routerState).values(row).onConflictDoUpdate({ target: c.routerState.id, set: row });
+  };
+
+  const tokens: TokenStore = options.tokens ?? {
+    lookup: async (hash) => {
+      const [row] = await db.select().from(c.localToken).where(eq(c.localToken.hash, hash));
+      return row
+        ? {
+            tool: row.tool,
+            profile: row.profile,
+            scopes: row.scopes,
+            expiresAt: row.expiresAt,
+            revokedAt: row.revokedAt,
+          }
+        : undefined;
+    },
+    touch: async (hash, at) => {
+      await db.update(c.localToken).set({ lastUsedAt: at }).where(eq(c.localToken.hash, hash));
+    },
+  };
+
+  const local: LocalControl = {
+    status: async () => ({
+      version: services.version,
+      port,
+      connections: data.connections.length,
+      profiles: data.profiles.length,
+    }),
+    reload,
+    listTokens: async () =>
+      (await db.select().from(c.localToken)).map((t) => ({
+        id: t.hash.slice(0, 12),
+        tool: t.tool,
+        profile: t.profile,
+        revoked: t.revokedAt !== null,
+      })),
+    revokeToken: async (id) =>
+      (
+        await db
+          .update(c.localToken)
+          .set({ revokedAt: now() })
+          .where(like(c.localToken.hash, `${id}%`))
+          .returning({ h: c.localToken.hash })
+      ).length === 1,
+  };
+
+  const handler = createGateway({
+    port,
+    adminToken,
+    tokens,
+    resolver: createResolver(() => data),
+    health,
+    local,
+    now,
+    fetch: services.fetch,
+    usage: {
+      record: async (entry) => {
+        await db.insert(c.usageLog).values({
+          at: entry.at,
+          tool: entry.tool,
+          provider: entry.provider,
+          model: entry.model,
+          inputTokens: entry.inputTokens ?? null,
+          outputTokens: entry.outputTokens ?? null,
+          latencyMs: entry.latencyMs,
+          errorKind: entry.errorKind ?? null,
+        });
+      },
+    },
+  });
+  return { handler, adminToken, port, saveHealth };
+}

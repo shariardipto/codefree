@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+// Small helpers over the client database: the meta table (device id, server, user, vault key version).
+import { type ClientDb, clientSchema as c } from '@codefree/db/client';
+import { eq } from 'drizzle-orm';
+
+export type MetaKey =
+  | 'device_id'
+  | 'server_url'
+  | 'user_id'
+  | 'email'
+  | 'vault_key_version'
+  | 'endpoints'
+  | 'mode';
+
+export async function getMeta<T = unknown>(db: ClientDb, key: MetaKey): Promise<T | undefined> {
+  const [row] = await db.select().from(c.meta).where(eq(c.meta.key, key));
+  return row?.value as T | undefined;
+}
+
+export async function setMeta(db: ClientDb, key: MetaKey, value: unknown): Promise<void> {
+  await db.insert(c.meta).values({ key, value }).onConflictDoUpdate({ target: c.meta.key, set: { value } });
+}
+
+export async function deleteMeta(db: ClientDb, key: MetaKey): Promise<void> {
+  await db.delete(c.meta).where(eq(c.meta.key, key));
+}
+
+/** This install's id, made once. Synced records carry it as `device_id` until sign-in gives a server one. */
+export async function localDeviceId(db: ClientDb): Promise<string> {
+  const existing = await getMeta<string>(db, 'device_id');
+  if (existing) return existing;
+  const id = `local-${crypto.randomUUID()}`;
+  await setMeta(db, 'device_id', id);
+  return id;
+}

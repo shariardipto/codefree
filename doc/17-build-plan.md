@@ -184,7 +184,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
 - **Make:** pinned and auto modes, aliases, and errors that state exactly what's wrong.
 - **Done:** routing tests pass.
 
-### P1-08 [ ] CLI core
+### P1-08 [x] CLI core
 
 - **Read:** 07-clients (CLI); 06-crypto (unlock); 09-hosting (discovery).
 - **Make:**
