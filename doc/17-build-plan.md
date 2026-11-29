@@ -192,7 +192,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
   - keychain storage, discovery, exit codes and `--json`
 - **Done:** CLI tests pass on Windows, macOS and Linux runners.
 
-### P1-09 [ ] setup and launch
+### P1-09 [x] setup and launch
 
 - **Read:** 04-gateway (external agents); 13-engineering.
 - **Make:**

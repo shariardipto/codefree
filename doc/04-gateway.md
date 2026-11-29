@@ -154,15 +154,24 @@ Never depend on a third-party catalog feed.
 | Cursor | Chat | `…/v1` | Custom base URL. Cursor supports it only partly |
 | Any other tool | Chat | `…/v1` | `setup generic` prints the URL, a token and a sample request |
 
-- **`setup <tool>`:**
-  1. Reads the user's models.
-  2. Mints a token.
-  3. Backs up the tool's config.
-  4. Writes the new config. `--dry-run` shows the diff instead.
+- **Tool manifests:** `registry/tools/<id>.yaml` (schema in `registry/schema/tool.schema.json`) say where a tool's config lives and what to set, with `{base_url}`, `{token}`, `{model}` and `{profile}`. The config kinds are:
+  - `json`: dotted paths are merged (Claude Code)
+  - `toml`: top-level keys, plus whole tables replaced (Codex)
+  - `yaml`: keys, plus one list entry found by `match` keys, with comments kept (Continue, Aider)
+  - `manual`: values to paste, for tools that keep settings inside the editor (Cline)
 
-  It also offers to autostart the gateway (launchd, a systemd user unit, or Task Scheduler).
-- **`launch <tool>`:** writes nothing. It passes a 12-hour token through environment variables.
-- **Model aliases:** for tools that expect Claude model names. Example: `sonnet` → `codefree/coding`.
+  The CLI's writers change only what Codefree owns.
+- **`setup <tool> [--profile <name>]`:**
+  1. Picks the profile (`--profile`, else the first profile, else `coding`).
+  2. Mints a `cfk_` token. It replaces that tool's previous token for the profile; the old one is revoked.
+  3. Backs up the tool's config to `<file>.codefree-backup-<time>`.
+  4. Writes the new config. A new file is created with mode 0600. `--dry-run` shows a line diff, and writes and mints nothing.
+  5. Adds the tool's model aliases when the vault is unlocked.
+
+  In a terminal it then offers to autostart the gateway (`--autostart` does it without asking). `setup generic` prints the URL, a token and a sample request.
+- **`gateway autostart [--off]`:** a launchd agent (`~/Library/LaunchAgents/dev.codefree.gateway.plist`), a systemd user unit (`codefree-gateway.service`), or a Task Scheduler task that runs at log-on. `--dry-run` shows the plan.
+- **`launch <tool> [-- args]`:** writes nothing. It needs the gateway running, and passes a 12-hour token through the environment (Codex also gets `-c` provider overrides). Editor-hosted tools can only be set up.
+- **Model aliases:** for tools that send Claude model names. Claude Code's manifest aliases `*sonnet*`, `*opus*` and `*haiku*` to the chosen profile.
 
 ## Tool-calling quality
 

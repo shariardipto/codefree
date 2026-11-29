@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: CC0-1.0
+# Continue: one OpenAI-compatible model entry per Codefree profile in its config file.
+id: continue
+name: Continue
+protocol: openai-chat
+base_url: v1
+config:
+  kind: yaml
+  path: ~/.continue/config.yaml
+  list:
+    path: models
+    match:
+      name: "Codefree {profile}"
+    item:
+      name: "Codefree {profile}"
+      provider: openai
+      model: "{model}"
+      apiBase: "{base_url}"
+      apiKey: "{token}"

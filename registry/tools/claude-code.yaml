@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: CC0-1.0
+# Claude Code reads its gateway and token from the env block of its user settings.
+id: claude-code
+name: Claude Code
+protocol: anthropic-messages
+base_url: root
+config:
+  kind: json
+  path: ~/.claude/settings.json
+  set:
+    env.ANTHROPIC_BASE_URL: "{base_url}"
+    env.ANTHROPIC_AUTH_TOKEN: "{token}"
+    env.ANTHROPIC_MODEL: "{model}"
+launch:
+  command: claude
+  env:
+    ANTHROPIC_BASE_URL: "{base_url}"
+    ANTHROPIC_AUTH_TOKEN: "{token}"
+    ANTHROPIC_MODEL: "{model}"
+aliases: ["*sonnet*", "*opus*", "*haiku*"]

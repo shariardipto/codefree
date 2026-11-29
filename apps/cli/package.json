@@ -24,7 +24,8 @@
     "@codefree/registry": "workspace:*",
     "@codefree/shared": "workspace:*",
     "@codefree/sync": "workspace:*",
-    "drizzle-orm": "0.45.4"
+    "drizzle-orm": "0.45.4",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@codefree/api": "workspace:*",

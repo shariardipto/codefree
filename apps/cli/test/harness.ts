@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // A small world for CLI tests: the real hosted API in-process (SQLite), a fixture provider, and devices that each
 // have their own terminal, secret store and client database.
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createApp, createNodeDeps } from '@codefree/api';
 import { createVault } from '@codefree/crypto';
 import { serverSchema as s } from '@codefree/db';
@@ -110,7 +113,15 @@ export function createWorld() {
   }
 
   function device(
-    options: { answers?: string[]; stdin?: string; interactive?: boolean; webToken?: string } = {},
+    options: {
+      answers?: string[];
+      stdin?: string;
+      interactive?: boolean;
+      webToken?: string;
+      platform?: string;
+      /** Answers requests to the local gateway (launch checks it is running). */
+      gateway?: (request: Request) => Promise<Response>;
+    } = {},
   ) {
     const io = new MemoryIo(options.answers ?? [], options.stdin ?? '', options.interactive ?? true);
     const sqlite = new Database(':memory:');
@@ -118,10 +129,20 @@ export function createWorld() {
     const db = drizzle(sqlite, { schema: clientSchema });
     migrate(db, { migrationsFolder: clientMigrationsDir });
     let time = Date.now();
+    const home = mkdtempSync(join(tmpdir(), 'codefree-home-'));
+    const launched: Array<{ command: string; args: string[]; env: Record<string, string> }> = [];
+    const executed: Array<[string, string[]]> = [];
+    const deviceFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = new Request(input, init);
+      if (new URL(req.url).hostname === '127.0.0.1') {
+        return options.gateway ? options.gateway(req) : Promise.reject(new TypeError('connection refused'));
+      }
+      return worldFetch(req);
+    }) as typeof globalThis.fetch;
     const services: Services = {
       io,
       env: { CODEFREE_SERVER: API },
-      fetch: worldFetch,
+      fetch: deviceFetch,
       secrets: new MemorySecretStore(),
       db: async () => db,
       clock: {
@@ -132,10 +153,20 @@ export function createWorld() {
         },
       },
       version: '0.1.0',
-      platform: 'test',
+      platform: options.platform ?? 'test',
+      home,
+      selfCommand: ['/opt/codefree/bin/codefree'],
+      spawn: async (command, args, env) => {
+        launched.push({ command, args, env });
+        return 0;
+      },
+      exec: async (command, args) => {
+        executed.push([command, args]);
+        return '';
+      },
     };
     const run = (...argv: string[]) => runCli(argv, services);
-    return { io, db, services, run };
+    return { io, db, services, run, home, launched, executed };
   }
 
   return {

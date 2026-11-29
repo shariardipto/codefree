@@ -282,6 +282,9 @@ importers:
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261125.1)(@types/better-sqlite3@9.6.0)(better-sqlite3@13.2.0)(kysely@0.29.9)
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
     devDependencies:
       '@codefree/api':
         specifier: workspace:*

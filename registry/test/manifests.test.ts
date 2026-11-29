@@ -9,7 +9,7 @@ import { parse } from 'yaml';
 import providerSchema from '../schema/provider.schema.json' with { type: 'json' };
 import toolSchema from '../schema/tool.schema.json' with { type: 'json' };
 // @ts-expect-error: a plain .mjs build script without types.
-import { buildDirectory } from '../scripts/build-directory.mjs';
+import { buildDirectory, buildTools } from '../scripts/build-directory.mjs';
 
 // CJS interop: both packages ship `module.exports.default`.
 const Ajv2020 = (Ajv2020Module as unknown as { default?: typeof Ajv2020Module }).default ?? Ajv2020Module;
@@ -112,4 +112,33 @@ describe('generated provider directory', () => {
     const committed = readFileSync(new URL('../generated/providers.ts', import.meta.url), 'utf8');
     expect(committed).toBe(buildDirectory());
   });
+
+  it('matches tools/*.yaml', () => {
+    const committed = readFileSync(new URL('../generated/tools.ts', import.meta.url), 'utf8');
+    expect(committed).toBe(buildTools());
+  });
+});
+
+describe('tool manifests', () => {
+  const validateTool = ajv.compile(toolSchema);
+  const toolDir = new URL('../tools/', import.meta.url);
+  const tools = readdirSync(toolDir).filter((f) => f.endsWith('.yaml'));
+
+  it('covers every tool setup supports', () => {
+    expect(tools.map((f) => f.replace('.yaml', '')).sort()).toEqual([
+      'aider',
+      'claude-code',
+      'cline',
+      'codex',
+      'continue',
+    ]);
+  });
+
+  for (const file of tools) {
+    it(`${file} is valid`, () => {
+      const data = parse(readFileSync(new URL(file, toolDir), 'utf8')) as { id: string };
+      expect(validateTool(data), ajv.errorsText(validateTool.errors)).toBe(true);
+      expect(file).toBe(`${data.id}.yaml`);
+    });
+  }
 });

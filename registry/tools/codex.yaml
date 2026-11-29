@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: CC0-1.0
+# Codex: a model provider table that speaks the Responses API, selected as the default provider.
+id: codex
+name: Codex
+protocol: openai-responses
+base_url: v1
+config:
+  kind: toml
+  path: ~/.codex/config.toml
+  set:
+    model: "{model}"
+    model_provider: codefree
+  tables:
+    model_providers.codefree:
+      name: Codefree
+      base_url: "{base_url}"
+      wire_api: responses
+      http_headers:
+        Authorization: "Bearer {token}"
+launch:
+  command: codex
+  args:
+    - "-c"
+    - model_provider="codefree"
+    - "-c"
+    - model_providers.codefree.name="Codefree"
+    - "-c"
+    - model_providers.codefree.base_url="{base_url}"
+    - "-c"
+    - model_providers.codefree.wire_api="responses"
+    - "-c"
+    - model_providers.codefree.env_key="CODEFREE_TOKEN"
+    - "--model"
+    - "{model}"
+  env:
+    CODEFREE_TOKEN: "{token}"

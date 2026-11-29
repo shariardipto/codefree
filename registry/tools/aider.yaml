@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: CC0-1.0
+# Aider: OpenAI-compatible base URL and key in its user config; models are prefixed with openai/.
+id: aider
+name: Aider
+protocol: openai-chat
+base_url: v1
+config:
+  kind: yaml
+  path: ~/.aider.conf.yml
+  set:
+    openai-api-base: "{base_url}"
+    openai-api-key: "{token}"
+    model: "openai/{model}"
+launch:
+  command: aider
+  args: ["--model", "openai/{model}"]
+  env:
+    OPENAI_API_BASE: "{base_url}"
+    OPENAI_API_KEY: "{token}"

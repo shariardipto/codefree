@@ -1,0 +1,221 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`codefree setup > --dry-run shows the diff and writes nothing 1`] = `
+"~/.aider.conf.yml
+  # aider settings
+- model: gpt-4o
++ model: openai/codefree/coding
++ openai-api-base: http://127.0.0.1:4141/v1
++ openai-api-key: cfk_DRY-RUN-TOKEN"
+`;
+
+exports[`codefree setup > a new config file is created, and a second setup replaces the entry and the token 1`] = `
+"models:
+  - name: Codefree coding
+    provider: openai
+    model: codefree/coding
+    apiBase: http://127.0.0.1:4141/v1
+    apiKey: cfk_<token>
+"
+`;
+
+exports[`codefree setup > aider: backs up the config and writes the gateway into it 1`] = `
+"# aider settings
+dark-mode: true
+model: openai/codefree/coding
+openai-api-base: http://127.0.0.1:4141/v1
+openai-api-key: cfk_<token>
+"
+`;
+
+exports[`codefree setup > claude-code: backs up the config and writes the gateway into it 1`] = `
+"{
+  "permissions": {
+    "allow": [
+      "Bash(ls)"
+    ]
+  },
+  "env": {
+    "FOO": "bar",
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:4141",
+    "ANTHROPIC_AUTH_TOKEN": "cfk_<token>",
+    "ANTHROPIC_MODEL": "codefree/coding"
+  }
+}
+"
+`;
+
+exports[`codefree setup > cline and generic print what to paste 1`] = `"{"tool":"cline","fields":{"API Provider":"OpenAI Compatible","Base URL":"http://127.0.0.1:4141/v1","API Key":"cfk_<token>","Model ID":"codefree/coding"}}"`;
+
+exports[`codefree setup > cline and generic print what to paste 2`] = `
+"Point any OpenAI-compatible tool at:
+  Base URL: http://127.0.0.1:4141/v1
+  API key:  cfk_<token>
+  Model:    codefree/coding
+
+curl http://127.0.0.1:4141/v1/chat/completions -H "Authorization: Bearer cfk_<token>" -H "Content-Type: application/json" -d '{"model":"codefree/coding","messages":[{"role":"user","content":"Hello"}]}'"
+`;
+
+exports[`codefree setup > codex: backs up the config and writes the gateway into it 1`] = `
+"# my settings
+model = "codefree/coding"
+approval_policy = "on-request"
+model_provider = "codefree"
+
+[model_providers.other]
+name = "Other"
+base_url = "https://other.example/v1"
+
+[mcp_servers.files]
+command = "files"
+
+[model_providers.codefree]
+name = "Codefree"
+base_url = "http://127.0.0.1:4141/v1"
+wire_api = "responses"
+http_headers = { Authorization = "Bearer cfk_<token>" }
+"
+`;
+
+exports[`codefree setup > continue: backs up the config and writes the gateway into it 1`] = `
+"name: My config
+# my models
+models:
+  - name: Local
+    provider: ollama
+    model: llama3
+  - name: Codefree coding
+    provider: openai
+    model: codefree/coding
+    apiBase: http://127.0.0.1:4141/v1
+    apiKey: cfk_<token>
+"
+`;
+
+exports[`gateway autostart > darwin: the login item it would create 1`] = `
+{
+  "disable": [
+    [
+      "launchctl",
+      [
+        "unload",
+        "-w",
+        "/home/ada/Library/LaunchAgents/dev.codefree.gateway.plist",
+      ],
+    ],
+  ],
+  "enable": [
+    [
+      "launchctl",
+      [
+        "load",
+        "-w",
+        "/home/ada/Library/LaunchAgents/dev.codefree.gateway.plist",
+      ],
+    ],
+  ],
+  "file": {
+    "content": "<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>dev.codefree.gateway</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/codefree/bin/codefree</string>
+    <string>gateway</string>
+    <string>start</string>
+    <string>--port</string>
+    <string>4141</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardErrorPath</key><string>/home/ada/Library/Logs/codefree-gateway.log</string>
+</dict>
+</plist>
+",
+    "path": "/home/ada/Library/LaunchAgents/dev.codefree.gateway.plist",
+  },
+}
+`;
+
+exports[`gateway autostart > linux: the login item it would create 1`] = `
+{
+  "disable": [
+    [
+      "systemctl",
+      [
+        "--user",
+        "disable",
+        "--now",
+        "codefree-gateway.service",
+      ],
+    ],
+  ],
+  "enable": [
+    [
+      "systemctl",
+      [
+        "--user",
+        "daemon-reload",
+      ],
+    ],
+    [
+      "systemctl",
+      [
+        "--user",
+        "enable",
+        "--now",
+        "codefree-gateway.service",
+      ],
+    ],
+  ],
+  "file": {
+    "content": "[Unit]
+Description=Codefree local gateway
+
+[Service]
+ExecStart=/opt/codefree/bin/codefree gateway start --port 4141
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+",
+    "path": "/home/ada/.config/systemd/user/codefree-gateway.service",
+  },
+}
+`;
+
+exports[`gateway autostart > win32: the login item it would create 1`] = `
+{
+  "disable": [
+    [
+      "schtasks",
+      [
+        "/Delete",
+        "/TN",
+        "Codefree Gateway",
+        "/F",
+      ],
+    ],
+  ],
+  "enable": [
+    [
+      "schtasks",
+      [
+        "/Create",
+        "/TN",
+        "Codefree Gateway",
+        "/TR",
+        "/opt/codefree/bin/codefree gateway start --port 4141",
+        "/SC",
+        "ONLOGON",
+        "/RL",
+        "LIMITED",
+        "/F",
+      ],
+    ],
+  ],
+  "file": undefined,
+}
+`;

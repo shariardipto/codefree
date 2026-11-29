@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# Cline keeps its provider settings inside VS Code, so setup shows the values to paste.
+id: cline
+name: Cline
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    API Provider: OpenAI Compatible
+    Base URL: "{base_url}"
+    API Key: "{token}"
+    Model ID: "{model}"

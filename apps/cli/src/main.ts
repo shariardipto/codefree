@@ -132,19 +132,31 @@ const services: Services = {
   clock: systemClock,
   version: VERSION,
   platform: process.platform,
+  home: homedir(),
+  // From source: bun + this script. Compiled: the binary itself.
+  selfCommand: process.argv[1]?.endsWith('.ts') ? [process.execPath, process.argv[1]] : [process.execPath],
+  exec,
+  spawn: (command, args, env) =>
+    new Promise((resolve) => {
+      // Tools installed through npm are .cmd shims on Windows, which need a shell to start.
+      const child = spawn(command, args, {
+        stdio: 'inherit',
+        env: { ...process.env, ...env },
+        shell: process.platform === 'win32',
+      });
+      child.on('error', () => resolve(127));
+      child.on('exit', (code) => resolve(code ?? 1));
+    }),
 };
 
 const gatewayHost: GatewayHost = {
   async start({ port, background }) {
     if (background) {
-      const child = spawn(
-        process.execPath,
-        [...process.argv.slice(1, 2), 'gateway', 'start', '--port', String(port)],
-        {
-          detached: true,
-          stdio: 'ignore',
-        },
-      );
+      const [command, ...prefix] = services.selfCommand as [string, ...string[]];
+      const child = spawn(command, [...prefix, 'gateway', 'start', '--port', String(port)], {
+        detached: true,
+        stdio: 'ignore',
+      });
       child.unref();
       writeFileSync(pidFile, String(child.pid));
       return { pid: child.pid ?? 0, port };

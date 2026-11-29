@@ -21,6 +21,8 @@ const BOOLEAN_FLAGS = new Set([
   'background',
   'local',
   'yes',
+  'off',
+  'autostart',
 ]);
 
 export function parseArgs(argv: readonly string[]): ParsedArgs {
