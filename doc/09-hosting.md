@@ -151,6 +151,32 @@ At these targets the free plan covers about 6,600 daily users.
 
 There are also `install.sh` and `install.ps1` scripts. macOS builds are not notarized.
 
+**How it's built:**
+
+- **Trigger:** a tag `v<version>` builds and publishes. A manual run (`dry_run`, the default) builds every artifact and publishes nothing. The tag must match `apps/cli/package.json`, which is also where `codefree version` comes from.
+- **Targets** (`apps/cli/release/targets.ts`):
+  - `codefree-linux-x64`, `-linux-arm64`, `-linux-x64-musl` and `-linux-arm64-musl`
+  - `codefree-darwin-x64` and `-darwin-arm64`
+  - `codefree-windows-x64.exe` and `-windows-arm64.exe`
+
+  They're built with `bun build --compile` (`pnpm --filter @codefree/cli build:binaries [--all]`).
+- **Migrations:** the client migrations are embedded in the binary (`src/generated/migrations.ts`, from `pnpm --filter @codefree/cli embed-migrations`). At startup the binary writes them next to its database.
+- **Artifacts:**
+  - `SHA256SUMS`
+  - an SPDX SBOM
+  - Sigstore build-provenance attestations (`gh attestation verify <file> --repo shariardipto/codefree`)
+  - the npm packages: `@codefree/cli` is a launcher with no install scripts, and it depends on one `@codefree/cli-<os>-<arch>[-musl]` package per target
+  - the Homebrew formula, the Scoop manifest and the winget manifests (`Codefree.Codefree`), from `apps/cli/release/artifacts.ts`
+  - the Docker image `ghcr.io/shariardipto/codefree-api`
+- **Installers:** `install.sh` and `install.ps1` (`apps/cli/install`) check the binary against `SHA256SUMS` before installing it.
+- **Publishing needs:**
+  - `NPM_TOKEN`, and the `@codefree` npm org
+  - `HOMEBREW_TAP_TOKEN` for `<owner>/homebrew-codefree`
+  - `SCOOP_BUCKET_TOKEN` for `<owner>/scoop-codefree`
+  - `WINGET_TOKEN` for a fork of winget-pkgs
+
+  Each step without its token is skipped with a warning.
+
 ## Self-hosting (Docker)
 
 - **Image:** `ghcr.io/<org>/codefree-server`, built from `entry.node.ts`.

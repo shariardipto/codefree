@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // The `codefree` binary (Bun; doc/03-stack.md). Builds the real services and runs the CLI.
 import { execFile, spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { ClientDb } from '@codefree/db/client';
 import { clientSchema } from '@codefree/db/client';
 import { clientMigrationsDir } from '@codefree/db/node';
+import packageJson from '../package.json' with { type: 'json' };
 import { runCli } from './cli.js';
 import { createLocalGateway } from './gateway-runtime.js';
+import { MIGRATION_FILES, MIGRATION_JOURNAL } from './generated/migrations.js';
 import type { CliIo } from './io.js';
 import { chooseSecretStore, type Exec } from './secrets.js';
 import { type GatewayHost, type Services, systemClock } from './services.js';
@@ -20,7 +22,8 @@ declare const Bun: {
   };
 };
 
-export const VERSION = '0.1.0';
+/** From package.json: a release sets it, and release.yml checks it matches the tag. */
+export const VERSION: string = packageJson.version;
 
 function configDir(): string {
   const env = process.env;
@@ -100,6 +103,19 @@ const dir = configDir();
 mkdirSync(dir, { recursive: true, mode: 0o700 });
 let dbPromise: Promise<ClientDb> | undefined;
 
+/**
+ * The client migrations: the repo's folder when running from source, otherwise (a compiled binary) the embedded
+ * copy, written next to the database. Rewritten on every start, so an update brings its new migrations.
+ */
+function migrationsFolder(): string {
+  if (existsSync(join(clientMigrationsDir, 'meta', '_journal.json'))) return clientMigrationsDir;
+  const folder = join(dir, 'migrations');
+  mkdirSync(join(folder, 'meta'), { recursive: true });
+  writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify(MIGRATION_JOURNAL));
+  for (const [name, sql] of Object.entries(MIGRATION_FILES)) writeFileSync(join(folder, name), sql);
+  return folder;
+}
+
 async function openDb(): Promise<ClientDb> {
   const { Database } = (await import('bun:sqlite' as string)) as {
     Database: new (path: string) => { run(sql: string): void };
@@ -114,7 +130,7 @@ async function openDb(): Promise<ClientDb> {
   sqlite.run('PRAGMA journal_mode = WAL');
   sqlite.run('PRAGMA foreign_keys = ON');
   const db = drizzle(sqlite, { schema: clientSchema });
-  migrate(db, { migrationsFolder: clientMigrationsDir });
+  migrate(db, { migrationsFolder: migrationsFolder() });
   return db;
 }
 

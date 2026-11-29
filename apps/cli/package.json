@@ -1,6 +1,6 @@
 {
   "name": "@codefree/cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -10,7 +10,10 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
-    "start": "npx -y bun@1.4.5 src/main.ts"
+    "start": "npx -y bun@1.4.5 src/main.ts",
+    "embed-migrations": "node scripts/embed-migrations.mjs",
+    "build:binaries": "npx -y bun@1.4.5 scripts/release.ts build",
+    "release:package": "npx -y bun@1.4.5 scripts/release.ts package"
   },
   "bin": {
     "codefree": "./src/main.ts"

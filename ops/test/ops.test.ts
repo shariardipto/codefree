@@ -68,7 +68,14 @@ describe('workflows', () => {
   );
 
   it('has every workflow doc/09 lists', () => {
-    expect(files.sort()).toEqual(['catalog.yml', 'ci.yml', 'deploy.yml', 'quota-watch.yml', 'uptime.yml']);
+    expect(files.sort()).toEqual([
+      'catalog.yml',
+      'ci.yml',
+      'deploy.yml',
+      'quota-watch.yml',
+      'release.yml',
+      'uptime.yml',
+    ]);
   });
 
   it('gives each one only the permissions it needs', () => {
@@ -77,6 +84,26 @@ describe('workflows', () => {
     expect(workflows['uptime.yml']?.permissions).toEqual({ contents: 'read', issues: 'write' });
     expect(workflows['quota-watch.yml']?.permissions).toEqual({ contents: 'read', issues: 'write' });
     expect(workflows['catalog.yml']?.permissions).toEqual({ contents: 'write' });
+    expect(workflows['release.yml']?.permissions).toEqual({ contents: 'read' });
+  });
+
+  it('publishes a release only from a tag, and never on a dry run', () => {
+    const release = workflows['release.yml'] as {
+      on: { push: { tags: string[] }; workflow_dispatch: { inputs: { dry_run: { default: boolean } } } };
+      jobs: Record<string, { if?: string; permissions?: Record<string, string> }>;
+    };
+    expect(release.on.push.tags).toEqual(['v*']);
+    expect(release.on.workflow_dispatch.inputs.dry_run.default).toBe(true);
+    for (const job of ['publish', 'winget']) {
+      expect(release.jobs[job]?.if).toBe(
+        "github.ref_type == 'tag' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)",
+      );
+    }
+    expect(release.jobs.build?.permissions).toEqual({
+      contents: 'read',
+      'id-token': 'write',
+      attestations: 'write',
+    });
   });
 
   it('deploys only after CI passes on main', () => {

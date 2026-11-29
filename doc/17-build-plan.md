@@ -249,7 +249,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
   - a docs note on setting up the private backups repo
 - **Done:** deploys from main work, and a restore drill passes locally.
 
-### P1-16 [ ] Release pipeline
+### P1-16 [x] Release pipeline
 
 - **Read:** 09-hosting (CI/CD).
 - **Make:**
