@@ -246,12 +246,18 @@ importers:
       '@types/better-sqlite3':
         specifier: 9.6.0
         version: 9.6.0
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
       wrangler:
         specifier: 4.169.0
         version: 4.169.0(@cloudflare/workers-types@5.20261125.1)(@types/node@26.6.10)(vitest@5.1.2)
+      ws:
+        specifier: 8.23.1
+        version: 8.23.1
 
   apps/cli:
     dependencies:
@@ -393,6 +399,34 @@ importers:
 
   e2e: {}
 
+  ops:
+    dependencies:
+      '@codefree/crypto':
+        specifier: workspace:*
+        version: link:../packages/crypto
+    devDependencies:
+      '@codefree/api':
+        specifier: workspace:*
+        version: link:../apps/api
+      '@codefree/db':
+        specifier: workspace:*
+        version: link:../packages/db
+      '@codefree/shared':
+        specifier: workspace:*
+        version: link:../packages/shared
+      '@codefree/sync':
+        specifier: workspace:*
+        version: link:../packages/sync
+      '@types/better-sqlite3':
+        specifier: 9.6.0
+        version: 9.6.0
+      better-sqlite3:
+        specifier: 13.2.0
+        version: 13.2.0
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+
   packages/adapters:
     dependencies:
       '@codefree/canonical':
@@ -502,6 +536,13 @@ importers:
       vitest:
         specifier: '*'
         version: 5.1.2(@types/node@26.6.10)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.0(@types/node@26.6.10)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      ws:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
 
   packages/sdk: {}
 
@@ -1941,6 +1982,9 @@ packages:
   '@types/react@19.3.3':
     resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==}
 
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
+
   '@types/yargs-parser@21.0.3':
     resolution: {integrity: sha512-I4q9QU9MQv4oEOz4tAHJtNz1cwuLxn2F3xcc2iV5WdqLPpUnj30aUuxt1mAxYTG+oe8CZMV/+6rU4S4gRDzqtQ==}
 
@@ -3184,8 +3228,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -4252,6 +4296,10 @@ snapshots:
     dependencies:
       csstype: 3.2.4
 
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 26.6.10
+
   '@types/yargs-parser@21.0.3': {}
 
   '@types/yargs@17.0.24':
@@ -4347,7 +4395,7 @@ snapshots:
       sirv: 3.0.2
       tinyrainbow: 3.2.0
       vitest: 5.1.2(@types/node@26.6.10)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.0(@types/node@26.6.10)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      ws: 8.23.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -5315,7 +5363,7 @@ snapshots:
 
   ws@8.21.0: {}
 
-  ws@8.23.0: {}
+  ws@8.23.1: {}
 
   wsl-utils@1.0.1:
     dependencies:

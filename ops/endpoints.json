@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "api": "https://codefree.shariardipto.workers.dev",
+  "catalog": "https://codefree.shariardipto.workers.dev/catalog/v1/catalog.json",
+  "catalog_mirror": "https://github.com/shariardipto/codefree/releases/download/catalog-latest/catalog.json",
+  "min_client": "0.1.0",
+  "notice": null
+}

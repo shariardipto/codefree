@@ -1,0 +1,62 @@
+# Nightly D1 backup (doc/16-operations.md, backups). REVIEW REQUIRED (ops/backup).
+# This file belongs in the PRIVATE repo codefree-backups, at .github/workflows/backup.yml (see README.md here).
+# It exports the database, gzips it, encrypts it with `age` to the maintainer's public key, and keeps the last 30
+# as release assets. The private key never comes near this workflow.
+name: backup
+on:
+  schedule:
+    - cron: "37 4 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write # release assets in this private repo
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # The age public key (age1…): a repository variable, not a secret.
+      AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
+      WRANGLER_SEND_METRICS: "false"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the settings
+        run: |
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID AGE_RECIPIENT; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set (see ops/backup/README.md)"; exit 1; fi
+          done
+          case "$AGE_RECIPIENT" in age1*) ;; *) echo "::error::AGE_RECIPIENT must be an age public key (age1…)"; exit 1 ;; esac
+
+      - name: Install age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+
+      - name: Export the database
+        run: npx -y wrangler@4.169.0 d1 export codefree --remote --output codefree.sql
+
+      - name: Compress and encrypt
+        run: |
+          stamp="$(date -u +%Y-%m-%d)"
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          test -s codefree.sql
+          gzip -9 codefree.sql
+          age -r "$AGE_RECIPIENT" -o "codefree-$stamp.sql.gz.age" codefree.sql.gz
+          shred -u codefree.sql.gz
+          sha256sum "codefree-$stamp.sql.gz.age" > "codefree-$stamp.sql.gz.age.sha256"
+
+      - name: Save as a release
+        run: |
+          gh release create "backup-$STAMP" "codefree-$STAMP.sql.gz.age" "codefree-$STAMP.sql.gz.age.sha256" \
+            --repo "$GITHUB_REPOSITORY" --title "Backup $STAMP" --notes "Encrypted D1 export (age). Restore: ops/backup/README.md in the codefree repo."
+
+      - name: Keep the last 30
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName' \
+            | grep '^backup-' | sort -r | tail -n +31 \
+            | xargs -r -n1 gh release delete --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag

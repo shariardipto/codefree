@@ -7,7 +7,7 @@ You don't need this for feature work. Read it when you build the ops workflows o
 | Layer | What | When | Kept |
 | --- | --- | --- | --- |
 | D1 Time Travel | Point-in-time restore | Continuous | 7 days |
-| Nightly export | `wrangler d1 export codefree --remote`, gzipped, encrypted with `age` to the maintainer's public key, saved as a release asset in the private repo `codefree-backups` | Daily (Actions in that repo) | Last 30 |
+| Nightly export | `wrangler d1 export codefree --remote`, gzipped, encrypted with `age` to the maintainer's public key, saved as a release asset in the private repo `codefree-backups` (workflow and setup in `ops/backup/`) | Daily (Actions in that repo) | Last 30 |
 | Devices | Each device holds its user's data and pushes it again after a rollback | Always | Not applicable |
 
 - **The `age` private key** stays offline, in a password manager and on paper.
@@ -16,10 +16,12 @@ You don't need this for feature work. Read it when you build the ops workflows o
   2. Load it into the Docker build.
   3. Run `ops/restore/verify.ts`. It checks row counts and foreign keys, and decrypts a test account.
 
+  The steps and commands are in `ops/backup/README.md`. `ops/test/restore.test.ts` runs the same drill in CI on a database made through the API.
+
 ## Monitoring
 
-- **uptime.yml:** every 30 min, calls `GET /api/v1/health`. Two failures in a row open a GitHub issue, which emails the maintainer. The issue closes on recovery.
-- **quota-watch.yml:** daily, reads Cloudflare GraphQL Analytics for Worker requests, D1 reads, writes and storage, and DO requests. It opens an issue when any of them passes 70% of its free limit.
+- **uptime.yml:** every 30 min, calls `GET /api/v1/health`. Two failures a minute apart open a GitHub issue (label `uptime`), which emails the maintainer. The issue closes on recovery.
+- **quota-watch.yml:** daily at 22:07 UTC, reads Cloudflare GraphQL Analytics for Worker requests, D1 reads, writes and storage, and DO requests (`ops/monitor/quota.ts`). It opens an issue (label `quota`), or comments on the open one, when any of them reaches 70% of its free limit. A part the API doesn't return shows as unknown; check the GraphQL field names on the first run.
 - **Workers Logs:** one line per request with the route, status, duration, a hash of the user ID, and the error code. Never log bodies, tokens or raw IPs. The free plan allows 200k events a day, kept for 3 days.
 - **Inactivity:** GitHub disables scheduled workflows after 60 days without repo activity, so keep the repo active.
 

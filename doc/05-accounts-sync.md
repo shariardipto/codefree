@@ -80,7 +80,7 @@
 - **Restore case:** if the server's `rev` is lower than the client's last known one, the client re-pushes its newer local items.
 - **Tombstones** are purged after 30 days.
 
-**Live updates:**
+**Live updates** (the Docker server uses `NodeLiveHub`, an in-process hub with the same messages and the same session check):
 
 - The CLI, desktop app and VS Code keep one socket open while running.
 - They send protocol pings every 30 s (not billed), and never app-level heartbeats.

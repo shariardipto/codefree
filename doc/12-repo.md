@@ -5,7 +5,7 @@ AGENTS.md  CLAUDE.md (imports AGENTS.md)  STATUS.md  doc/
 apps/      api (Hono, entry.worker.ts, entry.node.ts, SyncHub) · web · cli · vscode (P2) · desktop (P3)
 packages/  shared · canonical · adapters · gateway-core · catalog · crypto* · sync · auth* · db · platform · agent (P2) · sdk · ui
 registry/  providers/ · tools/ · schema/   (CC0)
-ops/       endpoints.json · backup/ · restore/
+ops/       endpoints.json · backup/ (the private repo's workflow) · restore/verify.ts · monitor/quota.ts   (@codefree/ops)
 deploy/    wrangler.jsonc · docker/
 specs/     design records for breaking changes
 e2e/       gate suites
@@ -23,7 +23,7 @@ e2e/       gate suites
 | Interface | Cloudflare | Node / Docker |
 | --- | --- | --- |
 | Database | D1 (drizzle d1) | SQLite (drizzle better-sqlite3) |
-| LiveHub | SyncHub DO | In-process WebSocket hub |
+| LiveHub | SyncHub DO | In-process WebSocket hub (`NodeLiveHub`: takes upgrades on the HTTP server, `ws`) |
 | RateLimiter | DO counter, or the rate-limit binding (15-open-questions.md Q4) | In-memory |
 | Scheduler | Cron Triggers | Interval timer |
 | Clock, Random | Date, getRandomValues | Same, and mockable |

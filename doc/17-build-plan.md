@@ -238,7 +238,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
 - **Make:** direct calls through `packages/adapters`, copy as code, and history.
 - **Done:** Playwright streams answers from 3 fixture providers (Gate B check 3).
 
-### P1-15 [ ] Ops workflows
+### P1-15 [x] Ops workflows
 
 - **Read:** 09-hosting (CI/CD, discovery); 16-operations (backups, monitoring).
 - **Make:**

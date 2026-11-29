@@ -1,0 +1,42 @@
+name: quota-watch
+# Daily, late in the UTC day: today's use of the Workers Free limits (doc/16-operations.md, monitoring). Anything
+# at 70% or more opens an issue (or comments on the open one). Secrets: CLOUDFLARE_API_TOKEN with Analytics read,
+# CLOUDFLARE_ACCOUNT_ID.
+on:
+  schedule:
+    - cron: "7 22 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ops/monitor
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Read today's usage
+        id: usage
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node ops/monitor/quota.ts | tee "$RUNNER_TEMP/quota.md"
+
+      - name: Raise it
+        if: steps.usage.outputs.alert == 'true'
+        run: |
+          gh label create quota --color FBCA04 --description "quota-watch.yml" --force
+          open="$(gh issue list --label quota --state open --json number --jq '.[0].number // empty')"
+          body="$(printf 'A free limit is at 70%% or more today (%s).\n\n' "$(date -u +%F)"; cat "$RUNNER_TEMP/quota.md"; printf '\n\nRunbook: doc/16-operations.md, R1.')"
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --label quota --title "Near a free limit" --body "$body"; fi

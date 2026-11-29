@@ -3,6 +3,7 @@ packages:
   - packages/*
   - registry
   - e2e
+  - ops
 
 # Supply-chain guard: only install versions published at least 1 day ago (minutes).
 minimumReleaseAge: 1440

@@ -1,0 +1,53 @@
+name: uptime
+# Every 30 minutes, GET /api/v1/health (doc/16-operations.md, monitoring). Two failures a minute apart open an
+# issue, which emails the maintainer; the issue closes when the API answers again.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ops/endpoints.json
+          sparse-checkout-cone-mode: false
+
+      - name: Health
+        id: health
+        run: |
+          url="$(jq -r .api ops/endpoints.json)/api/v1/health"
+          for attempt in 1 2; do
+            if curl -fsS --max-time 20 "$url" > /dev/null; then echo "up=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            if [ "$attempt" = 1 ]; then sleep 60; fi
+          done
+          echo "up=false" >> "$GITHUB_OUTPUT"
+
+      - name: Open an issue
+        if: steps.health.outputs.up == 'false'
+        run: |
+          gh label create uptime --color B60205 --description "uptime.yml" --force
+          if [ "$(gh issue list --label uptime --state open --json number --jq 'length')" = "0" ]; then
+            gh issue create --label uptime --title "The API is down" \
+              --body "GET /api/v1/health failed twice, a minute apart, at $(date -u +%FT%TZ). Runbooks: doc/16-operations.md (R2, R3)."
+          fi
+
+      - name: Close it on recovery
+        if: steps.health.outputs.up == 'true'
+        run: |
+          for n in $(gh issue list --label uptime --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The API answers again ($(date -u +%FT%TZ))."
+          done

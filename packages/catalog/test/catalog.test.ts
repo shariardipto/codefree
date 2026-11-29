@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The signed catalog: build, sign, probe, and a client that loads it and rejects tampered copies.
+import { fromBase64Url, toBase64Url } from '@codefree/crypto/encoding';
 import { describe, expect, it } from 'vitest';
 import {
   buildCatalog,
@@ -77,7 +78,8 @@ describe('signatures', () => {
     expect(await verifyCatalog(body, sig, [other.publicKey])).toBe(false);
     expect(await verifyCatalog(body, sig, [other.publicKey, key.publicKey])).toBe(true); // during a rotation
     expect(await verifyCatalog(body, sig, [])).toBe(false);
-    expect(await verifyCatalog(body, `${sig.slice(0, -2)}AA`, [key.publicKey])).toBe(false);
+    const flipped = toBase64Url(Uint8Array.from(fromBase64Url(sig), (b, i) => (i === 0 ? b ^ 1 : b)));
+    expect(await verifyCatalog(body, flipped, [key.publicKey])).toBe(false);
     expect(await verifyCatalog(body, 'not base64!', [key.publicKey])).toBe(false);
     expect(await verifyCatalog(body, sig, ['bad key', key.publicKey])).toBe(true);
   });
