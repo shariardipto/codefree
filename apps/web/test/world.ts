@@ -41,7 +41,8 @@ function answerGitHub(realFetch: typeof fetch): typeof fetch {
 
 export const GROQ_KEY = 'gsk_test_key_abcdefghijklmnop';
 
-/** A small catalog, signed with a key only this test build trusts: one browser-enabled provider, two that aren't. */
+/** A small catalog, signed with a key only this test build trusts: three browser-enabled providers (one per
+ * protocol) and a local server. */
 async function testCatalog() {
   const key = await generateSigningKey();
   const body = serializeCatalog(
@@ -65,7 +66,21 @@ async function testCatalog() {
           base_url: 'https://api.anthropic.com/v1',
           auth: { type: 'header', name: 'x-api-key' },
           discovery: { type: 'anthropic-models' },
-          browser: { cors: false, verified: '2026-11-29' },
+          browser: {
+            cors: true,
+            extra_headers: { 'anthropic-dangerous-direct-browser-access': 'true' },
+            verified: '2026-11-29',
+          },
+          status: 'unverified',
+        },
+        {
+          id: 'openai',
+          name: 'OpenAI',
+          protocol: 'openai-responses',
+          base_url: 'https://api.openai.com/v1',
+          auth: { type: 'bearer' },
+          discovery: { type: 'openai-models' },
+          browser: { cors: true, verified: '2026-11-29' },
           status: 'unverified',
         },
         {

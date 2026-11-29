@@ -10,6 +10,7 @@ import { ConnectEditorPage, DeviceApprovePage, DevicesPage } from '../pages/devi
 import { HomePage } from '../pages/home.js';
 import { KeysPage } from '../pages/keys.js';
 import { PrivacyPage, TermsPage } from '../pages/legal.js';
+import { PlaygroundPage } from '../pages/playground.js';
 import { ProfilesPage } from '../pages/profiles.js';
 import { ProvidersPage } from '../pages/providers.js';
 import { SettingsPage } from '../pages/settings.js';
@@ -63,6 +64,11 @@ const providersRoute = createRoute({
   path: '/providers',
   component: ProvidersPage,
 });
+const playgroundRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/playground',
+  component: PlaygroundPage,
+});
 const keysRoute = createRoute({ getParentRoute: () => rootRoute, path: '/keys', component: KeysPage });
 const profilesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -102,6 +108,7 @@ export const router = createRouter({
     homeRoute,
     providersRoute,
     keysRoute,
+    playgroundRoute,
     profilesRoute,
     setupRoute,
     devicesRoute,

@@ -126,9 +126,9 @@ describe('the account pages', () => {
     await nav('Providers');
     const catalog = page.getByRole('list', { name: 'Catalog' });
     await catalog.getByRole('heading', { name: 'Groq' }).waitFor();
-    expect(await catalog.getByRole('listitem').count()).toBe(3);
+    expect(await catalog.getByRole('listitem').count()).toBe(4);
     await page.getByLabel('Works in the browser').check();
-    expect(await catalog.getByRole('listitem').count()).toBe(1);
+    expect(await catalog.getByRole('listitem').count()).toBe(3);
     await page.getByLabel('Works in the browser').uncheck();
     await page.getByLabel('Search providers').fill('olla');
     await catalog.getByRole('heading', { name: 'Ollama (local)' }).waitFor();

@@ -56,6 +56,13 @@ The web app is the account hub and the Playground, nothing more. The API Worker 
   2. Build the call with `packages/adapters`.
   3. Send it directly to the provider's host.
 - **Provider blocks browser calls:** show "Use it through the CLI" with a link to Setup.
+- **How it's built** (`apps/web/src/pages/playground.tsx`, `src/lib/playground.ts`):
+  - The endpoint comes from the catalog entry, with the browser's extra headers (Anthropic's) and the quirks.
+  - Answers render through `src/lib/markdown.tsx`. It builds React elements only, shows raw HTML as text, links http(s) only and draws no images. Code fences get a small highlighter. An unclosed fence mid-stream renders as code.
+  - Reasoning shows under "Thinking". Stats: time to first token, total time, and input and output tokens when the provider reports them.
+  - Copy as curl, JavaScript or Python puts `CODEFREE_API_KEY` from the environment where the key goes, never the key itself.
+  - History: each chat is one IndexedDB `playground_history` row, encrypted with the vault key (kind `playground_chat`). It isn't synced, and sign-out clears it.
+  - The browser test replays the recorded streams in `packages/canonical/test/fixtures`, one per protocol (Gate B check 3).
 - **Offline:**
   - Encrypted items stay in IndexedDB, and a "Sync paused" banner shows.
   - Edits go to the outbox.

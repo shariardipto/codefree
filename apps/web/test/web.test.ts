@@ -9,7 +9,9 @@ import { createWebWorld, GITHUB_USER } from './world.js';
 
 const PASSPHRASE = 'orbit lantern cobalt meadow 47';
 // The world's catalog marks one provider browser-enabled, so the build lets the page reach it.
-const CSP = webCsp({ connectOrigins: ['https://api.groq.com'] });
+const CSP = webCsp({
+  connectOrigins: ['https://api.anthropic.com', 'https://api.groq.com', 'https://api.openai.com'],
+});
 
 let world: Awaited<ReturnType<typeof createWebWorld>>;
 let context: BrowserContext;

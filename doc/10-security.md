@@ -34,7 +34,7 @@ The server knows nothing, the gateway is local, and the web app is locked down. 
 - **Delivery:** the web build writes `dist/_headers`. Cloudflare's static assets send it on the Worker. The Docker server reads the same file (`mountWeb` in `apps/api/src/web.ts`). The browser tests fail on any CSP violation.
 
 - **Banned:** inline scripts, eval, and third-party scripts, fonts, analytics or CDNs.
-- **Markdown:** sanitized, with raw HTML off.
+- **Markdown:** sanitized, with raw HTML off. `apps/web/src/lib/markdown.tsx` builds React elements and never an HTML string: raw HTML shows as text, only http(s) links become links, and images aren't rendered (`test/markdown.test.tsx`).
 - **Logging:** never log headers or keys, not even to the console.
 
 ## Code rules

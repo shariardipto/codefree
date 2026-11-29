@@ -311,6 +311,9 @@ importers:
       '@codefree/adapters':
         specifier: workspace:*
         version: link:../../packages/adapters
+      '@codefree/canonical':
+        specifier: workspace:*
+        version: link:../../packages/canonical
       '@codefree/catalog':
         specifier: workspace:*
         version: link:../../packages/catalog

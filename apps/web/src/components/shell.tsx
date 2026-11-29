@@ -11,6 +11,7 @@ const NAV = [
   ['/providers', 'Providers'],
   ['/keys', 'Keys'],
   ['/profiles', 'Profiles'],
+  ['/playground', 'Playground'],
   ['/setup', 'Tools'],
   ['/devices', 'Devices'],
   ['/settings', 'Settings'],

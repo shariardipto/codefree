@@ -232,7 +232,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
 - **Make:** Providers, Keys, Profiles, Devices (with `/device` and `/connect/vscode`), Settings, Setup, Privacy and Terms.
 - **Done:** Playwright tests pass, and an axe check finds no serious violations.
 
-### P1-14 [ ] Playground
+### P1-14 [x] Playground
 
 - **Read:** 07-clients (Playground); 04-gateway (browser field).
 - **Make:** direct calls through `packages/adapters`, copy as code, and history.
