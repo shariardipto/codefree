@@ -18,6 +18,7 @@
   "dependencies": {
     "@codefree/adapters": "workspace:*",
     "@codefree/canonical": "workspace:*",
+    "@codefree/catalog": "workspace:*",
     "@codefree/crypto": "workspace:*",
     "@codefree/db": "workspace:*",
     "@codefree/gateway-core": "workspace:*",

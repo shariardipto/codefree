@@ -50,6 +50,11 @@
       "properties": { "type": { "enum": ["openai-models", "anthropic-models", "none"] } }
     },
     "models_source": { "enum": ["models.dev", "discovery"] },
+    "models_dev_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$",
+      "description": "The provider's id at models.dev, when it differs from ours. Read by the catalog build."
+    },
     "free_tier": {
       "type": "object",
       "additionalProperties": false,

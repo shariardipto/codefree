@@ -1,3 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
-// @codefree/catalog: Catalog types, loader, signature check. Phase 1.
-export {};
+// @codefree/catalog: the signed catalog's format, how it is built and probed, and how clients load and verify it
+// (doc/04-gateway.md, catalog). Runtime-neutral (R6).
+export { type BuildInput, buildCatalog, type ProviderManifest, serializeCatalog } from './build.js';
+export { CATALOG_PUBLIC_KEYS } from './keys.js';
+export {
+  CATALOG_MAX_AGE_MS,
+  type CachedCatalog,
+  type CatalogCacheStore,
+  type CatalogProblem,
+  catalogProvider,
+  type LoadCatalogOptions,
+  type LoadedCatalog,
+  loadCatalog,
+} from './load.js';
+export { modelsFromModelsDev } from './models-dev.js';
+export { type ProbeTarget, probeCors } from './probe.js';
+export {
+  type BrowserSupport,
+  CATALOG_FORMAT,
+  type Catalog,
+  type CatalogModel,
+  type CatalogProvider,
+  CatalogSchema,
+  parseCatalog,
+} from './schema.js';
+export { generateSigningKey, signCatalog, verifyCatalog } from './sign.js';

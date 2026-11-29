@@ -33,7 +33,12 @@ export async function resolveServer(services: Services, args: ParsedArgs): Promi
         );
       }
       if (endpoints.notice) services.io.err(endpoints.notice);
-      await setMeta(db, 'endpoints', { api: endpoints.api, fetchedAt: services.clock.now() });
+      await setMeta(db, 'endpoints', {
+        api: endpoints.api,
+        catalog: endpoints.catalog,
+        catalog_mirror: endpoints.catalog_mirror,
+        fetchedAt: services.clock.now(),
+      });
       return endpoints.api;
     }
   } catch {

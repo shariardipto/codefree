@@ -207,7 +207,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
 - **Make:** local custody of keys, and the merge on first sign-in.
 - **Done:** a test takes a device from local mode, through sign-in, to a merged and synced state.
 
-### P1-11 [ ] Catalog pipeline
+### P1-11 [x] Catalog pipeline
 
 - **Read:** 04-gateway (catalog, browser field); 15-open-questions (Q6, Q7, Q11).
 - **Make:**

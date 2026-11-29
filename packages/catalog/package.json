@@ -9,6 +9,15 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "catalog": "npx -y bun@1.4.5 scripts/catalog.ts"
+  },
+  "dependencies": {
+    "@codefree/crypto": "workspace:*",
+    "@codefree/shared": "workspace:*",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "yaml": "2.9.1"
   }
 }

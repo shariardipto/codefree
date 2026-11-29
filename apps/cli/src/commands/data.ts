@@ -6,6 +6,7 @@ import { assertUrlAllowed, UrlBlockedError } from '@codefree/gateway-core/server
 import { PROVIDERS } from '@codefree/registry';
 import { desc, eq, gte, like } from 'drizzle-orm';
 import { flag, flagAll, has } from '../args.js';
+import { loadCliCatalog, modelEntry } from '../catalog.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
 import { ask } from '../io.js';
 import {
@@ -21,9 +22,6 @@ import { localDeviceId } from '../local.js';
 import { endpointFor, providerInfo } from '../resolver-data.js';
 import { requireItemKeys } from '../vault.js';
 import { type Ctx, emit, runSync, sessionToken, syncIfSignedIn } from './common.js';
-
-/** Facts assumed for a discovered model until the catalog knows it (P1-11 replaces them). */
-const ASSUMED: Omit<ModelEntry, 'id'> = { context_window: 128_000, tools: true, assumed: true };
 
 async function readKey(ctx: Ctx, providerName: string): Promise<string> {
   const key = has(ctx.args, 'key-stdin')
@@ -77,11 +75,12 @@ async function providersAdd(ctx: Ctx, providerId: string | undefined): Promise<v
   const db = await ctx.services.db();
   const deviceId = await localDeviceId(db);
   const now = ctx.services.clock.now();
+  const { catalog } = info ? await loadCliCatalog(ctx.services, ctx.args) : { catalog: null };
   const data: ConnectionData = {
     provider: info ? providerId : 'custom',
     label: flag(ctx.args, 'label') ?? name,
     ...(baseUrl ? { base_url: baseUrl } : {}),
-    models: modelIds.map((id) => ({ id, ...ASSUMED })),
+    models: modelIds.map((id) => modelEntry(catalog, providerId, id)),
     ...(local ? { local: true } : {}),
   };
   const connectionId = await writeItem(db, keys, deviceId, 'connection', data, { now });
@@ -176,11 +175,89 @@ export async function providers(
 export async function models(ctx: Ctx): Promise<void> {
   const db = await ctx.services.db();
   const rows = await db.select().from(c.connection);
-  const list = rows.flatMap((r) =>
-    r.enabledModels.map((model) => ({ model, provider: r.providerId, connection: r.id })),
-  );
+  const list = rows.flatMap((r) => {
+    const facts = (r.discovery as { models?: ModelEntry[] } | null)?.models ?? [];
+    return r.enabledModels.map((model) => {
+      const f = facts.find((m) => m.id === model);
+      return {
+        model,
+        provider: r.providerId,
+        connection: r.id,
+        context_window: f?.context_window ?? null,
+        tools: f?.tools ?? null,
+        assumed: f?.assumed === true,
+      };
+    });
+  });
   emit(ctx, list, () =>
-    list.length ? list.map((m) => `${m.provider}/${m.model}`).join('\n') : 'No models yet.',
+    list.length
+      ? list
+          .map(
+            (m) => `${m.provider}/${m.model}${m.assumed ? '  (facts assumed: not in the catalog yet)' : ''}`,
+          )
+          .join('\n')
+      : 'No models yet.',
+  );
+}
+
+/**
+ * `catalog [--refresh]`: which catalog this machine trusts. --refresh fetches it now and gives models that had
+ * assumed facts the catalog's, where it knows them.
+ */
+export async function catalogCommand(ctx: Ctx): Promise<void> {
+  const refresh = has(ctx.args, 'refresh');
+  const loaded = await loadCliCatalog(ctx.services, ctx.args, { force: refresh });
+  let updated = 0;
+  if (refresh && loaded.catalog) {
+    const keys = await requireItemKeys(ctx.services);
+    const db = await ctx.services.db();
+    const deviceId = await localDeviceId(db);
+    const now = ctx.services.clock.now();
+    for (const row of await db.select().from(c.connection)) {
+      const facts = (row.discovery as { models?: ModelEntry[]; local?: boolean } | null) ?? {};
+      const models = facts.models ?? [];
+      if (!row.providerId || !models.some((m) => m.assumed)) continue;
+      const next = models.map((m) =>
+        m.assumed ? modelEntry(loaded.catalog, row.providerId as string, m.id) : m,
+      );
+      const learned = next.filter((m, i) => models[i]?.assumed && !m.assumed).length;
+      if (learned === 0) continue;
+      const data: ConnectionData = {
+        provider: row.providerId,
+        label: row.label,
+        ...(row.baseUrl ? { base_url: row.baseUrl } : {}),
+        models: next,
+        ...(facts.local ? { local: true } : {}),
+      };
+      await writeItem(db, keys, deviceId, 'connection', data, { itemId: row.id, now });
+      updated += learned;
+    }
+    if (updated > 0) await syncIfSignedIn(ctx);
+  }
+  const { catalog } = loaded;
+  emit(
+    ctx,
+    {
+      source: loaded.source,
+      generated_at: catalog?.generated_at ?? null,
+      fetched_at: loaded.fetchedAt ? new Date(loaded.fetchedAt).toISOString() : null,
+      providers: catalog?.providers.length ?? 0,
+      models: catalog?.providers.reduce((n, p) => n + p.models.length, 0) ?? 0,
+      problem: loaded.problem ?? null,
+      ...(refresh ? { updated_models: updated } : {}),
+    },
+    () =>
+      [
+        catalog
+          ? `Catalog of ${catalog.generated_at}: ${catalog.providers.length} providers (signature checked).`
+          : 'No catalog yet: new models get assumed facts until one can be fetched.',
+        ...(loaded.problem === 'bad_signature'
+          ? ['A newer copy failed its signature check and was ignored.']
+          : loaded.problem === 'unreachable'
+            ? ["Couldn't reach the catalog; using what this machine has."]
+            : []),
+        ...(refresh ? [`Updated ${updated} models with catalog facts.`] : []),
+      ].join('\n'),
   );
 }
 

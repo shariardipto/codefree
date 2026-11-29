@@ -19,6 +19,19 @@ export interface ProviderInfo {
 
 export const PROVIDERS: readonly ProviderInfo[] = [
   {
+    "id": "alibaba-qwen",
+    "name": "Alibaba Cloud Model Studio (Qwen)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "anthropic",
     "name": "Anthropic",
     "protocol": "anthropic-messages",
@@ -30,6 +43,32 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "name": "x-api-key"
     },
     "keyUrl": "https://console.anthropic.com/settings/keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "aphrodite",
+    "name": "Aphrodite Engine (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:2242/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "baseten",
+    "name": "Baseten",
+    "protocol": "openai-chat",
+    "baseUrl": "https://inference.baseten.co/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
     "quirks": [],
     "status": "unverified"
   },
@@ -48,6 +87,19 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "chutes",
+    "name": "Chutes",
+    "protocol": "openai-chat",
+    "baseUrl": "https://llm.chutes.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "cloudflare-workers-ai",
     "name": "Cloudflare Workers AI",
     "protocol": "openai-chat",
@@ -60,6 +112,19 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://dash.cloudflare.com/profile/api-tokens",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "codestral",
+    "name": "Mistral Codestral",
+    "protocol": "openai-chat",
+    "baseUrl": "https://codestral.mistral.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
     "quirks": [],
     "status": "unverified"
   },
@@ -106,6 +171,32 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "exo",
+    "name": "exo (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:52415/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "featherless",
+    "name": "Featherless AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.featherless.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "fireworks",
     "name": "Fireworks AI",
     "protocol": "openai-chat",
@@ -116,6 +207,19 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://fireworks.ai/account/api-keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "friendli",
+    "name": "FriendliAI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.friendli.ai/serverless/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
     "quirks": [],
     "status": "unverified"
   },
@@ -148,6 +252,19 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "gpt4all",
+    "name": "GPT4All (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:4891/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "groq",
     "name": "Groq",
     "protocol": "openai-chat",
@@ -176,6 +293,123 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "hyperbolic",
+    "name": "Hyperbolic",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.hyperbolic.xyz/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "inception",
+    "name": "Inception Labs",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.inceptionlabs.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "inference-net",
+    "name": "Inference.net",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.inference.net/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "jan",
+    "name": "Jan (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:1337/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "kluster",
+    "name": "kluster.ai",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.kluster.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "koboldcpp",
+    "name": "KoboldCpp (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:5001/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "llama-api",
+    "name": "Meta Llama API",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.llama.com/compat/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "llama-cpp",
+    "name": "llama.cpp server (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:8080/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "llamafile",
+    "name": "llamafile (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:8080/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "lm-studio",
     "name": "LM Studio (local)",
     "protocol": "openai-chat",
@@ -184,6 +418,32 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "local": true,
     "auth": {
       "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "localai",
+    "name": "LocalAI (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:8080/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "minimax",
+    "name": "MiniMax",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.minimax.io/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
     },
     "quirks": [],
     "status": "unverified"
@@ -199,6 +459,85 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://console.mistral.ai/api-keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "mlx-lm",
+    "name": "MLX LM server (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:8080/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "moonshot",
+    "name": "Moonshot AI (Kimi)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.moonshot.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://platform.moonshot.ai/console/api-keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "morph",
+    "name": "Morph",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.morphllm.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "nebius",
+    "name": "Nebius AI Studio",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.studio.nebius.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "novita",
+    "name": "Novita AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.novita.ai/v3/openai",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "nscale",
+    "name": "Nscale",
+    "protocol": "openai-chat",
+    "baseUrl": "https://inference.api.nscale.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
     "quirks": [],
     "status": "unverified"
   },
@@ -258,6 +597,58 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "ovhcloud",
+    "name": "OVHcloud AI Endpoints",
+    "protocol": "openai-chat",
+    "baseUrl": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "parasail",
+    "name": "Parasail",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.parasail.io/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "perplexity",
+    "name": "Perplexity",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.perplexity.ai",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "requesty",
+    "name": "Requesty",
+    "protocol": "openai-chat",
+    "baseUrl": "https://router.requesty.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "sambanova",
     "name": "SambaNova Cloud",
     "protocol": "openai-chat",
@@ -268,6 +659,58 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://cloud.sambanova.ai/apis",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "scaleway",
+    "name": "Scaleway Generative APIs",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.scaleway.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "sglang",
+    "name": "SGLang (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:30000/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "siliconflow",
+    "name": "SiliconFlow",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.siliconflow.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "text-generation-webui",
+    "name": "Text Generation WebUI (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:5000/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
     "quirks": [],
     "status": "unverified"
   },
@@ -286,6 +729,58 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "upstage",
+    "name": "Upstage",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.upstage.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "venice",
+    "name": "Venice AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.venice.ai/api/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "vercel-ai-gateway",
+    "name": "Vercel AI Gateway",
+    "protocol": "openai-chat",
+    "baseUrl": "https://ai-gateway.vercel.sh/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "vllm",
+    "name": "vLLM (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:8000/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "xai",
     "name": "xAI",
     "protocol": "openai-chat",
@@ -296,6 +791,32 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://console.x.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "zai",
+    "name": "Z.ai",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.z.ai/api/paas/v4",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "zhipu",
+    "name": "Zhipu AI (BigModel)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://open.bigmodel.cn/api/paas/v4",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
     "quirks": [],
     "status": "unverified"
   }

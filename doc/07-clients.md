@@ -53,7 +53,7 @@ One binary per OS, for x64 and arm64.
 | `chat` (one-shot or interactive) | 1 |
 | `setup <tool>`, `launch <tool>` | 1 |
 | `gateway start\|stop\|status` | 1 |
-| `tokens list\|revoke`, `sync`, `doctor`, `usage` | 1 |
+| `tokens list\|revoke`, `sync`, `doctor`, `usage`, `catalog` | 1 |
 | `code`, `run "<task>" --json`, `serve --stdio` | 2 |
 | `acp` | 3 |
 
@@ -72,7 +72,7 @@ One binary per OS, for x64 and arm64.
 - **Items:** every connection, credential, profile and alias is an encrypted sync item. The key is the vault key when signed in, or the local master key in local mode (`keySource` on the credential row). The readable tables are rebuilt from items whenever the vault is unlocked. A credential row keeps its item's ciphertext, so a key is decrypted only in memory, for one call.
 - **Login:** the device grant. The CLI prints the code, opens the browser, and polls at the server's interval. A different account on the same install starts sync fresh. After local mode, login merges this machine's items (05-accounts-sync.md): `--merge` uploads without asking, and `--prefer local|server` settles conflicts.
 - **Passphrases:** a hidden prompt, `--passphrase-stdin`, or `CODEFREE_PASSPHRASE` in CI. Never in argv.
-- **New models:** until the catalog (P1-11) knows them, discovered models are assumed to have 128k context and tool calling, and are marked as assumed.
+- **New models:** take their facts from the signed catalog. A model it doesn't know is assumed to have 128k context and tool calling, and is marked as assumed (`models` shows which). `catalog [--refresh]` shows which catalog this machine trusts. With `--refresh` it fetches one now and updates assumed models it now knows. `doctor` checks the catalog too.
 
 **AgentEngine** is an interface covering sessions, prompts, the event stream and permission requests. Codefree implements it itself (P2), with the local gateway as its only provider.
 

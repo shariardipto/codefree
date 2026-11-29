@@ -1,0 +1,1 @@
+ALTER TABLE `catalog_cache` ADD `signature` text DEFAULT '' NOT NULL;

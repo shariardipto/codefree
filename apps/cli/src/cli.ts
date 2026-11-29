@@ -3,7 +3,7 @@
 import { has, parseArgs } from './args.js';
 import { lock, login, logout, unlock, whoami } from './commands/account.js';
 import type { Ctx } from './commands/common.js';
-import { models, profiles, providers, sync, tokens, usage } from './commands/data.js';
+import { catalogCommand, models, profiles, providers, sync, tokens, usage } from './commands/data.js';
 import { chat, doctor, gateway } from './commands/run.js';
 import { CliError, ExitCode } from './errors.js';
 import type { Services } from './services.js';
@@ -21,7 +21,7 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   gateway start [--background] | stop | status | autostart [--off]   [--port 4141]
   setup <tool> [--profile <name>] [--dry-run] [--autostart]   launch <tool> [-- tool args]
                                  tools: claude-code, codex, continue, aider, cline, generic
-  tokens list | revoke <id>      sync     doctor     usage [--days 7]
+  tokens list | revoke <id>      sync     doctor     usage [--days 7]     catalog [--refresh]
 
 Without an account, keys stay on this machine (local mode). Every command takes --json and --server <url>. Exit codes: 0 ok, 1 error, 2 usage, 3 sign-in or unlock needed,
 4 quota or sync paused. Set CI=true to never prompt.`;
@@ -58,6 +58,9 @@ export async function runCli(argv: readonly string[], services: Services): Promi
         break;
       case 'models':
         await models(ctx);
+        break;
+      case 'catalog':
+        await catalogCommand(ctx);
         break;
       case 'profiles':
         await profiles(ctx, action, target);

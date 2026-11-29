@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+// The CLI and the signed catalog (doc/04-gateway.md, catalog): facts for new models, and tampered copies refused.
+import { afterAll, describe, expect, it } from 'vitest';
+import { ExitCode } from '../src/index.js';
+import { createWorld, GROQ_KEY, signedCatalog } from './harness.js';
+
+const world = createWorld();
+afterAll(() => world.close());
+
+type ModelRow = { model: string; context_window: number; tools: boolean; assumed: boolean };
+const facts = (rows: ModelRow[]) =>
+  Object.fromEntries(rows.map((r) => [r.model, { context: r.context_window, assumed: r.assumed }]));
+
+describe('the catalog on a machine', () => {
+  it('gives new models the signed catalog facts, and assumes only what it does not know', async () => {
+    const a = world.device({ interactive: false, stdin: `${GROQ_KEY}\n` });
+    expect(await a.run('providers', 'add', 'groq', '--key-stdin')).toBe(ExitCode.ok);
+    expect(await a.run('models', '--json')).toBe(ExitCode.ok);
+    expect(facts(a.io.json())).toEqual({
+      'qwen-coder': { context: 131_072, assumed: false },
+      'llama-3.3-70b': { context: 128_000, assumed: true },
+    });
+    expect(await a.run('catalog', '--json')).toBe(ExitCode.ok);
+    expect(a.io.json()).toMatchObject({ source: 'cache', providers: 1, models: 1, problem: null });
+    expect(await a.run('models')).toBe(ExitCode.ok);
+    expect(a.io.stdout.at(-1)).toContain('groq/llama-3.3-70b  (facts assumed: not in the catalog yet)');
+  });
+
+  it('refuses a tampered catalog, then takes the next good one with --refresh', async () => {
+    const good = { ...world.catalog };
+    world.catalog.body = good.body.replace('131072', '999999999'); // the signature no longer matches
+    const b = world.device({ interactive: false, stdin: `${GROQ_KEY}\n` });
+    expect(await b.run('providers', 'add', 'groq', '--key-stdin')).toBe(ExitCode.ok);
+    expect(await b.run('models', '--json')).toBe(ExitCode.ok);
+    expect(facts(b.io.json())['qwen-coder']).toEqual({ context: 128_000, assumed: true });
+    expect(await b.run('catalog', '--json')).toBe(ExitCode.ok);
+    expect(b.io.json()).toMatchObject({ source: 'none', providers: 0, problem: 'bad_signature' });
+    expect(await b.run('doctor', '--json')).toBe(ExitCode.error);
+    expect(b.io.json()).toMatchObject({
+      checks: expect.arrayContaining([expect.objectContaining({ check: 'catalog', ok: false })]),
+    });
+
+    // A signature from another key is refused the same way.
+    const forged = await signedCatalog(65_536);
+    world.catalog.body = forged.body;
+    world.catalog.sig = good.sig;
+    expect(await b.run('catalog', '--refresh', '--json')).toBe(ExitCode.ok);
+    expect(b.io.json()).toMatchObject({ source: 'none', problem: 'bad_signature', updated_models: 0 });
+
+    // The real catalog is back: --refresh replaces assumed facts it now knows, and leaves the rest.
+    Object.assign(world.catalog, good);
+    expect(await b.run('catalog', '--refresh', '--json')).toBe(ExitCode.ok);
+    expect(b.io.json()).toMatchObject({ source: 'network', providers: 1, problem: null, updated_models: 1 });
+    expect(await b.run('models', '--json')).toBe(ExitCode.ok);
+    expect(facts(b.io.json())).toEqual({
+      'qwen-coder': { context: 131_072, assumed: false },
+      'llama-3.3-70b': { context: 128_000, assumed: true },
+    });
+  });
+});

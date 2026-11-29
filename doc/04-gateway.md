@@ -85,9 +85,11 @@ browser: { cors: true, extra_headers: {}, verified: 2026-11-01 } # Playground el
 quirks: [no_parallel_tool_calls]
 ```
 
+`models_dev_id` names the provider at models.dev when its id there differs from ours. Each manifest stays `status: unverified` until a maintainer or a probe confirms it against the live API.
+
 **The `browser` field:**
 
-- Set by the nightly CORS probe.
+- Set by the nightly CORS probe. The probe sends the preflight a Playground request would send (`OPTIONS` on the chat path, with the auth and protocol headers listed), with no key. `cors` is true when the answer allows our origin, every listed header and POST. A `*` in allow-headers never covers `Authorization`. Local servers and URLs with placeholders aren't probed. An error or a 5xx keeps the last value. A changed answer is committed to the manifest.
 - The Playground lists only providers with `cors: true`, and their hosts go into the web CSP's `connect-src`.
 - Anthropic needs the header `anthropic-dangerous-direct-browser-access: "true"`.
 
@@ -96,18 +98,28 @@ quirks: [no_parallel_tool_calls]
 **Sources**, merged so the latest value wins per field:
 
 1. Manifests.
-2. models.dev, for pricing, context size and capabilities (license question: 15-open-questions.md Q7).
+2. models.dev, for pricing, context size and capabilities. It is fetched at build time and only facts are kept, so its data is never bundled as is.
 3. Live discovery on each connection, when it's added and every 12 h. New models are marked "discovered". Models missing for 7 days are retired.
 
-**Pipeline** (nightly `catalog.yml`):
+The build keeps only facts from models.dev: context size, output limit, tools, vision, reasoning, open weights and prices (USD per million tokens). When models.dev can't be reached, the last good catalog's model lists are used.
 
-1. Build `catalog.json`.
+**Format** (`packages/catalog`, ADR-024): `{format: 1, generated_at, providers: [manifest fields + models]}`, as compact JSON with providers and models sorted by id. `catalog.json.sig` holds the base64url Ed25519 signature of the exact bytes served. Clients drop fields they don't know.
+
+**Pipeline** (nightly `catalog.yml`; commands in `packages/catalog/scripts/catalog.ts`, run on Bun):
+
+1. Build `catalog.json` from the manifests, models.dev and the last good catalog.
 2. Run the probes.
-3. Sign it with Ed25519.
-4. Deploy it as the static asset `/catalog/v1/catalog.json` plus `.sig`.
-5. Mirror it to the GitHub Release `catalog-latest`.
+3. Sign it with Ed25519 (`CATALOG_SIGNING_KEY`). The step fails if the key doesn't match a built-in public key.
+4. Mirror it to the GitHub Release `catalog-latest`.
+5. Deploy it as the static asset `/catalog/v1/catalog.json` plus `.sig`.
+6. Commit changed CORS answers to the manifests.
 
-**Clients** verify the signature with a built-in public key, cache the catalog, and refresh it at most once a day.
+**Clients** (`loadCatalog`):
+
+- They check the signature against the built-in keys (`CATALOG_PUBLIC_KEYS`), cache the catalog, and refresh it at most once a day, with `If-None-Match`.
+- The order is the server's static copy, then the catalog the discovery file names, then the mirror.
+- A copy that fails the check is never used, even from the cache. The last good copy stays, and the problem is reported (`bad_signature`).
+- The CLI gives new models the catalog's facts. A model the catalog doesn't know gets 128k context and tools, marked as assumed. `codefree catalog --refresh` updates those later.
 
 Never depend on a third-party catalog feed.
 

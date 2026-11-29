@@ -7,5 +7,6 @@ base_url: https://generativelanguage.googleapis.com/v1beta/openai
 auth: { type: bearer, key_url: https://aistudio.google.com/apikey }
 discovery: { type: openai-models }
 models_source: models.dev
+models_dev_id: google
 quirks: []
 status: unverified

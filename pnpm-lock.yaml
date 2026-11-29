@@ -261,6 +261,9 @@ importers:
       '@codefree/canonical':
         specifier: workspace:*
         version: link:../../packages/canonical
+      '@codefree/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
       '@codefree/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
@@ -342,7 +345,21 @@ importers:
 
   packages/canonical: {}
 
-  packages/catalog: {}
+  packages/catalog:
+    dependencies:
+      '@codefree/crypto':
+        specifier: workspace:*
+        version: link:../crypto
+      '@codefree/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: 4.6.6
+        version: 4.6.6
+    devDependencies:
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
   packages/crypto:
     dependencies:

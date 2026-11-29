@@ -165,7 +165,9 @@ export const usageLog = sqliteTable(
 export const catalogCache = sqliteTable('catalog_cache', {
   id: text('id').primaryKey(),
   etag: text('etag'),
+  /** catalog.json exactly as served; checked against `signature` every time it is read (doc/04, catalog). */
   body: text('body').notNull(),
+  signature: text('signature').notNull().default(''),
   fetchedAt: integer('fetched_at').notNull(),
 });
 

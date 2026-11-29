@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: alibaba-qwen
+name: "Alibaba Cloud Model Studio (Qwen)"
+protocol: openai-chat
+base_url: https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+auth: { type: bearer }
+discovery: { type: openai-models }
+models_source: models.dev
+models_dev_id: alibaba
+quirks: []
+status: unverified

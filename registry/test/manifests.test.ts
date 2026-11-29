@@ -38,8 +38,8 @@ const manifests = files.map((file) => ({
 }));
 
 describe('provider manifests', () => {
-  it('has at least 20 providers with unique ids', () => {
-    expect(manifests.length).toBeGreaterThanOrEqual(20);
+  it('has about 60 providers (doc/11-roadmap.md, Phase 1) with unique ids', () => {
+    expect(manifests.length).toBeGreaterThanOrEqual(60);
     expect(new Set(manifests.map((m) => m.data.id)).size).toBe(manifests.length);
   });
 

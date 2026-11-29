@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: scaleway
+name: "Scaleway Generative APIs"
+protocol: openai-chat
+base_url: https://api.scaleway.ai/v1
+auth: { type: bearer }
+discovery: { type: openai-models }
+models_source: models.dev
+quirks: []
+status: unverified

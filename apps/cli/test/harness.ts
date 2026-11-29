@@ -6,10 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp, createNodeDeps } from '@codefree/api';
 import { CLIENT_IP_HEADER } from '@codefree/auth';
+import { buildCatalog, generateSigningKey, serializeCatalog, signCatalog } from '@codefree/catalog';
 import { createVault } from '@codefree/crypto';
 import { serverSchema as s } from '@codefree/db';
 import { clientSchema } from '@codefree/db/client';
 import { clientMigrationsDir } from '@codefree/db/node';
+import { PROVIDERS } from '@codefree/registry';
 import { DISCOVERY_URL } from '@codefree/shared';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
@@ -29,6 +31,35 @@ const completion = (content: string) => ({
   usage: { prompt_tokens: 4, completion_tokens: 3, total_tokens: 7 },
 });
 
+/** The test world's catalog key: devices trust it instead of the built-in one. */
+const catalogKey = await generateSigningKey();
+
+/** A signed catalog that knows one groq model (the fixture also serves llama-3.3-70b, which it doesn't know). */
+export async function signedCatalog(context = 131_072) {
+  const groq = PROVIDERS.find((p) => p.id === 'groq');
+  const body = serializeCatalog(
+    buildCatalog({
+      manifests: [
+        {
+          id: 'groq',
+          name: groq?.name ?? 'Groq',
+          protocol: 'openai-chat',
+          base_url: groq?.baseUrl ?? '',
+          auth: { type: 'bearer' },
+          discovery: { type: 'openai-models' },
+          models_source: 'models.dev',
+          status: 'unverified',
+        },
+      ],
+      modelsDev: {
+        groq: { models: { 'qwen-coder': { tool_call: true, limit: { context, output: 8192 } } } },
+      },
+      generatedAt: '2026-11-29T03:00:00.000Z',
+    }),
+  );
+  return { body, sig: await signCatalog(body, catalogKey.privateKey) };
+}
+
 export function createWorld() {
   const deps = createNodeDeps({
     dbPath: ':memory:',
@@ -38,10 +69,21 @@ export function createWorld() {
   });
   const app = createApp(() => deps);
   const providerCalls: string[] = [];
+  /** What the Worker serves as static assets at /catalog/v1/; tests swap or tamper with it. */
+  const catalog: { body: string; sig: string } = { body: '', sig: '' };
+  const catalogReady = signedCatalog().then((signed) => Object.assign(catalog, signed));
 
   const worldFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = new Request(input, init);
     const url = new URL(req.url);
+    if (url.origin === API && url.pathname === '/catalog/v1/catalog.json') {
+      await catalogReady;
+      return new Response(catalog.body, { headers: { 'content-type': 'application/json' } });
+    }
+    if (url.origin === API && url.pathname === '/catalog/v1/catalog.json.sig') {
+      await catalogReady;
+      return new Response(catalog.sig);
+    }
     if (url.origin === API) return app.request(req);
     if (req.url === DISCOVERY_URL) return new Response('not found', { status: 404 });
     if (url.hostname === 'api.groq.com') {
@@ -168,6 +210,7 @@ export function createWorld() {
         executed.push([command, args]);
         return '';
       },
+      catalogKeys: [catalogKey.publicKey],
     };
     const run = (...argv: string[]) => runCli(argv, services);
     return { io, db, services, run, home, launched, executed };
@@ -176,6 +219,7 @@ export function createWorld() {
   return {
     deps,
     app,
+    catalog,
     fetch: worldFetch,
     providerCalls,
     seedAccount,

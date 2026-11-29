@@ -97,6 +97,7 @@ describe('codefree CLI', () => {
     expect(report.checks.map((c) => c.check)).toEqual([
       'server',
       'session',
+      'catalog',
       'vault',
       'secrets',
       'local data',

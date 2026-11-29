@@ -4,6 +4,7 @@ import { clientSchema as c } from '@codefree/db/client';
 import { generateToolToken, hashToken } from '@codefree/gateway-core/server';
 import { ApiClient, resolveServer } from '../api.js';
 import { flag, has } from '../args.js';
+import { loadCliCatalog } from '../catalog.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
 import { createLocalGateway, DEFAULT_GATEWAY_PORT, gatewayAdminToken } from '../gateway-runtime.js';
 import { loadItemKeys } from '../vault.js';
@@ -143,6 +144,14 @@ export async function doctor(ctx: Ctx): Promise<void> {
       });
     }
   }
+  const catalog = await loadCliCatalog(services, ctx.args);
+  checks.push({
+    check: 'catalog',
+    ok: catalog.catalog !== null && catalog.problem !== 'bad_signature',
+    detail: catalog.catalog
+      ? `${catalog.catalog.providers.length} providers, generated ${catalog.catalog.generated_at}${catalog.problem ? ` (${catalog.problem})` : ''}`
+      : `none (${catalog.problem ?? 'not fetched'}): new models get assumed facts`,
+  });
   const keys = await loadItemKeys(services);
   checks.push({
     check: 'vault',

@@ -8,6 +8,13 @@
       "when": 1795905393336,
       "tag": "0000_client_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795943946303,
+      "tag": "0001_catalog_signature",
+      "breakpoints": true
     }
   ]
 }

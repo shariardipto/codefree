@@ -7,5 +7,6 @@ base_url: https://api.fireworks.ai/inference/v1
 auth: { type: bearer, key_url: https://fireworks.ai/account/api-keys }
 discovery: { type: openai-models }
 models_source: models.dev
+models_dev_id: fireworks-ai
 quirks: []
 status: unverified

@@ -27,7 +27,10 @@ The server's `vault_key` row holds `wrap_passphrase`, `wrap_recovery`, `kdf {alg
 item     = 0x01 || nonce(12) || AES-GCM(vault_key, nonce, utf8(json{kind,schema_version,data}), aad)
 aad      = "codefree:item:v1:" + user_id + ":" + item_id + ":" + key_version
 wrap aad = "codefree:vault-key:v1:" + user_id + ":" + ("passphrase"|"recovery") + ":" + key_version
+catalog  = base64url(Ed25519.sign(catalog_key, bytes of catalog.json as served))   # catalog.json.sig
 ```
+
+The catalog's public keys are built into clients (`packages/catalog/src/keys.ts`). The private key exists only as the `CATALOG_SIGNING_KEY` Actions secret.
 
 Use a fresh nonce on every write. Ciphertext is at most 16 KB, so split larger data into several items.
 

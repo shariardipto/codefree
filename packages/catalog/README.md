@@ -1,9 +1,13 @@
 # @codefree/catalog
 
-Catalog types, loader, signature check.
+The signed catalog of providers and models: its format, how it is built and probed, and how clients load and check it.
 
-Status: planned for Phase 1. Spec: `doc/04-gateway.md (catalog)`.
+Spec: `doc/04-gateway.md` (catalog), ADR-024. Public API: `src/index.ts`.
 
-## Public API
+- `buildCatalog`, `serializeCatalog`: manifests + models.dev facts + probe results → `catalog.json`.
+- `signCatalog`, `verifyCatalog`, `generateSigningKey`: detached Ed25519 (WebCrypto).
+- `probeCors`: the preflight a Playground request would send.
+- `loadCatalog`: cache, daily refresh, mirror fallback; a copy that fails the signature check is never used.
+- `CATALOG_PUBLIC_KEYS` (`src/keys.ts`): the keys clients trust.
 
-Exported from `src/index.ts` only.
+The pipeline's commands are in `scripts/catalog.ts` (Bun): `pnpm --filter @codefree/catalog catalog build|sign|verify|fetch|keygen`.

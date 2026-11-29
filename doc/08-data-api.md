@@ -52,7 +52,7 @@ Generate the Better Auth tables with its CLI, and keep them in the Drizzle schem
 | local_token | cfk hash, tool, profile, scopes, created, expires, last_used, revoked | Not synced |
 | router_state | Snapshot of penalties, cooldowns and quotas | Not synced |
 | usage_log | One row per attempt: time, tool, provider, model, tokens, cost, latency, error class | Not synced |
-| catalog_cache | Catalog and its etag | Not synced |
+| catalog_cache | Catalog text as served, its signature and etag. Checked again on every read | Not synced |
 | chat, chat_message | CLI chat history | Not synced |
 | playground_history | Web only (IndexedDB) | Not synced |
 

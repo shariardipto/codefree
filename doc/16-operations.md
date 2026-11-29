@@ -49,7 +49,13 @@ CLI sessions survive because they're in the database. Web users sign in again.
 - `BETTER_AUTH_SECRET`: web users must sign in again.
 - OAuth client secrets.
 - The Cloudflare API token.
-- The catalog key: ship the new public key, and accept both keys for one release.
+- The catalog key:
+  1. Run `pnpm --filter @codefree/catalog catalog keygen --add --private-out <file outside the repo>`. It adds the new public key to `src/keys.ts`.
+  2. Store the file as the `CATALOG_SIGNING_KEY` Actions secret, then delete it.
+  3. Release clients that accept both keys.
+  4. After one release, remove the old key from `src/keys.ts`.
+
+  If the key leaked, remove the old key at once instead. Clients then keep their last good catalog until they update.
 
 ## Moving off Cloudflare
 

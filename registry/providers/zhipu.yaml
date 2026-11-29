@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: zhipu
+name: "Zhipu AI (BigModel)"
+protocol: openai-chat
+base_url: https://open.bigmodel.cn/api/paas/v4
+auth: { type: bearer }
+discovery: { type: none }
+models_source: models.dev
+models_dev_id: zhipuai
+quirks: []
+status: unverified
