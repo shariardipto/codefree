@@ -2,10 +2,10 @@
 // Node entry for Docker self-hosting (doc/09-hosting.md, self-host). Configure with environment variables.
 import { clientIpFromProxyHeader, withClientIp } from '@codefree/auth';
 import { type Http2Bindings, type HttpBindings, serve } from '@hono/node-server';
-import { serveStatic } from '@hono/node-server/serve-static';
 import { createApp } from './app.js';
 import { runHousekeeping } from './housekeeping.js';
 import { createNodeDeps } from './node.js';
+import { mountWeb } from './web.js';
 
 const env = process.env;
 const required = (name: string): string => {
@@ -26,12 +26,9 @@ const deps = createNodeDeps({
 });
 
 const app = createApp(() => deps);
-// The web app's static files, served from the same origin as the API (doc/09-hosting.md, self-host).
+// The web app's static files, served from the same origin as the API, with its CSP (doc/09-hosting.md, self-host).
 const webDir = env.CODEFREE_WEB_DIR;
-if (webDir) {
-  app.use('*', serveStatic({ root: webDir }));
-  app.get('*', serveStatic({ root: webDir, path: 'index.html' }));
-}
+if (webDir) mountWeb(app, webDir);
 const port = Number(env.PORT ?? 8787);
 // Behind a reverse proxy, name the header it writes (e.g. x-forwarded-for); otherwise the socket address is used.
 const proxyHeader = env.CODEFREE_PROXY_IP_HEADER?.toLowerCase();

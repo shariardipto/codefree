@@ -8,8 +8,35 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "node scripts/build-spike.mjs",
+    "build": "vite build --configLoader runner",
+    "dev": "vite --configLoader runner",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@codefree/crypto": "workspace:*",
+    "@codefree/db": "workspace:*",
+    "@codefree/shared": "workspace:*",
+    "@codefree/sync": "workspace:*",
+    "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-router": "1.170.46",
+    "@zxcvbn-ts/core": "4.3.0",
+    "@zxcvbn-ts/language-common": "4.2.0",
+    "@zxcvbn-ts/language-en": "4.1.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@codefree/api": "workspace:*",
+    "@codefree/auth": "workspace:*",
+    "@hono/node-server": "2.1.11",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "playwright": "1.65.1",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.0"
   }
 }

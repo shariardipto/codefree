@@ -216,7 +216,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
   - about 60 manifests in total
 - **Done:** a signed catalog is served, and clients reject a tampered one.
 
-### P1-12 [ ] Web shell (review: CSP)
+### P1-12 [x] Web shell (review: CSP)
 
 - **Read:** 07-clients (web app); 10-security (CSP); 06-crypto (setup, unlock).
 - **Make:**

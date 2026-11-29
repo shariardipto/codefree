@@ -6,6 +6,17 @@ All clients share packages/sdk, sync, crypto, adapters and agent.
 
 The web app is the account hub and the Playground, nothing more. The API Worker serves its static files from the same origin. Users must sign in and unlock.
 
+**How it's built** (apps/web):
+
+- React, TanStack Router and Query, and Tailwind, built by Vite (`--configLoader runner`, so the config can import workspace packages). No runtime style injection, and text never goes in as HTML, so the CSP holds.
+- **The gate:** loading, then signed out (Sign in), no vault (Vault setup), locked (Unlock), then ready (the pages).
+- **Bootstrap:** one call on load, for the account and vault state.
+- **The vault key:** a non-extractable CryptoKey kept in IndexedDB (`meta.vault_key`, bound to the user and key version) until Lock. Raw bytes are wiped as soon as the key is imported.
+- **Vault setup** uploads the wraps only after the recovery key is downloaded or its last group typed back.
+- **Strength check:** zxcvbn-ts, loaded on the setup page only. Scores are capped at 1 when the passphrase contains the user's email or name.
+- **Sign-out:** clears every IndexedDB store.
+- **Sync:** `IndexedDbSyncStore` plus `HttpSyncTransport` with the session cookie. It pulls on load, on focus at most once every 5 min, and when the browser comes back online, and pushes the outbox after a 2 s pause. A banner shows when the browser is offline or sync is paused, and says the changes are saved.
+
 | Page | Contents |
 | --- | --- |
 | Sign in | Google and GitHub buttons. Links to Privacy and Terms |

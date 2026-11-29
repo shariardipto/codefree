@@ -68,7 +68,8 @@ jobs:
             echo "::warning::CLOUDFLARE_API_TOKEN is not set: the mirror is updated, the static asset is not."
             exit 0
           fi
-          pnpm --filter @codefree/web build
+          # The CSP's connect-src lists the providers this catalog marks browser-enabled.
+          CODEFREE_CATALOG="$RUNNER_TEMP/catalog/catalog.json" pnpm --filter @codefree/web build
           mkdir -p apps/web/dist/catalog/v1
           cp "$RUNNER_TEMP/catalog/catalog.json" "$RUNNER_TEMP/catalog/catalog.json.sig" apps/web/dist/catalog/v1/
           pnpm --filter @codefree/api deploy:worker
