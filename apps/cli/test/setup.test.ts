@@ -94,8 +94,8 @@ describe('codefree setup', () => {
     expect(result.model).toBe('codefree/coding');
     expect(stable(await read(d, relative), d.home)).toMatchSnapshot();
     expect(await readFile(result.backup, 'utf8')).toBe(existing);
-    const tokens =
-      (await d.run('tokens', 'list', '--json'), d.io.json<Array<{ tool: string; revoked: boolean }>>());
+    await d.run('tokens', 'list', '--json');
+    const tokens = d.io.json<Array<{ tool: string; revoked: boolean }>>();
     expect(tokens).toEqual([expect.objectContaining({ tool, profile: 'coding', revoked: false })]);
   });
 
