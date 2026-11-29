@@ -143,7 +143,12 @@ export async function doctor(ctx: Ctx): Promise<void> {
       });
     }
   }
-  checks.push({ check: 'vault', ok: true, detail: (await loadItemKeys(services)) ? 'unlocked' : 'locked' });
+  const keys = await loadItemKeys(services);
+  checks.push({
+    check: 'vault',
+    ok: true,
+    detail: keys?.source === 'local' ? 'local mode (no account)' : keys ? 'unlocked' : 'locked',
+  });
   checks.push({
     check: 'secrets',
     ok: services.secrets.kind !== 'memory',

@@ -201,7 +201,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
   - autostart for the gateway
 - **Done:** snapshot tests of every tool's written config pass, including `--dry-run` diffs.
 
-### P1-10 [ ] Local mode and merge
+### P1-10 [x] Local mode and merge
 
 - **Read:** 05-accounts-sync (local mode); 06-crypto (local master key).
 - **Make:** local custody of keys, and the merge on first sign-in.

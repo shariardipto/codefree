@@ -20,7 +20,7 @@ import {
 import { localDeviceId } from '../local.js';
 import { endpointFor, providerInfo } from '../resolver-data.js';
 import { requireItemKeys } from '../vault.js';
-import { type Ctx, emit, runSync, syncIfSignedIn } from './common.js';
+import { type Ctx, emit, runSync, sessionToken, syncIfSignedIn } from './common.js';
 
 /** Facts assumed for a discovered model until the catalog knows it (P1-11 replaces them). */
 const ASSUMED: Omit<ModelEntry, 'id'> = { context_window: 128_000, tools: true, assumed: true };
@@ -161,10 +161,11 @@ export async function providers(
     const conn = await connectionOrThrow(ctx, target);
     const deviceId = await localDeviceId(db);
     const now = ctx.services.clock.now();
+    const local = !(await sessionToken(ctx.services));
     for (const cred of await db.select().from(c.credential).where(eq(c.credential.connectionId, conn.id))) {
-      await deleteItem(db, deviceId, cred.id, now);
+      await deleteItem(db, deviceId, cred.id, now, local);
     }
-    await deleteItem(db, deviceId, conn.id, now);
+    await deleteItem(db, deviceId, conn.id, now, local);
     await syncIfSignedIn(ctx);
     emit(ctx, { removed: conn.id }, () => `Removed ${conn.label}.`);
     return;
@@ -237,7 +238,7 @@ export async function profiles(
   }
   if (action === 'remove') {
     if (!existing) throw new CliError(`No profile ${name}.`, ExitCode.error, 'not_found');
-    await deleteItem(db, deviceId, existing.id, now);
+    await deleteItem(db, deviceId, existing.id, now, keys.source === 'local');
     await syncIfSignedIn(ctx);
     emit(ctx, { removed: name }, () => `Removed profile ${name}.`);
     return;

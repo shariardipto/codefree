@@ -289,6 +289,9 @@ importers:
       '@codefree/api':
         specifier: workspace:*
         version: link:../api
+      '@codefree/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@types/better-sqlite3':
         specifier: 9.6.0
         version: 9.6.0

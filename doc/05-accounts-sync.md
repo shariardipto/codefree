@@ -93,11 +93,23 @@
 - On 401 or 403, or any other 4xx such as `quota_exceeded`, stop and tell the user. Retrying can't help.
 - On `429 daily_quota`, wait until `Retry-After` (00:00 UTC).
 
+**Local mode** (no account, R4):
+
+- Items use the usual format under the local master key (06-crypto.md), bound to the user id `local`. Nothing syncs, and the CLI and gateway work as usual.
+- Signing out returns an install to local mode. The account's records stay on the machine, encrypted and hidden, until the next sign-in.
+
 **Signing in after using local mode:**
 
-1. The CLI offers a merge ("Upload 4 connections, 2 profiles?").
-2. The user picks a winner for each conflict.
-3. The CLI re-encrypts with the vault key and pushes.
+1. Before the browser step, the CLI checks it can unlock the vault. Outside a terminal it also needs `--merge`.
+2. After sign-in, it unlocks the vault and syncs the account. Records under the local key are never pushed, and a server reset doesn't remove them.
+3. It compares the local items with the account's items:
+   - A connection with the same provider, URL and key (or no key on either side) is already there. It is left out, and local profiles point at the account's copy.
+   - A profile or alias with a name the account already uses is a conflict if its contents differ. The user picks a winner: `l` or `s` at the prompt, or `--prefer local|server`. Server is the default. A local winner replaces the account's item under the account's item id.
+   - Everything else is new.
+4. It offers the upload ("Upload 1 connection and 2 profiles from this machine to …? [Y/n]"). `--merge` skips the question.
+5. It re-encrypts the chosen items with the vault key, drops the local records, and pushes.
+
+If the user declines, the account has no vault, the passphrase is wrong, or the sync fails, the CLI signs out again. The local setup is left as it was. A sign-in that stopped half way blocks `sync` (`merge_pending`) until `codefree login` runs again.
 
 ## Quotas (hosted; configurable)
 

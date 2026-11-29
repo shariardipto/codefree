@@ -13,6 +13,7 @@ const BOOLEAN_FLAGS = new Set([
   'help',
   'force',
   'no-unlock',
+  'merge',
   'no-test',
   'passphrase-stdin',
   'key-stdin',

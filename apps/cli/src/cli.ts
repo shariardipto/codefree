@@ -12,6 +12,7 @@ import { autostart, launch, setup } from './setup/commands.js';
 export const HELP = `codefree: your AI keys, connected once, usable everywhere.
 
   login [--name <device>]        sign in (opens the browser)       logout
+                                 after local mode: [--merge] [--prefer local|server] uploads this machine's setup
   whoami                         who is signed in                  unlock [--recovery-key] / lock
   providers add <id> [--key-stdin] [--base-url <url>] [--model <id>] [--local]
   providers list | test <id> | remove <id>
@@ -22,7 +23,7 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
                                  tools: claude-code, codex, continue, aider, cline, generic
   tokens list | revoke <id>      sync     doctor     usage [--days 7]
 
-Every command takes --json and --server <url>. Exit codes: 0 ok, 1 error, 2 usage, 3 sign-in or unlock needed,
+Without an account, keys stay on this machine (local mode). Every command takes --json and --server <url>. Exit codes: 0 ok, 1 error, 2 usage, 3 sign-in or unlock needed,
 4 quota or sync paused. Set CI=true to never prompt.`;
 
 /** Returns the process exit code: an ExitCode, or the launched tool's own code for `launch`. */

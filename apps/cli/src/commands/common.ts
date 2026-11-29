@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // What commands share: output in text or --json, the signed-in session, and a quiet sync after local changes.
-import { HttpSyncTransport, SqliteSyncStore, SyncEngine, type SyncStatus } from '@codefree/sync';
+import { type ClientDb, clientSchema as c } from '@codefree/db/client';
+import {
+  HttpSyncTransport,
+  SqliteSyncStore,
+  SyncEngine,
+  type SyncStatus,
+  type SyncStore,
+} from '@codefree/sync';
 import { ApiClient, resolveServer } from '../api.js';
 import { has, type ParsedArgs } from '../args.js';
-import { signInRequired } from '../errors.js';
-import { rebuildProjection } from '../items.js';
+import { CliError, ExitCode, signInRequired } from '../errors.js';
+import { rebuildProjection, removeRecords } from '../items.js';
+import { getMeta } from '../local.js';
 import type { Services } from '../services.js';
 import { loadItemKeys } from '../vault.js';
 
@@ -35,13 +43,50 @@ export interface SyncOutcome {
   unreadable: number;
 }
 
-/** One sync run: pull, push, then rebuild the projection if the vault is unlocked. Never throws for sync failures. */
-export async function runSync(ctx: Ctx): Promise<SyncOutcome> {
+/**
+ * The store as a merge's sync sees it (doc/05, local mode): records still under the local master key are
+ * never pushed, and a server reset doesn't take them with it.
+ */
+function keepingLocal(db: ClientDb, store: SqliteSyncStore, local: ReadonlySet<string>): SyncStore {
+  return {
+    lastRev: () => store.lastRev(),
+    setLastRev: (rev) => store.setLastRev(rev),
+    get: (itemId) => store.get(itemId),
+    put: (record, pending) => store.put(record, pending),
+    async pending(limit) {
+      const rows = await store.pending(limit + local.size);
+      return rows.filter((r) => !local.has(r.item_id)).slice(0, limit);
+    },
+    async clear() {
+      const rows = await db.select({ id: c.syncRecord.itemId }).from(c.syncRecord);
+      await removeRecords(
+        db,
+        rows.map((r) => r.id).filter((id) => !local.has(id)),
+      );
+    },
+    markAllPending: () => store.markAllPending(),
+  };
+}
+
+export const mergePending = () =>
+  new CliError(
+    "Signing in isn't finished: run `codefree login` to merge this machine's local setup.",
+    ExitCode.authRequired,
+    'merge_pending',
+  );
+
+/**
+ * One sync run: pull, push, then rebuild the projection if the vault is unlocked. Never throws for sync failures.
+ * `local` is for the sign-in merge only: the ids of records still under the local master key.
+ */
+export async function runSync(ctx: Ctx, local?: ReadonlySet<string>): Promise<SyncOutcome> {
   const { services } = ctx;
   const token = await sessionToken(services);
   if (!token) throw signInRequired();
   const db = await services.db();
-  const store = new SqliteSyncStore(db);
+  if (!local && (await getMeta(db, 'mode')) === 'local') throw mergePending();
+  const disk = new SqliteSyncStore(db);
+  const store = local ? keepingLocal(db, disk, local) : disk;
   const last: { status: SyncStatus } = { status: { state: 'idle' } };
   const engine = new SyncEngine({
     store,

@@ -5,6 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp, createNodeDeps } from '@codefree/api';
+import { CLIENT_IP_HEADER } from '@codefree/auth';
 import { createVault } from '@codefree/crypto';
 import { serverSchema as s } from '@codefree/db';
 import { clientSchema } from '@codefree/db/client';
@@ -98,10 +99,11 @@ export function createWorld() {
   }
 
   /** Approves the CLI's pending device code from the web session, like a person in the browser would. */
-  async function approve(io: MemoryIo, webToken: string) {
+  async function approve(io: MemoryIo, webToken: string, ip: string) {
     const code = /confirm the code (\S+)\./.exec(io.stderr.join('\n'))?.[1];
     if (!code) return;
-    const auth = { authorization: `Bearer ${webToken}`, origin: API };
+    // Each machine's browser has its own address: the API limits code look-ups per address.
+    const auth = { authorization: `Bearer ${webToken}`, origin: API, [CLIENT_IP_HEADER]: ip };
     await app.request(new Request(`${API}/api/auth/device?user_code=${code}`, { headers: auth }));
     await app.request(
       new Request(`${API}/api/auth/device/approve`, {
@@ -112,6 +114,7 @@ export function createWorld() {
     );
   }
 
+  let browsers = 0;
   function device(
     options: {
       answers?: string[];
@@ -124,6 +127,7 @@ export function createWorld() {
     } = {},
   ) {
     const io = new MemoryIo(options.answers ?? [], options.stdin ?? '', options.interactive ?? true);
+    const browserIp = `203.0.113.${++browsers}`;
     const sqlite = new Database(':memory:');
     sqlite.pragma('foreign_keys = ON');
     const db = drizzle(sqlite, { schema: clientSchema });
@@ -148,7 +152,7 @@ export function createWorld() {
       clock: {
         now: () => time,
         sleep: async (ms) => {
-          if (options.webToken) await approve(io, options.webToken);
+          if (options.webToken) await approve(io, options.webToken, browserIp);
           time += ms;
         },
       },

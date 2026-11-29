@@ -24,6 +24,8 @@ export class MemoryIo implements CliIo {
   readonly stdout: string[] = [];
   readonly stderr: string[] = [];
   readonly opened: string[] = [];
+  /** Every question asked, answered or not. */
+  readonly asked: string[] = [];
   constructor(
     private readonly answers: string[] = [],
     /** What --passphrase-stdin and --key-stdin read; tests change it between commands. */
@@ -37,6 +39,7 @@ export class MemoryIo implements CliIo {
     this.stderr.push(text);
   }
   async prompt(question: string): Promise<string> {
+    this.asked.push(question);
     const answer = this.answers.shift();
     if (answer === undefined) throw new Error(`No scripted answer for: ${question}`);
     return answer;

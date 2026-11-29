@@ -7,6 +7,7 @@ import { decryptItem, encryptItem, fromBase64Url, toBase64Url } from '@codefree/
 import { type ClientDb, clientSchema as c } from '@codefree/db/client';
 import { SqliteSyncStore } from '@codefree/sync';
 import { eq } from 'drizzle-orm';
+import { setMeta } from './local.js';
 import type { ItemKeys } from './vault.js';
 
 export const SCHEMA_VERSION = 1;
@@ -92,17 +93,38 @@ export async function writeItem<K extends ItemKind>(
     { item_id: itemId, updated_at: options.now, deleted: false, ciphertext, device_id: deviceId },
     true,
   );
-  await project(db, itemId, kind, data, ciphertext, options.now);
+  if (keys.source === 'local') await setMeta(db, 'mode', 'local'); // there is something to merge at sign-in
+  await project(db, itemId, kind, data, ciphertext, keys.source, options.now);
   return itemId;
 }
 
-/** Deletes an item: a pending tombstone for sync, and its projection row (aliases: remove the row by name). */
-export async function deleteItem(db: ClientDb, deviceId: string, itemId: string, now: number): Promise<void> {
-  await new SqliteSyncStore(db).put(
-    { item_id: itemId, updated_at: now, deleted: true, ciphertext: null, device_id: deviceId },
-    true,
-  );
+/**
+ * Deletes an item: a pending tombstone for sync, and its projection row (aliases: remove the row by name).
+ * In local mode nothing is ever pushed, so the record just goes.
+ */
+export async function deleteItem(
+  db: ClientDb,
+  deviceId: string,
+  itemId: string,
+  now: number,
+  local = false,
+): Promise<void> {
+  if (local) await removeRecords(db, [itemId]);
+  else {
+    await new SqliteSyncStore(db).put(
+      { item_id: itemId, updated_at: now, deleted: true, ciphertext: null, device_id: deviceId },
+      true,
+    );
+  }
   await unproject(db, itemId);
+}
+
+/** Drops records outright, with no tombstone: for items the server never had. */
+export async function removeRecords(db: ClientDb, itemIds: readonly string[]): Promise<void> {
+  for (const itemId of itemIds) {
+    await db.delete(c.outbox).where(eq(c.outbox.itemId, itemId));
+    await db.delete(c.syncRecord).where(eq(c.syncRecord.itemId, itemId));
+  }
 }
 
 async function unproject(db: ClientDb, itemId: string): Promise<void> {
@@ -117,6 +139,7 @@ async function project(
   kind: ItemKind,
   data: unknown,
   ciphertext: string,
+  keySource: ItemKeys['source'],
   now: number,
 ): Promise<void> {
   if (kind === 'connection') {
@@ -138,7 +161,7 @@ async function project(
       id: itemId,
       connectionId: d.connection_id,
       secretEnc: ciphertext,
-      keySource: 'vault' as const,
+      keySource,
       hint: d.hint,
       updatedAt: now,
     };
@@ -219,7 +242,7 @@ export async function rebuildProjection(
         .where(eq(c.connection.id, (item.data as CredentialData).connection_id));
       if (exists.length === 0) continue; // its connection was deleted
     }
-    await project(db, item.itemId, item.kind, item.data, item.ciphertext, item.updatedAt);
+    await project(db, item.itemId, item.kind, item.data, item.ciphertext, keys.source, item.updatedAt);
   }
   return { items: decoded.length, unreadable };
 }

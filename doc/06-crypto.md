@@ -9,7 +9,7 @@ All synced data is encrypted on the device. The server stores only ciphertext an
 | Vault key | 32 random bytes, one per account | Unlocked devices only: OS keychain, SecretStorage, or a non-extractable WebCrypto key in IndexedDB | All items |
 | Passphrase key | Argon2id of the passphrase | Never stored | The vault key (as a wrap) |
 | Recovery key | 32 random bytes, shown once as 52 base32 characters in groups of 4 | With the user | The vault key (as a wrap) |
-| Local master key | 32 random bytes per machine | OS keychain | Credentials in local mode |
+| Local master key | 32 random bytes per machine, made on first use | OS keychain | Items in local mode (no account), in the item format with user id `local`. Re-encrypted under the vault key at the first sign-in (05-accounts-sync.md) |
 
 The server's `vault_key` row holds `wrap_passphrase`, `wrap_recovery`, `kdf {alg, m, t, p, salt}` and `key_version`.
 
