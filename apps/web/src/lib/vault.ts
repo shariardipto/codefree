@@ -3,8 +3,10 @@
 // the server only ever receives the wraps.
 import {
   CryptoError,
+  changePassphrase,
   createVault,
   MIN_PASSPHRASE_LENGTH,
+  newRecoveryKey,
   unlockWithPassphrase,
   unlockWithRecoveryKey,
   type VaultRecord,
@@ -70,4 +72,46 @@ export async function unlockVault(
     throw error;
   }
   return saveVaultKey(raw, userId, record.key_version);
+}
+
+/** Unwraps with the current passphrase, runs `change` on the raw key, uploads the new wraps, wipes the key. */
+async function rewrap(
+  userId: string,
+  passphrase: string,
+  change: (record: VaultRecord, raw: Uint8Array) => Promise<VaultRecord>,
+): Promise<void> {
+  const record = await fetchVaultRecord();
+  if (!record) throw new Error('This account has no vault.');
+  let raw: Uint8Array;
+  try {
+    raw = await unlockWithPassphrase(record, userId, passphrase);
+  } catch (error) {
+    if (error instanceof CryptoError) throw new WrongSecretError('Your current passphrase is wrong.');
+    throw error;
+  }
+  try {
+    const next = await change(record, raw);
+    await api('/api/v1/vault', {
+      method: 'PUT',
+      body: { ...next, previous_key_version: record.key_version },
+    });
+  } finally {
+    raw.fill(0);
+  }
+}
+
+/** A new passphrase. Items and the recovery key stay as they are. */
+export function changeVaultPassphrase(userId: string, current: string, next: string): Promise<void> {
+  return rewrap(userId, current, (record, raw) => changePassphrase(record, userId, raw, next));
+}
+
+/** A new recovery key; the old one stops working. Returns the new key, to show once. */
+export async function replaceRecoveryKey(userId: string, passphrase: string): Promise<string> {
+  let recoveryKey = '';
+  await rewrap(userId, passphrase, async (record, raw) => {
+    const made = await newRecoveryKey(record, userId, raw);
+    recoveryKey = made.recoveryKey;
+    return made.record;
+  });
+  return recoveryKey;
 }

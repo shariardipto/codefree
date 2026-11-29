@@ -128,3 +128,37 @@ export function EncryptedBadge() {
     </span>
   );
 }
+
+export function Badge({
+  tone = 'plain',
+  children,
+}: {
+  tone?: 'plain' | 'good' | 'warn';
+  children: ReactNode;
+}) {
+  const tones = {
+    plain: 'bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200',
+    good: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
+    warn: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
+  };
+  return <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', tones[tone])}>{children}</span>;
+}
+
+/** A signed-in page: its heading and sections. */
+export function Page({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mx-auto mt-8 flex w-full max-w-4xl flex-col gap-6">
+      <h1 className="text-2xl font-semibold">{title}</h1>
+      {children}
+    </section>
+  );
+}
+
+export function Panel({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}

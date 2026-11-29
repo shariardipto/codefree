@@ -23,6 +23,21 @@ export { MemorySyncStore } from './client/memory-store.js';
 export { SqliteSyncStore } from './client/sqlite-store.js';
 export { newerThan, type Versioned } from './conflict.js';
 export {
+  type AliasData,
+  type ConnectionData,
+  type CredentialData,
+  decryptItemData,
+  encryptItemData,
+  ITEM_KINDS,
+  ITEM_SCHEMA_VERSION,
+  type ItemDataByKind,
+  type ItemKeys,
+  type ItemKind,
+  keyHint,
+  type ModelEntry,
+  type ProfileData,
+} from './items.js';
+export {
   LiveMessage,
   PullResponse,
   PushItem,

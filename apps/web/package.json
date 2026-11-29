@@ -14,8 +14,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@codefree/adapters": "workspace:*",
+    "@codefree/catalog": "workspace:*",
     "@codefree/crypto": "workspace:*",
     "@codefree/db": "workspace:*",
+    "@codefree/registry": "workspace:*",
     "@codefree/shared": "workspace:*",
     "@codefree/sync": "workspace:*",
     "@tanstack/react-query": "5.108.4",
@@ -31,6 +34,7 @@
     "@codefree/api": "workspace:*",
     "@codefree/auth": "workspace:*",
     "@hono/node-server": "2.1.11",
+    "@axe-core/playwright": "4.14.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+// The signed catalog in the browser (doc/04-gateway.md, catalog): fetched from this origin's static copy, checked
+// against the built-in keys, cached in IndexedDB and refreshed at most once a day. The GitHub mirror isn't tried
+// here: the CSP allows this origin only.
+import {
+  CATALOG_PUBLIC_KEYS,
+  type CatalogCacheStore,
+  type CatalogModel,
+  type CatalogProvider,
+  loadCatalog,
+} from '@codefree/catalog';
+import type { ModelEntry } from '@codefree/sync';
+import { clientIdb } from './store.js';
+
+/** Set only by the browser tests' build (vite.config.ts); production builds trust the built-in keys. */
+declare const __CODEFREE_TEST_CATALOG_KEY__: string;
+const TRUSTED = __CODEFREE_TEST_CATALOG_KEY__ ? [__CODEFREE_TEST_CATALOG_KEY__] : CATALOG_PUBLIC_KEYS;
+
+const CACHE_ID = 'catalog';
+
+const store: CatalogCacheStore = {
+  async read() {
+    const row = await (await clientIdb()).get('catalog_cache', CACHE_ID);
+    return row
+      ? { body: row.body, signature: row.signature, etag: row.etag, fetchedAt: row.fetchedAt }
+      : undefined;
+  },
+  async write(entry) {
+    await (await clientIdb()).put('catalog_cache', { id: CACHE_ID, ...entry });
+  },
+};
+
+export function fetchCatalog() {
+  return loadCatalog({
+    urls: ['/catalog/v1/catalog.json'],
+    fetch: (input, init) => fetch(input, init),
+    now: () => Date.now(),
+    store,
+    publicKeys: TRUSTED,
+  });
+}
+
+/** A catalog model as a connection keeps it; unknown sizes are assumed and marked. */
+export function modelEntry(model: CatalogModel): ModelEntry {
+  return model.context_window
+    ? {
+        id: model.id,
+        context_window: model.context_window,
+        tools: model.tools === true,
+        ...(model.vision ? { vision: true } : {}),
+      }
+    : { id: model.id, context_window: 128_000, tools: true, assumed: true };
+}
+
+export const isFree = (p: CatalogProvider) =>
+  p.free_tier !== undefined || p.models.some((m) => m.pricing?.input === 0 && m.pricing?.output === 0);
+
+export const worksInBrowser = (p: CatalogProvider) => p.browser?.cors === true;
+
+export type { CatalogProvider };

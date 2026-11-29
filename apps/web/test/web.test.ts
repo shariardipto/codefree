@@ -8,6 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createWebWorld, GITHUB_USER } from './world.js';
 
 const PASSPHRASE = 'orbit lantern cobalt meadow 47';
+// The world's catalog marks one provider browser-enabled, so the build lets the page reach it.
+const CSP = webCsp({ connectOrigins: ['https://api.groq.com'] });
 
 let world: Awaited<ReturnType<typeof createWebWorld>>;
 let context: BrowserContext;
@@ -43,16 +45,17 @@ afterAll(async () => {
   await world?.close();
 });
 
-const heading = (name: string) => page.getByRole('heading', { name });
+const heading = (name: string | RegExp) =>
+  page.getByRole('heading', typeof name === 'string' ? { name, exact: true } : { name });
 const vaultRows = () => world.deps.db.select().from(serverSchema.vaultKey);
 
 describe('the web shell', () => {
   it('serves every page with the CSP from apps/api', async () => {
     const res = await page.goto(world.origin);
-    expect(res?.headers()['content-security-policy']).toBe(webCsp());
+    expect(res?.headers()['content-security-policy']).toBe(CSP);
     expect(res?.headers()['x-content-type-options']).toBe('nosniff');
     const deep = await page.request.get(`${world.origin}/some/deep/link`);
-    expect(deep.headers()['content-security-policy']).toBe(webCsp());
+    expect(deep.headers()['content-security-policy']).toBe(CSP);
     expect(await deep.text()).toContain('<div id="root">');
     expect((await page.request.get(`${world.origin}/_headers`)).status()).toBe(404);
     await heading('Sign in to Codefree').waitFor();
@@ -95,7 +98,7 @@ describe('the web shell', () => {
     await page.getByLabel('Or type its last group').fill((recoveryKey.split('-').at(-1) ?? '').toLowerCase());
     await finish.click();
 
-    await heading('Your vault is unlocked').waitFor();
+    await heading(/^Welcome/).waitFor();
     const [vault] = await vaultRows();
     expect(vault?.keyVersion).toBe(1);
     const stored = JSON.stringify(vault);
@@ -125,8 +128,9 @@ describe('the web shell', () => {
     });
     expect(pushed).toBe(200);
     await page.reload();
-    await heading('Your vault is unlocked').waitFor();
-    await page.getByText('1 encrypted item on this device.').waitFor();
+    await heading(/^Welcome/).waitFor();
+    // It arrived in IndexedDB; this vault key can't open it, and the page says so.
+    await page.getByText('1 synced items use another vault key.').waitFor();
   });
 
   it('shows the offline banner while the browser is offline', async () => {
@@ -147,13 +151,13 @@ describe('the web shell', () => {
     await page.getByText('Wrong passphrase.').waitFor();
     await page.getByLabel('Passphrase').fill(PASSPHRASE);
     await page.getByRole('button', { name: 'Unlock' }).click();
-    await heading('Your vault is unlocked').waitFor();
+    await heading(/^Welcome/).waitFor();
 
     await page.getByRole('button', { name: 'Lock' }).click();
     await page.getByRole('button', { name: 'Use the recovery key instead' }).click();
     await page.getByLabel('Recovery key').fill((globalThis as { recoveryKey?: string }).recoveryKey ?? '');
     await page.getByRole('button', { name: 'Unlock' }).click();
-    await heading('Your vault is unlocked').waitFor();
+    await heading(/^Welcome/).waitFor();
   });
 
   it('signs out and leaves nothing of the account in the browser', async () => {

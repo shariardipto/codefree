@@ -1,17 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0
-// Routes (TanStack Router, code-based). Every page sits behind the gate: sign in, then create or unlock the vault.
-// P1-13 adds the account pages and the public Privacy and Terms pages.
-import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
+// Routes (TanStack Router, code-based) and the gate in front of them:
+//  - Privacy and Terms are public;
+//  - approving a CLI code and connecting an editor need a session, but not the vault;
+//  - everything else needs the vault unlocked.
+import { createRootRoute, createRoute, createRouter, Outlet, useLocation } from '@tanstack/react-router';
 import { Shell } from '../components/shell.js';
 import { Button, Card, Notice } from '../components/ui.js';
+import { ConnectEditorPage, DeviceApprovePage, DevicesPage } from '../pages/devices.js';
 import { HomePage } from '../pages/home.js';
+import { KeysPage } from '../pages/keys.js';
+import { PrivacyPage, TermsPage } from '../pages/legal.js';
+import { ProfilesPage } from '../pages/profiles.js';
+import { ProvidersPage } from '../pages/providers.js';
+import { SettingsPage } from '../pages/settings.js';
+import { SetupPage } from '../pages/setup.js';
 import { SignInPage } from '../pages/sign-in.js';
 import { UnlockPage } from '../pages/unlock.js';
 import { VaultSetupPage } from '../pages/vault-setup.js';
 import { useApp } from './state.js';
 
+const PUBLIC = new Set(['/privacy', '/terms']);
+const SESSION_ONLY = new Set(['/device', '/connect/vscode']);
+
 function Gate() {
   const app = useApp();
+  const { pathname } = useLocation();
+  if (PUBLIC.has(pathname)) return <Outlet />;
   switch (app.phase) {
     case 'loading':
       return (
@@ -30,23 +44,74 @@ function Gate() {
       );
     case 'signed-out':
       return <SignInPage />;
-    case 'no-vault':
-      return <VaultSetupPage />;
-    case 'locked':
-      return <UnlockPage />;
-    case 'ready':
-      return (
-        <Shell>
-          <Outlet />
-        </Shell>
-      );
   }
+  if (SESSION_ONLY.has(pathname)) return <Outlet />;
+  if (app.phase === 'no-vault') return <VaultSetupPage />;
+  if (app.phase === 'locked') return <UnlockPage />;
+  return (
+    <Shell>
+      <Outlet />
+    </Shell>
+  );
 }
 
 const rootRoute = createRootRoute({ component: Gate });
-const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage });
 
-export const router = createRouter({ routeTree: rootRoute.addChildren([homeRoute]) });
+const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage });
+const providersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/providers',
+  component: ProvidersPage,
+});
+const keysRoute = createRoute({ getParentRoute: () => rootRoute, path: '/keys', component: KeysPage });
+const profilesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profiles',
+  component: ProfilesPage,
+});
+const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: '/setup', component: SetupPage });
+const devicesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/devices',
+  component: DevicesPage,
+});
+const deviceApproveRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/device',
+  component: DeviceApprovePage,
+});
+const connectEditorRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/connect/vscode',
+  component: ConnectEditorPage,
+});
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/settings',
+  component: SettingsPage,
+});
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/privacy',
+  component: PrivacyPage,
+});
+const termsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/terms', component: TermsPage });
+
+export const router = createRouter({
+  routeTree: rootRoute.addChildren([
+    homeRoute,
+    providersRoute,
+    keysRoute,
+    profilesRoute,
+    setupRoute,
+    devicesRoute,
+    deviceApproveRoute,
+    connectEditorRoute,
+    settingsRoute,
+    privacyRoute,
+    termsRoute,
+  ]),
+});
 
 declare module '@tanstack/react-router' {
   interface Register {

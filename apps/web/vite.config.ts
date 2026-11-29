@@ -38,6 +38,8 @@ function securityHeaders(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), securityHeaders()],
+  // Only the browser tests set this: a catalog key to trust instead of the built-in ones (src/lib/catalog.ts).
+  define: { __CODEFREE_TEST_CATALOG_KEY__: JSON.stringify(process.env.CODEFREE_TEST_CATALOG_KEY ?? '') },
   build: {
     target: 'es2023',
     // No data: URLs for fonts or scripts: the CSP allows data: for images only.

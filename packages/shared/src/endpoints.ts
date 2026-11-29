@@ -5,6 +5,9 @@ import { z } from 'zod';
 /** Built-in fallback used when ops/endpoints.json can't be fetched and nothing is cached (ADR-021). */
 export const DEFAULT_API_URL = 'https://codefree.shariardipto.workers.dev';
 
+/** The public repository's latest release, where the CLI installers and binaries are (doc/09-hosting.md). */
+export const RELEASES_URL = 'https://github.com/shariardipto/codefree/releases/latest/download';
+
 /** Where clients fetch the discovery file. Needs the repo to be public (raw.githubusercontent.com). */
 export const DISCOVERY_URL =
   'https://raw.githubusercontent.com/shariardipto/codefree/main/ops/endpoints.json';

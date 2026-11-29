@@ -11,6 +11,7 @@ import {
   encryptItem,
   importVaultKey,
   MAX_ITEM_CIPHERTEXT_BYTES,
+  newRecoveryKey,
   toBase64Url,
   unlockWithPassphrase,
   unlockWithRecoveryKey,
@@ -58,6 +59,15 @@ describe.skipIf(isWorkerd)('vault lifecycle', () => {
     expect(await errorCode(unlockWithPassphrase(next, 'user-1', PASS))).toBe('wrong_secret');
     const raw = await unlockWithPassphrase(next, 'user-1', 'a brand new passphrase');
     expect((await decryptItem(await importVaultKey(raw), ctx, sealed)).data).toEqual({ s: 'x' });
+  }, 60_000);
+
+  it('makes a new recovery key that unlocks, while the old one stops working', async () => {
+    const v = await createVault('user-1', PASS);
+    const next = await newRecoveryKey(v.record, 'user-1', v.vaultKey);
+    expect(next.record.wrap_passphrase).toBe(v.record.wrap_passphrase);
+    expect(next.recoveryKey).not.toBe(v.recoveryKey);
+    expect(await unlockWithRecoveryKey(next.record, 'user-1', next.recoveryKey)).toEqual(v.vaultKey);
+    expect(await errorCode(unlockWithRecoveryKey(next.record, 'user-1', v.recoveryKey))).toBe('wrong_secret');
   }, 60_000);
 
   it('refuses KDF parameters that downgrade or exhaust the device', async () => {

@@ -10,11 +10,19 @@ The web app is the account hub and the Playground, nothing more. The API Worker 
 
 - React, TanStack Router and Query, and Tailwind, built by Vite (`--configLoader runner`, so the config can import workspace packages). No runtime style injection, and text never goes in as HTML, so the CSP holds.
 - **The gate:** loading, then signed out (Sign in), no vault (Vault setup), locked (Unlock), then ready (the pages).
-- **Bootstrap:** one call on load, for the account and vault state.
+- **Bootstrap:** one call on load (`?since=` the browser's last revision), for the account, the vault state and the first page of changes. Sync uses that page for its first pull when it's under a minute old, so a page load costs one counted request (R9).
 - **The vault key:** a non-extractable CryptoKey kept in IndexedDB (`meta.vault_key`, bound to the user and key version) until Lock. Raw bytes are wiped as soon as the key is imported.
 - **Vault setup** uploads the wraps only after the recovery key is downloaded or its last group typed back.
 - **Strength check:** zxcvbn-ts, loaded on the setup page only. Scores are capped at 1 when the passphrase contains the user's email or name.
 - **Sign-out:** clears every IndexedDB store.
+- **Items:** the same formats as the CLI (`packages/sync/src/items.ts`). They're decrypted in memory to render pages and written as pending records.
+- **Pages:**
+  - Providers lists the signed catalog from this origin (no mirror, because of the CSP). A connection made here gets the catalog's model facts. Test calls the provider from the browser only when the catalog marks it browser-enabled; otherwise the page says to use `codefree providers test`.
+  - Profiles reorder with Up and Down buttons, so the keyboard works.
+  - `/device` and `/connect/vscode` need a session, not the vault. `/connect/vscode?state=&challenge=[&editor=vscode-insiders]` calls `POST /api/v1/connect/start` and shows the code with an "Open the editor" link to `vscode://codefree.codefree/connect?code=&state=` (the P2 extension's id). The browser asks before opening it.
+  - Settings has the passphrase change and a new recovery key (both unwrap with the current passphrase and upload new wraps), Lock, the theme (system, light or dark), and account deletion (type the email). English is the only language so far. Rotating the vault key isn't built yet.
+  - Privacy and Terms are public and describe what the code does. The maintainer reviews the wording.
+- **Tests:** Playwright drives every page under the production CSP, with an axe check on each (WCAG 2.2 AA; no serious or critical findings).
 - **Sync:** `IndexedDbSyncStore` plus `HttpSyncTransport` with the session cookie. It pulls on load, on focus at most once every 5 min, and when the browser comes back online, and pushes the outbox after a 2 s pause. A banner shows when the browser is offline or sync is paused, and says the changes are saved.
 
 | Page | Contents |

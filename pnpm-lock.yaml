@@ -308,12 +308,21 @@ importers:
 
   apps/web:
     dependencies:
+      '@codefree/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
+      '@codefree/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
       '@codefree/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
       '@codefree/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@codefree/registry':
+        specifier: workspace:*
+        version: link:../../registry
       '@codefree/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -345,6 +354,9 @@ importers:
         specifier: 4.6.6
         version: 4.6.6
     devDependencies:
+      '@axe-core/playwright':
+        specifier: 4.14.1
+        version: 4.14.1(playwright-core@1.65.1)
       '@codefree/api':
         specifier: workspace:*
         version: link:../api
@@ -548,6 +560,12 @@ importers:
         version: 2.9.1
 
 packages:
+
+  '@axe-core/playwright@4.14.1':
+    resolution: {integrity: sha512-cSN1ijrWLnlOof22sPN4RtWGSoPpt7GzOVyOKomyhnPsy1fPNoRdBiJAUziuCRs8KoK50kKufiMUFt7itAuwOg==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      playwright-core: '>= 1.0.0'
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -2141,6 +2159,10 @@ packages:
     engines: {node: '>=22.12.0'}
     hasBin: true
 
+  axe-core@4.14.1:
+    resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
+    engines: {node: '>=4'}
+
   baseline-browser-mapping@2.11.40:
     resolution: {integrity: sha512-WJhaQ3kW5+5BpOduI64ewvykhCyK/IHHG5jCIzivmW2nkYPRowUjs0DbBXY4CAr1LLrN7QEzZGL9727aXH9sJA==}
     engines: {node: '>=6.0.0'}
@@ -3201,6 +3223,11 @@ packages:
     resolution: {integrity: sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==}
 
 snapshots:
+
+  '@axe-core/playwright@4.14.1(playwright-core@1.65.1)':
+    dependencies:
+      axe-core: 4.14.1
+      playwright-core: 1.65.1
 
   '@babel/code-frame@7.29.7':
     dependencies:
@@ -4443,6 +4470,8 @@ snapshots:
       - svelte
       - vitest
       - vue
+
+  axe-core@4.14.1: {}
 
   baseline-browser-mapping@2.11.40: {}
 

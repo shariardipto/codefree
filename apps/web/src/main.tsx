@@ -8,7 +8,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { router } from './app/router.js';
 import { AppProvider } from './app/state.js';
+import { applyTheme, watchSystemTheme } from './lib/theme.js';
 import './styles.css';
+
+applyTheme();
+watchSystemTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },

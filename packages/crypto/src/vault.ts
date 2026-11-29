@@ -141,6 +141,19 @@ export async function changePassphrase(
   return { ...record, kdf, wrap_passphrase };
 }
 
+/** A new recovery key from an unlocked device: a fresh recovery wrap; the passphrase wrap and items stay valid. */
+export async function newRecoveryKey(
+  record: VaultRecord,
+  userId: string,
+  vaultKey: Uint8Array,
+): Promise<{ record: VaultRecord; recoveryKey: string }> {
+  const recoveryRaw = randomBytes(KEY_BYTES);
+  const wrap_recovery = await wrap(recoveryRaw, vaultKey, wrapAad(userId, 'recovery', record.key_version));
+  const recoveryKey = encodeRecoveryKey(recoveryRaw);
+  recoveryRaw.fill(0);
+  return { record: { ...record, wrap_recovery }, recoveryKey };
+}
+
 /** Import the raw vault key for item encryption. Browsers must keep `extractable` false. */
 export function importVaultKey(raw: Uint8Array, extractable = false): Promise<CryptoKey> {
   return importAesKey(raw, extractable);

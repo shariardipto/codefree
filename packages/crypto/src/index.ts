@@ -18,6 +18,7 @@ export {
   MAX_ITEM_CIPHERTEXT_BYTES,
   MIN_PASSPHRASE_LENGTH,
   type NewVault,
+  newRecoveryKey,
   unlockWithPassphrase,
   unlockWithRecoveryKey,
   type VaultRecord,

@@ -3,80 +3,35 @@
 // Every change is an end-to-end-encrypted record in sync_record (pending until pushed). The projection tables are
 // rebuilt from records whenever the vault is unlocked; a credential row keeps its item's ciphertext as `secretEnc`,
 // so a secret is only ever decrypted in memory, for one call.
-import { decryptItem, encryptItem, fromBase64Url, toBase64Url } from '@codefree/crypto';
 import { type ClientDb, clientSchema as c } from '@codefree/db/client';
-import { SqliteSyncStore } from '@codefree/sync';
+import {
+  type AliasData,
+  type ConnectionData,
+  type CredentialData,
+  decryptItemData,
+  encryptItemData,
+  type ItemDataByKind,
+  type ItemKind,
+  type ProfileData,
+  SqliteSyncStore,
+} from '@codefree/sync';
 import { eq } from 'drizzle-orm';
 import { setMeta } from './local.js';
 import type { ItemKeys } from './vault.js';
 
-export const SCHEMA_VERSION = 1;
+export {
+  type AliasData,
+  type ConnectionData,
+  type CredentialData,
+  type ItemDataByKind,
+  type ItemKind,
+  keyHint,
+  type ModelEntry,
+  type ProfileData,
+} from '@codefree/sync';
 
-export interface ModelEntry {
-  id: string;
-  context_window: number;
-  tools?: boolean;
-  vision?: boolean;
-  /** Facts guessed until the catalog (P1-11) knows the model. */
-  assumed?: boolean;
-}
-
-export interface ConnectionData {
-  /** A provider id from the registry, or `custom`. */
-  provider: string;
-  label: string;
-  /** Overrides the registry URL; required for custom endpoints. */
-  base_url?: string;
-  models: ModelEntry[];
-  /** A server on this machine or network: the URL guard allows private addresses for it. */
-  local?: boolean;
-}
-export interface CredentialData {
-  connection_id: string;
-  secret: string;
-  hint: string;
-}
-export interface ProfileData {
-  name: string;
-  mode: 'pinned' | 'auto';
-  strategy?: unknown;
-  filters?: Record<string, unknown>;
-  models: Array<{ model: string; connection_id?: string | null }>;
-}
-export interface AliasData {
-  name: string;
-  target_kind: 'profile' | 'model';
-  target: string;
-}
-
-export interface ItemDataByKind {
-  connection: ConnectionData;
-  credential: CredentialData;
-  profile: ProfileData;
-  alias: AliasData;
-}
-export type ItemKind = keyof ItemDataByKind;
-
-const context = (keys: ItemKeys, itemId: string) => ({
-  userId: keys.userId,
-  itemId,
-  keyVersion: keys.keyVersion,
-});
-
-export async function encryptData<K extends ItemKind>(
-  keys: ItemKeys,
-  itemId: string,
-  kind: K,
-  data: ItemDataByKind[K],
-): Promise<string> {
-  return toBase64Url(
-    await encryptItem(keys.key, context(keys, itemId), { kind, schema_version: SCHEMA_VERSION, data }),
-  );
-}
-
-export async function decryptData(keys: ItemKeys, itemId: string, ciphertext: string) {
-  return decryptItem(keys.key, context(keys, itemId), fromBase64Url(ciphertext));
-}
+export const encryptData = encryptItemData;
+export const decryptData = decryptItemData;
 
 /** Writes (or replaces) an item: a pending record for sync, plus its projection row. */
 export async function writeItem<K extends ItemKind>(
@@ -256,6 +211,3 @@ export async function credentialSecret(
   const item = await decryptData(keys, credentialId, secretEnc);
   return (item.data as CredentialData).secret;
 }
-
-/** `…abcd`: enough to recognise a key, never enough to use it. */
-export const keyHint = (secret: string) => `…${secret.slice(-4)}`;

@@ -226,7 +226,7 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
   - the IndexedDB store, the outbox and the offline banner
 - **Done:** Playwright covers sign-in, vault setup and unlock.
 
-### P1-13 [ ] Web pages
+### P1-13 [x] Web pages
 
 - **Read:** 07-clients (pages); 07-clients (UX rules).
 - **Make:** Providers, Keys, Profiles, Devices (with `/device` and `/connect/vscode`), Settings, Setup, Privacy and Terms.

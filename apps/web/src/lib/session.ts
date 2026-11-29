@@ -10,22 +10,32 @@ export interface Bootstrap {
   device: { id: string; kind: string; name: string } | null;
   vault: { key_version: number; updated_at: number } | null;
   devices: { count: number; recent: Array<{ id: string; name: string; kind: string }> };
+  /** The first page of changes since the `since` it was asked for. */
+  changes: unknown;
 }
 
-/** The account, or null when nobody is signed in. */
-export async function fetchBootstrap(): Promise<Bootstrap | null> {
+/**
+ * The account, or null when nobody is signed in. One call on load: it also brings the first page of changes since
+ * `since`, which sync uses instead of pulling again (R9).
+ */
+export async function fetchBootstrap(since: number): Promise<Bootstrap | null> {
   try {
-    return await api<Bootstrap>('/api/v1/bootstrap');
+    return await api<Bootstrap>(`/api/v1/bootstrap?since=${since}`);
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
   }
 }
 
-/** Starts the provider's sign-in page. It comes back to `/`, or to `/?error=<code>` on failure. */
+/** Starts the provider's sign-in page. It comes back to this page, or to `/?error=<code>` on failure. */
 export async function signIn(provider: SignInProvider): Promise<void> {
+  const back = `${location.pathname}${location.search}`;
   const { url } = await api<{ url?: string }>('/api/auth/sign-in/social', {
-    body: { provider, callbackURL: '/', errorCallbackURL: '/' },
+    body: {
+      provider,
+      callbackURL: back.startsWith('/') && !back.startsWith('//') ? back : '/',
+      errorCallbackURL: '/',
+    },
   });
   if (typeof url !== 'string' || new URL(url).protocol !== 'https:')
     throw new ApiError(0, 'bad_redirect', "Sign-in didn't return a secure address.");

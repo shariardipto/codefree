@@ -60,7 +60,7 @@
 - `ciphertext` (up to 16 KB; format in 06-crypto.md)
 - `device_id`
 
-**Inside the ciphertext:** `{ kind, schema_version, data }`, where kind is one of connection | credential | profile | alias | routing | agent_settings | mcp_server | preference. Use one item per connection, credential and profile.
+**Inside the ciphertext:** `{ kind, schema_version, data }`, where kind is one of connection | credential | profile | alias | routing | agent_settings | mcp_server | preference. Use one item per connection, credential and profile. The formats every client shares are in `packages/sync/src/items.ts`.
 
 | Call | Purpose |
 | --- | --- |

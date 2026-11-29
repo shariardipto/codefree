@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // What the whole app needs to know: who is signed in, whether the vault is set up and unlocked, and how sync is
 // doing. The gate in router.tsx picks the page from this.
-import type { SyncStatus } from '@codefree/sync';
+import type { ItemKeys, SyncStatus } from '@codefree/sync';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { readItems } from '../lib/items.js';
 import { type Bootstrap, signOut as endSession, fetchBootstrap } from '../lib/session.js';
 import { clearEverything, forgetVaultKey, loadVaultKey } from '../lib/store.js';
-import { startSync, type WebSync } from '../lib/sync.js';
+import { type PrimedPull, startSync, syncedRev, type WebSync } from '../lib/sync.js';
 
 export type Phase = 'loading' | 'error' | 'signed-out' | 'no-vault' | 'locked' | 'ready';
 
@@ -15,6 +16,10 @@ export interface AppState {
   error: unknown;
   boot: Bootstrap | null;
   vaultKey: CryptoKey | null;
+  /** The vault key with the account and version bound into each item (null while locked). */
+  keys: ItemKeys | null;
+  /** This browser's device id, carried by the records it writes. */
+  deviceId: string;
   sync: SyncStatus;
   online: boolean;
   /** The vault was created or unlocked here. */
@@ -24,6 +29,8 @@ export interface AppState {
   lock(): Promise<void>;
   signOut(): Promise<void>;
   syncNow(): void;
+  /** Items were written: push them soon, and show them now. */
+  changed(): void;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -36,9 +43,15 @@ export function useApp(): AppState {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const [primed, setPrimed] = useState<PrimedPull | undefined>();
   const boot = useQuery({
     queryKey: ['bootstrap'],
-    queryFn: fetchBootstrap,
+    queryFn: async () => {
+      const since = await syncedRev();
+      const data = await fetchBootstrap(since);
+      setPrimed(data ? { since, changes: data.changes, at: Date.now() } : undefined);
+      return data;
+    },
     staleTime: Number.POSITIVE_INFINITY,
   });
   const account = boot.data?.account.id;
@@ -79,7 +92,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!vaultKey) return;
     let current: WebSync | null = null;
     let cancelled = false;
-    startSync(setSync).then((s) => {
+    startSync(setSync, primed).then((s) => {
       if (cancelled) s.stop();
       else {
         current = s;
@@ -91,7 +104,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       current?.stop();
       setWebSync(null);
     };
-  }, [vaultKey]);
+  }, [vaultKey, primed]);
 
   useEffect(() => {
     const up = () => setOnline(true);
@@ -141,12 +154,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
               ? 'ready'
               : 'locked';
 
+  // After every sync run, show what it brought.
+  useEffect(() => {
+    if (sync.state === 'idle') void queryClient.invalidateQueries({ queryKey: ['items'] });
+  }, [sync, queryClient]);
+
+  const keys = useMemo<ItemKeys | null>(
+    () =>
+      vaultKey && account && keyVersion !== undefined ? { key: vaultKey, userId: account, keyVersion } : null,
+    [vaultKey, account, keyVersion],
+  );
+
+  const changed = useCallback(() => {
+    webSync?.changed();
+    void queryClient.invalidateQueries({ queryKey: ['items'] });
+  }, [webSync, queryClient]);
+
   const value = useMemo<AppState>(
     () => ({
       phase,
       error: boot.error,
       boot: boot.data ?? null,
       vaultKey,
+      keys,
+      deviceId: boot.data?.device?.id ?? 'web',
       sync,
       online,
       unlocked: setVaultKey,
@@ -154,8 +185,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
       lock,
       signOut,
       syncNow: () => void webSync?.engine.sync(),
+      changed,
     }),
-    [phase, boot.error, boot.data, vaultKey, sync, online, vaultCreated, lock, signOut, webSync],
+    [
+      phase,
+      boot.error,
+      boot.data,
+      vaultKey,
+      keys,
+      sync,
+      online,
+      vaultCreated,
+      lock,
+      signOut,
+      webSync,
+      changed,
+    ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** The decrypted items, refreshed after writes and syncs. */
+export function useItems() {
+  const { keys } = useApp();
+  return useQuery({
+    queryKey: ['items', keys?.userId, keys?.keyVersion],
+    queryFn: () => readItems(keys as ItemKeys),
+    enabled: keys !== null,
+  });
 }

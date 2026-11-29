@@ -1,40 +1,46 @@
 // SPDX-License-Identifier: Apache-2.0
-// The first page after unlock. The account pages (Providers, Keys, Profiles, Devices…) arrive in P1-13.
-import { useEffect, useState } from 'react';
-import { useApp } from '../app/state.js';
-import { EncryptedBadge } from '../components/ui.js';
-import { clientIdb } from '../lib/store.js';
+// The first page after unlock: where things stand, and the next step (UX rule 1: a first answer within minutes).
+import { Link } from '@tanstack/react-router';
+import { useApp, useItems } from '../app/state.js';
+import { EncryptedBadge, Notice, Page, Panel } from '../components/ui.js';
 
 export function HomePage() {
   const app = useApp();
-  const [items, setItems] = useState<number | null>(null);
-
-  useEffect(() => {
-    let current = true;
-    void clientIdb()
-      .then((idb) => idb.list('sync_record'))
-      .then((rows) => {
-        if (current) setItems(rows.filter((r) => !r.deleted).length);
-      });
-    return () => {
-      current = false;
-    };
-  }, [app.sync]);
+  const items = useItems();
+  const count = (kind: 'connection' | 'credential' | 'profile') => items.data?.of(kind).length ?? 0;
+  const steps = [
+    { done: count('connection') > 0, to: '/providers', text: 'Connect a provider and add its key' },
+    { done: count('profile') > 0, to: '/profiles', text: 'Make a profile, like codefree/coding' },
+    { done: false, to: '/setup', text: 'Set up a tool with the CLI' },
+  ] as const;
 
   return (
-    <section className="mx-auto mt-10 flex w-full max-w-2xl flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Your vault is unlocked</h1>
+    <Page title={`Welcome, ${app.boot?.account.name ?? ''}`}>
       <p>
         <EncryptedBadge />
       </p>
+      {items.data && items.data.unreadable > 0 && (
+        <Notice tone="warning">
+          {items.data.unreadable} synced items use another vault key. Lock and unlock again to read them.
+        </Notice>
+      )}
+      <Panel title="Get started">
+        <ol className="flex list-decimal flex-col gap-2 pl-6">
+          {steps.map((s) => (
+            <li key={s.to}>
+              <Link to={s.to} className="underline">
+                {s.text}
+              </Link>
+              {s.done && <span className="ml-2 text-sm text-emerald-700 dark:text-emerald-400">done</span>}
+            </li>
+          ))}
+        </ol>
+      </Panel>
       <p className="text-sm text-zinc-700 dark:text-zinc-300">
-        {items === null
-          ? 'Reading this browser’s copy…'
-          : `${items} encrypted item${items === 1 ? '' : 's'} on this device.`}
+        {items.data
+          ? `${items.data.all.length} encrypted item${items.data.all.length === 1 ? '' : 's'} on this device.`
+          : 'Reading this browser’s copy…'}
       </p>
-      <p className="text-sm text-zinc-700 dark:text-zinc-300">
-        Next: add a provider key with the CLI (<code>codefree providers add groq</code>) and it shows up here.
-      </p>
-    </section>
+    </Page>
   );
 }

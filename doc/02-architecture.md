@@ -56,7 +56,7 @@ These stay on the device:
   3. The web app keeps no socket. It pulls when it loads and when it gets focus.
 - **F6 VS Code sign-in.**
   1. PKCE connect opens `/connect/vscode`.
-  2. A `vscode://` link returns a code, which the extension exchanges for a session.
+  2. A `vscode://codefree.codefree/connect?code=&state=` link returns a code, which the extension exchanges for a session.
   3. The extension shares that session with the local CLI.
 - **F7 API down, or out of quota.**
   - Everything local keeps working, and changes queue in the outbox.
