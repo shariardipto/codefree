@@ -386,7 +386,7 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - images in the encrypted local history
 - **Done:** Playwright sends an image to a fixture vision provider and the request carries it. For a model without vision, the UI refuses the image.
 
-### P2-12 [ ] VS Code release
+### P2-12 [x] VS Code release
 
 - **Read:** 09-hosting (release.yml).
 - **Make:**

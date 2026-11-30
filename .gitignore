@@ -18,3 +18,4 @@ STATUS.md
 AGENTS.md
 # Editor settings are personal.
 .vscode/
+*.vsix

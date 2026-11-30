@@ -150,7 +150,7 @@ One binary per OS, for x64 and arm64.
 - **Modes:** Ask before edits (default), Edit automatically, Plan.
   - Every run ends with a diff review and "Undo all".
   - Risky commands always ask first.
-- **Distribution:** one VSIX, published to the Marketplace and Open VSX.
+- **Distribution:** one VSIX per release, at the CLI's version, attached to the GitHub release and published to the Marketplace and Open VSX (09-hosting, release.yml).
 
 **How it's built** (apps/vscode):
 

@@ -113,5 +113,10 @@
         }
       ]
     }
-  }
+  },
+  "bugs": {
+    "url": "https://github.com/shariardipto/codefree/issues"
+  },
+  "keywords": ["ai", "agent", "byok", "llm", "coding"],
+  "files": ["extension.cjs", "media/**", "README.md", "LICENSE"]
 }

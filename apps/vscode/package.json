@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/package.mjs"
   },
   "devDependencies": {
     "@codefree/agent": "workspace:*",
@@ -19,6 +20,7 @@
     "@codefree/db": "workspace:*",
     "@codefree/shared": "workspace:*",
     "@types/vscode": "1.100.0",
+    "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2"
   }
 }

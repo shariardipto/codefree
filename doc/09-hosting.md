@@ -177,12 +177,14 @@ There are also `install.sh` and `install.ps1` scripts. macOS builds are not nota
   - the npm packages: `@codefree/cli` is a launcher with no install scripts, and it depends on one `@codefree/cli-<os>-<arch>[-musl]` package per target
   - the Homebrew formula, the Scoop manifest and the winget manifests (`Codefree.Codefree`), from `apps/cli/release/artifacts.ts`
   - the Docker image `ghcr.io/shariardipto/codefree-api`
+  - the VS Code extension, `codefree-<version>.vsix`, with its own attestation. It's built by `pnpm --filter @codefree/vscode run package` (vsce, no dependencies: everything is bundled), at the CLI's version (`CODEFREE_VERSION`), so the extension downloads the CLI from the same release. It carries only the bundle, the panel's files, the listing README (`apps/vscode/MARKETPLACE.md`) and the license
 - **Installers:** `install.sh` and `install.ps1` (`apps/cli/install`) check the binary against `SHA256SUMS` before installing it.
 - **Publishing needs:**
   - `NPM_TOKEN`, and the `@codefree` npm org
   - `HOMEBREW_TAP_TOKEN` for `<owner>/homebrew-codefree`
   - `SCOOP_BUCKET_TOKEN` for `<owner>/scoop-codefree`
   - `WINGET_TOKEN` for a fork of winget-pkgs
+  - `VSCE_PAT` for the Visual Studio Marketplace (publisher `codefree`), and `OVSX_PAT` for Open VSX (namespace `codefree`). The VSIX is attached to the GitHub release either way
 
   Each step without its token is skipped with a warning.
 

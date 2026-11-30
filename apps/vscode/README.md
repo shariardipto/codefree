@@ -7,6 +7,7 @@ the panel. The agent experience is P2-07.
 
 - `pnpm --filter @codefree/vscode build` writes `dist/` (the extension as VS Code loads it).
 - Debug: `code --extensionDevelopmentPath=apps/vscode/dist`.
+- `pnpm --filter @codefree/vscode run package [--out <file.vsix>]` packs `dist/` as a VSIX (`CODEFREE_VERSION` sets the version).
 
 ## Public API
 
