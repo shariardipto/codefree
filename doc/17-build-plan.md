@@ -328,7 +328,7 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - agent sessions in the client SQLite database (a migration, then `embed-migrations`)
 - **Done:** `run --json` passes Gate C1 from the terminal, and `serve --stdio` passes the contract suite over a pipe.
 
-### P2-06 [ ] VS Code extension shell (review: webview CSP)
+### P2-06 [x] VS Code extension shell (review: webview CSP)
 
 - **Read:** 07-clients (VS Code); 05-accounts-sync (IDE connect); 10-security (CSP).
 - **Make:**

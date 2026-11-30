@@ -34,6 +34,14 @@ The server knows nothing, the gateway is local, and the web app is locked down. 
 - **Delivery:** the web build writes `dist/_headers`. Cloudflare's static assets send it on the Worker. The Docker server reads the same file (`mountWeb` in `apps/api/src/web.ts`). The browser tests fail on any CSP violation.
 
 - **Banned:** inline scripts, eval, and third-party scripts, fonts, analytics or CDNs.
+
+## VS Code webview CSP
+
+`default-src 'none'; script-src 'nonce-<new each render>'; style-src <webview>; img-src <webview>; font-src <webview>; connect-src 'none'; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types 'none'`
+
+- **Source:** `panelCsp` in `apps/vscode/src/panel.ts`. `<webview>` is the webview's `cspSource`. Local resources are limited to the extension's `media/` folder.
+- **The page:** one script, the extension's own, loaded by nonce. There's no inline code, no inline styles or handlers, no forms and no network. With no Trusted Types policies, the script builds the DOM with `createElement` and `textContent` only (`test/panel.test.ts`).
+- **Messages:** the page talks to the extension only through `postMessage`. The extension acts only on the message types it knows.
 - **Markdown:** sanitized, with raw HTML off. `apps/web/src/lib/markdown.tsx` builds React elements and never an HTML string: raw HTML shows as text, only http(s) links become links, and images aren't rendered (`test/markdown.test.tsx`).
 - **Logging:** never log headers or keys, not even to the console.
 

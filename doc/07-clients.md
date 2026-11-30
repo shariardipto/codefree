@@ -148,6 +148,22 @@ One binary per OS, for x64 and arm64.
   - Risky commands always ask first.
 - **Distribution:** one VSIX, published to the Marketplace and Open VSX.
 
+**How it's built** (apps/vscode):
+
+- **Layout:** `src/extension.ts` is the only file that imports `vscode`. The rest runs in Node and has its own tests: `connect.ts`, `cli.ts`, `panel.ts` and `server.ts`.
+- **Build:** `scripts/build.mjs` (esbuild) writes `dist/`: `extension.cjs`, `media/`, and `package.json` from `manifest.json`. The manifest's id is `codefree.codefree`; the workspace package keeps the name `@codefree/vscode`. To debug, run VS Code with `--extensionDevelopmentPath=apps/vscode/dist`.
+- **Sign-in** (`connect.ts`):
+  - "Codefree: Sign in" makes a state and a PKCE verifier and opens `/connect/vscode` (with `editor=` when the editor isn't `vscode`).
+  - The URI handler takes `/connect?code=&state=`. It finishes only the sign-in this editor started, within 10 minutes. "Enter the sign-in code" finishes with a pasted code.
+  - The session goes in SecretStorage. The account comes from `/api/v1/bootstrap`. A session the server no longer knows is forgotten.
+  - The session isn't shared with the local CLI yet (F6 in 02-architecture).
+- **Server:** the `codefree.server` setting (https, or http on loopback), else the discovery file, else the built-in default (R10).
+- **CLI** (`cli.ts`):
+  - It uses the `codefree.cliPath` setting, else `codefree` on PATH (`.exe` or an npm `.cmd` on Windows), else a copy downloaded earlier.
+  - If there's none, it asks before downloading the release asset for this machine (musl builds on musl Linux), the same version as the extension. The download is checked against the release's `SHA256SUMS`, and a mismatch installs nothing.
+  - "Start the agent" runs `codefree serve --stdio` in the first workspace folder, with an `RpcEngine` on its pipes. Untrusted and virtual workspaces aren't supported.
+- **Panel:** a webview view in the activity bar that shows the account, the CLI and the engine. Its CSP is in 10-security.
+
 ## ACP editors (P3)
 
 `codefree acp` speaks the Agent Client Protocol. Supports Zed, JetBrains and Neovim.

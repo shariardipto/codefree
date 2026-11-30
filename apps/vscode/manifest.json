@@ -1,0 +1,51 @@
+{
+  "name": "codefree",
+  "displayName": "Codefree",
+  "description": "A coding agent on your own AI keys: connect them once, use them everywhere.",
+  "publisher": "codefree",
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "https://github.com/shariardipto/codefree" },
+  "homepage": "https://github.com/shariardipto/codefree",
+  "engines": { "vscode": "^1.100.0" },
+  "categories": ["AI", "Other"],
+  "main": "./extension.cjs",
+  "activationEvents": ["onUri"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The agent edits files and runs commands in the workspace."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      { "command": "codefree.signIn", "title": "Sign in", "category": "Codefree" },
+      { "command": "codefree.enterCode", "title": "Enter the sign-in code", "category": "Codefree" },
+      { "command": "codefree.signOut", "title": "Sign out", "category": "Codefree" },
+      { "command": "codefree.startAgent", "title": "Start the agent", "category": "Codefree" },
+      { "command": "codefree.showLog", "title": "Show the log", "category": "Codefree" }
+    ],
+    "viewsContainers": {
+      "activitybar": [{ "id": "codefree", "title": "Codefree", "icon": "media/icon.svg" }]
+    },
+    "views": {
+      "codefree": [{ "type": "webview", "id": "codefree.panel", "name": "Agent" }]
+    },
+    "configuration": {
+      "title": "Codefree",
+      "properties": {
+        "codefree.server": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The Codefree API to sign in to, for a self-hosted server. Empty: the address Codefree publishes."
+        },
+        "codefree.cliPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "The `codefree` CLI to run. Empty: `codefree` on PATH, or a copy the extension downloads."
+        }
+      }
+    }
+  }
+}
