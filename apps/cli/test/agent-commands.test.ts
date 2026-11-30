@@ -20,7 +20,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { openWorkspace } from '../src/agent/workspace.js';
 import { ExitCode } from '../src/index.js';
 import { readLines } from '../src/io.js';
-import { createWorld, GROQ_KEY } from './harness.js';
+import { API, createWorld, GROQ_KEY, PASSPHRASE } from './harness.js';
 
 const world = createWorld();
 const dirs: string[] = [];
@@ -191,6 +191,53 @@ it('serve --stdio needs --stdio', async () => {
 });
 
 describe('codefree acp', () => {
+  it('makes no call to the API, even signed in: only the model, through the local gateway', async () => {
+    const webToken = await world.seedAccount('u-acp', 'acp@example.com');
+    await world.createAccountVault('u-acp', webToken);
+    const model = scriptedModel({ task: '', model: 'qwen-coder', turns: script.turns });
+    const device = world.device({
+      model: model.fetch,
+      webToken,
+      answers: [PASSPHRASE],
+      stdin: `${GROQ_KEY}\n`,
+    });
+    expect(await device.run('login', '--json')).toBe(ExitCode.ok);
+    expect(await device.run('providers', 'add', 'groq', '--key-stdin', '--json')).toBe(ExitCode.ok);
+    expect(await device.run('profiles', 'add', 'coding', '--model', 'qwen-coder', '--json')).toBe(
+      ExitCode.ok,
+    );
+    const hosted: string[] = [];
+    const fetchFn = device.services.fetch;
+    device.services.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      if (request.url.startsWith(API)) hosted.push(`${request.method} ${new URL(request.url).pathname}`);
+      return fetchFn(request);
+    }) as typeof fetch;
+
+    const repo = sampleRepo();
+    const toServer = new PassThrough();
+    const fromServer = new PassThrough();
+    pipes.push(toServer);
+    device.services.stdio = { lines: readLines(toServer), write: (text) => fromServer.write(text) };
+    const done = device.run('acp').finally(() => fromServer.end());
+    const editor = new AcpTestClient({
+      send: (message) => toServer.write(`${message}\n`),
+      messages: readLines(fromServer),
+    });
+    await editor.request('initialize', { protocolVersion: 1, clientCapabilities: {} });
+    const { sessionId } = await editor.request<{ sessionId: string }>('session/new', {
+      cwd: repo,
+      mcpServers: [],
+    });
+    expect(
+      await editor.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: script.task }] }),
+    ).toEqual({ stopReason: 'end_turn' });
+    toServer.end();
+    await done;
+    expect(await testsPass(repo)).toBe(true);
+    expect(hosted).toEqual([]);
+  }, 120_000);
+
   it('fixes the sample repo as an editor drives it, asking the editor before the edit and the test run', async () => {
     const repo = sampleRepo();
     const { device } = await machine(script.turns);

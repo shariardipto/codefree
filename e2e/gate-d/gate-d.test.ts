@@ -79,5 +79,24 @@ describe('Gate D', () => {
     expect(desktop).toContain('apps/desktop/scripts/smoke.mjs');
     expect(desktop).toMatch(/xvfb-run -a node apps\/desktop\/scripts\/smoke\.mjs/);
   });
-  it.todo('D4 at least 30% headroom remains on every free limit (P3-15)');
+  it(
+    'D4 at least 30% headroom remains on every free limit at about 4,600 daily users (P3-15; ADR-036)',
+    () => {
+      // The plan: every daily free limit at or under 70%, the line quota-watch alerts at.
+      const plan = vitest('@codefree/ops', ['test/headroom.test.ts']);
+      expect(plan.code, plan.tail).toBe(0);
+      // Every simulated day stays within the per-user budget the plan uses, Phase 3's desktop day included.
+      const budget = vitest('@codefree/api', ['test/budget.workerd.test.ts']);
+      expect(budget.code, budget.tail).toBe(0);
+      // ACP and pairing add nothing: they make no call to the API.
+      const local = vitest('@codefree/cli', [
+        'test/agent-commands.test.ts',
+        'test/pair.test.ts',
+        '-t',
+        'no call to the API',
+      ]);
+      expect(local.code, local.tail).toBe(0);
+    },
+    10 * MINUTES,
+  );
 });

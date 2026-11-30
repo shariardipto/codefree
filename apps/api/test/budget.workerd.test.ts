@@ -21,24 +21,36 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src/entry.worker.js';
 import { ORIGIN, seedSession, seedUser } from './api.suite.js';
 
-// doc/09-hosting.md, request budget. D1 rows: ADR-026.
-const TARGETS = { worker: 15, durableObject: 5, rowsRead: 100 };
+// doc/09-hosting.md, request budget. D1 rows read: ADR-026. Rows written are planned at 15 a user on average
+// (ADR-036; ops/monitor/headroom.ts); a heavy simulated day may write up to 25, and more fails here, so a new write
+// is noticed and planned for.
+const TARGETS = { worker: 15, durableObject: 5, rowsRead: 100, rowsWrittenHeavyDay: 25 };
 const MINUTE = 60_000;
 
 interface Meter {
   worker: number;
   durableObject: number;
   rowsRead: number;
+  rowsWritten: number;
   routes: string[];
   inFlight: number;
 }
-const meter = (): Meter => ({ worker: 0, durableObject: 0, rowsRead: 0, routes: [], inFlight: 0 });
+const meter = (): Meter => ({
+  worker: 0,
+  durableObject: 0,
+  rowsRead: 0,
+  rowsWritten: 0,
+  routes: [],
+  inFlight: 0,
+});
 
 /** The Worker's bindings, metered: D1 rows read from each result's meta, and every Durable Object call. */
 function meteredEnv(m: Meter): typeof env {
   const targets = new WeakMap<object, D1PreparedStatement>();
   const count = <T>(result: T): T => {
-    m.rowsRead += (result as { meta?: { rows_read?: number } })?.meta?.rows_read ?? 0;
+    const meta = (result as { meta?: { rows_read?: number; rows_written?: number } })?.meta;
+    m.rowsRead += meta?.rows_read ?? 0;
+    m.rowsWritten += meta?.rows_written ?? 0;
     return result;
   };
   const statement = (stmt: D1PreparedStatement, sql: string): D1PreparedStatement => {
@@ -230,10 +242,12 @@ function expectWithinBudget(m: Meter, users: number) {
     worker: m.worker / users,
     durableObject: m.durableObject / users,
     rowsRead: m.rowsRead / users,
+    rowsWritten: m.rowsWritten / users,
   };
   expect(perUser.worker, m.routes.join('\n')).toBeLessThanOrEqual(TARGETS.worker);
   expect(perUser.durableObject).toBeLessThanOrEqual(TARGETS.durableObject);
   expect(perUser.rowsRead, JSON.stringify(perUser)).toBeLessThanOrEqual(TARGETS.rowsRead);
+  expect(perUser.rowsWritten, JSON.stringify(perUser)).toBeLessThanOrEqual(TARGETS.rowsWrittenHeavyDay);
   return perUser;
 }
 
@@ -295,6 +309,31 @@ describe('request budget: one simulated day per active user (≤15 Worker reques
     await day.pass(MINUTE, m);
     await expect.poll(async () => (await gateway.store.lastRev()) > 0).toBe(true);
     await day.pass(MINUTE, m);
+    gateway.ws.close();
+    expectWithinBudget(m, 1);
+  });
+
+  // Phase 3: the desktop app is the web UI on the CLI's session (`codefree bridge`), so it makes the web's calls with
+  // the CLI's token; its tray, the gateway and the Playground's pairing are on this computer only.
+  it('CLI plus desktop: the gateway keeps its socket; the desktop app visits like the web, on the same session', async () => {
+    const [cli] = await account(['cli']);
+    const m = meter();
+    const day = new Day();
+    const gateway = await socketStart(m, cli as string, day);
+    const desktop = await webStart(m, cli as string, day);
+    for (const _ of [0, 1, 2]) {
+      await day.pass(20 * MINUTE, m);
+      await desktop.engine.sync();
+    }
+    // One device: the hub doesn't ping the gateway about the app's pushes. `codefree bridge` pulls after each push.
+    for (const _ of [0, 1]) {
+      await desktop.edit();
+      await day.pass(MINUTE, m);
+      await gateway.engine.sync();
+    }
+    expect(await gateway.store.lastRev()).toBeGreaterThan(0);
+    await day.pass(MINUTE, m);
+    desktop.engine.stop();
     gateway.ws.close();
     expectWithinBudget(m, 1);
   });

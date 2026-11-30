@@ -4,7 +4,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { createLocalGateway, type LocalGateway } from '../src/gateway-runtime.js';
 import { ExitCode } from '../src/index.js';
-import { createWorld } from './harness.js';
+import { API, createWorld, PASSPHRASE } from './harness.js';
 
 const world = createWorld();
 afterAll(() => world.close());
@@ -13,12 +13,13 @@ const PAGE = 'https://codefree.example';
 const ORIGIN_HOST = '127.0.0.1:4141';
 
 /** A device whose gateway runs in this process, and a browser page that talks to it. */
-async function setup(options: { interactive?: boolean } = {}) {
+async function setup(options: { interactive?: boolean; webToken?: string } = {}) {
   const answers: string[] = [];
   let gateway: LocalGateway | undefined;
   const d = world.device({
     answers,
     interactive: options.interactive ?? true,
+    ...(options.webToken ? { webToken: options.webToken } : {}),
     gateway: (request) => (gateway as LocalGateway).handler(request),
   });
   gateway = await createLocalGateway(d.services);
@@ -89,6 +90,27 @@ describe('codefree gateway pair', () => {
     expect((await poll(id)).state).toBe('pending');
     expect(await d.run('gateway', 'pair', '--code', code, '--json')).toBe(ExitCode.ok);
     expect((await poll(id)).state).toBe('approved');
+  });
+
+  it('makes no call to the API, even signed in', async () => {
+    const webToken = await world.seedAccount('u-pair', 'pair@example.com');
+    await world.createAccountVault('u-pair', webToken);
+    const { d, answers, page, ask, poll } = await setup({ webToken });
+    answers.push(PASSPHRASE);
+    expect(await d.run('login', '--json')).toBe(ExitCode.ok);
+    const hosted: string[] = [];
+    const fetchFn = d.services.fetch;
+    d.services.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      if (request.url.startsWith(API)) hosted.push(`${request.method} ${new URL(request.url).pathname}`);
+      return fetchFn(request);
+    }) as typeof fetch;
+    const { id, code } = await ask();
+    answers.push(code);
+    expect(await d.run('gateway', 'pair', '--json')).toBe(ExitCode.ok);
+    const { token } = await poll(id);
+    expect((await page('/v1/models', { token: token as string })).status).toBe(200);
+    expect(hosted).toEqual([]);
   });
 
   it('says so when the gateway is not running', async () => {

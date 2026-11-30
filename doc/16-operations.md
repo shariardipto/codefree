@@ -21,7 +21,7 @@ You don't need this for feature work. Read it when you build the ops workflows o
 ## Monitoring
 
 - **uptime.yml:** every 30 min, calls `GET /api/v1/health`. Two failures a minute apart open a GitHub issue (label `uptime`), which emails the maintainer. The issue closes on recovery.
-- **quota-watch.yml:** daily at 22:07 UTC, reads Cloudflare GraphQL Analytics for Worker requests, D1 reads, writes and storage, and DO requests (`ops/monitor/quota.ts`). It opens an issue (label `quota`), or comments on the open one, when any of them reaches 70% of its free limit. A part the API doesn't return shows as unknown; check the GraphQL field names on the first run.
+- **quota-watch.yml:** daily at 22:07 UTC, reads Cloudflare GraphQL Analytics for Worker requests, D1 reads, writes and storage, and DO requests (`ops/monitor/quota.ts`). It opens an issue (label `quota`), or comments on the open one, when any of them reaches 70% of its free limit: the line Gate D4's headroom plan stays under (doc/09, Headroom). A part the API doesn't return shows as unknown; check the GraphQL field names on the first run.
 - **Workers Logs:** one line per request with the route, status, duration, a hash of the user ID, and the error code. Never log bodies, tokens or raw IPs. The free plan allows 200k events a day, kept for 3 days.
 - **Inactivity:** GitHub disables scheduled workflows after 60 days without repo activity, so keep the repo active.
 

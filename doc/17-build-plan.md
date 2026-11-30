@@ -542,7 +542,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
 - **Make:** Windows binaries (the CLI and the desktop app) signed through SignPath in release.yml, skipped with a warning until the project is approved.
 - **Done:** a dry run shows the signing step, and the docs say how to verify a signature. Q9 closes when SignPath answers.
 
-### P3-15 [ ] Free-limit headroom
+### P3-15 [x] Free-limit headroom
 
 - **Read:** 09-hosting (budget, limits); 16-operations (quota-watch).
 - **Make:**

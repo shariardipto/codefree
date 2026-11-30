@@ -42,7 +42,7 @@ These come from Cloudflare's docs (November 2026). They reset at 00:00 UTC. Over
 - at most 5 DO requests
 - at most 100 D1 rows read (ADR-026)
 
-At these targets the free plan covers about 6,600 daily users.
+At these targets the Worker request limit allows at most about 6,600 daily users. The target is about 4,600, which keeps 30% headroom on every free limit (see Headroom; ADR-036).
 
 | Event | Worker requests | DO requests |
 | --- | --- | --- |
@@ -51,6 +51,7 @@ At these targets the free plan covers about 6,600 daily users.
 | Web focus pull (at most once per 5 min) | 1 | 0 |
 | Push (2 s debounce, up to 50 items) | 1 | 1 |
 | CLI or desktop start: bootstrap and socket | 2 | 1 |
+| Desktop push, then the CLI's pull (one device: no ping) | 2 | 1 |
 | Ping, then pull | 1 | 0 |
 | Socket reconnect | 1 | 1 |
 | Web sign-in | About 3 | 0 |
@@ -66,14 +67,33 @@ At these targets the free plan covers about 6,600 daily users.
 - **Web start:** the bootstrap call's page of changes answers the first pull (`primeFirstPull` in packages/sync).
 - **Measured** (`apps/api/test/budget.workerd.test.ts`, a simulated day running the real client sync code against the Worker in workerd), per user per day:
 
-  | Day | Worker requests | DO requests | D1 rows read |
-  | --- | --- | --- | --- |
-  | Web only (two visits, focus pulls, edits) | 12 | 4 | 82 |
-  | CLI plus web | 10 | 3 | 70 |
-  | CLI plus VS Code | 8 | 4 | 71 |
+  | Day | Worker requests | DO requests | D1 rows read | D1 rows written |
+  | --- | --- | --- | --- | --- |
+  | Web only (two visits, focus pulls, six item changes) | 12 | 4 | 82 | 25 |
+  | CLI plus web | 10 | 3 | 70 | 12 |
+  | CLI plus desktop (the app on the CLI's session) | 10 | 3 | 82 | 11 |
+  | CLI plus VS Code | 8 | 4 | 79 | 12 |
+
+  Each item change writes 3 rows: the row and two index entries. A day may write up to 25; more fails the test, so a new write gets planned for. ACP and pairing make no hosted call at all (`apps/cli/test/agent-commands.test.ts` and `pair.test.ts`, signed in).
 - **Sockets:** one per device, with protocol pings only.
 - **Errors:** back off and honor Retry-After.
-- **New hosted calls:** every one must be added to the table above and to `apps/api/test/budget.workerd.test.ts`. That test simulates a day for three user types (web only, CLI plus web, CLI plus VS Code) and fails if any target is exceeded.
+- **New hosted calls:** every one must be added to the table above and to `apps/api/test/budget.workerd.test.ts`. That test simulates a day for four user types (web only, CLI plus web, CLI plus desktop, CLI plus VS Code) and fails if any target is exceeded.
+
+## Headroom (Gate D4; ADR-036)
+
+At the target of about 4,600 daily users, the planned use of every daily free limit stays at or under 70%, the line quota-watch alerts at (`ops/monitor/headroom.ts`, checked by `ops/test/headroom.test.ts`):
+
+| Free limit | Planned per user a day | At 4,600 users | Used |
+| --- | --- | --- | --- |
+| Worker requests | 15 (the budget) | 69,000 of 100,000 | 69% |
+| DO requests | 5 (the budget) | 23,000 of 100,000 | 23% |
+| D1 rows read | 100 (ADR-026) | 460,000 of 5M | 9% |
+| D1 rows written | 15 on average, about 4 item changes (ADR-036) | 69,000 of 100,000 | 69% |
+| D1 storage | 64 KB per account (the quota caps one at 256 KB) | about 288 MB of 500 MB | 58% |
+
+- **Planning figures:** writes and storage are averages, not measurements: a heavy day writes 25 rows, and storage counts every account, not only the day's. quota-watch reports both daily, and alerts at 70%.
+- **Not in the check:** the per-request limits (CPU, memory, subrequests, D1 queries per invocation) don't grow with users, and hibernated sockets use no DO duration.
+- **At 6,600 users** Worker requests, D1 writes and storage would each pass 70%.
 
 ## Setup (once)
 
