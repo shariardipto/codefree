@@ -10,7 +10,7 @@ The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--por
 | `/v1/responses` | OpenAI Responses | Codex |
 | `/v1/chat/completions` | OpenAI Chat | Most tools |
 | `/v1/models` | OpenAI | All tools. Profiles are listed as models, e.g. `codefree/coding` |
-| `/v1/embeddings` (P2) | OpenAI | Tools that index code |
+| `/v1/embeddings` | OpenAI | Tools that index code. Embedding models only (see Embeddings) |
 | `/v1/completions` (P3) | OpenAI completions, fill-in-the-middle | Inline completions |
 | `/mcp` (P2) | MCP Streamable HTTP | MCP agents. Codefree's own tools plus the user's MCP servers, which must be approved on each device (ADR-027) |
 | `/local/*` | JSON | CLI control: `GET /local/status`, `POST /local/reload`, `GET /local/tokens`, `POST /local/tokens/revoke {id}`. Needs the local admin token, compared in constant time |
@@ -83,9 +83,10 @@ data_policy: { trains_on_inputs: false, retention_days: 30, source: https://exam
 terms_url: https://example.ai/terms
 browser: { cors: true, extra_headers: {}, verified: 2026-11-01 } # Playground eligibility
 quirks: [no_parallel_tool_calls]
+embedding_models: [{ id: example-embed, dimensions: 1024, context_window: 8192 }]
 ```
 
-`models_dev_id` names the provider at models.dev when its id there differs from ours. Each manifest stays `status: unverified` until a maintainer or a probe confirms it against the live API.
+`models_dev_id` names the provider at models.dev when its id there differs from ours. `embedding_models` lists the provider's embedding models with their vector size, because models.dev doesn't (ADR-029). Each manifest stays `status: unverified` until a maintainer or a probe confirms it against the live API.
 
 **The `browser` field:**
 
@@ -186,6 +187,14 @@ Never depend on a third-party catalog feed.
 - **`gateway autostart [--off]`:** a launchd agent (`~/Library/LaunchAgents/dev.codefree.gateway.plist`), a systemd user unit (`codefree-gateway.service`), or a Task Scheduler task that runs at log-on. `--dry-run` shows the plan.
 - **`launch <tool> [-- args]`:** writes nothing. It needs the gateway running, and passes a 12-hour token through the environment (Codex also gets `-c` provider overrides). Editor-hosted tools can only be set up.
 - **Model aliases:** for tools that send Claude model names. Claude Code's manifest aliases `*sonnet*`, `*opus*` and `*haiku*` to the chosen profile.
+
+## Embeddings
+
+- **Request and reply:** OpenAI's shape: `input` as a string, a list of strings, or token arrays (up to 2,048), plus `dimensions` and `encoding_format`.
+  - OpenAI SDKs ask for `base64` by default. The provider is asked for what the client asked for. If it answers in the other form, the gateway converts (float32, little-endian).
+- **Providers:** the OpenAI protocols serve `POST {base}/embeddings` (`embed` in `packages/adapters`). Anthropic has no embeddings API.
+- **Routing:** by profile, alias or `provider/model`, like chat. An embeddings request fits only embedding models, and a chat request never goes to one. When nothing fits, the error says so ("1 is not an embedding model").
+- **Facts:** the catalog marks embedding models with `embedding` and `dimensions`. A connection's model entries carry them (ADR-029). `codefree providers add <id> --embedding <model>` marks a model the catalog doesn't know, such as one on a local server.
 
 ## Tool-calling quality
 

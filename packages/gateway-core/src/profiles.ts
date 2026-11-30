@@ -20,6 +20,9 @@ export interface ModelFacts {
   tools?: boolean;
   vision?: boolean;
   jsonSchema?: boolean;
+  /** An embedding model, and its vector size. */
+  embedding?: boolean;
+  dimensions?: number;
   quality?: number;
   toolSkill?: number;
   speedHint?: number;
@@ -97,6 +100,8 @@ function routeFor(connection: Connection, model: ModelFacts, keyId: string): Rou
     ...(model.tools !== undefined ? { tools: model.tools } : {}),
     ...(model.vision !== undefined ? { vision: model.vision } : {}),
     ...(model.jsonSchema !== undefined ? { jsonSchema: model.jsonSchema } : {}),
+    ...(model.embedding ? { embedding: true } : {}),
+    ...(model.dimensions !== undefined ? { dimensions: model.dimensions } : {}),
     ...(connection.trainsOnInputs !== undefined ? { trainsOnInputs: connection.trainsOnInputs } : {}),
     ...(model.costPerMTokens !== undefined ? { costPerMTokens: model.costPerMTokens } : {}),
     ...(model.quality !== undefined ? { quality: model.quality } : {}),

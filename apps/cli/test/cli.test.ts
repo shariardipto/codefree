@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The CLI end to end: two machines, one account, the real API in-process and a fixture provider.
+
+import { clientSchema } from '@codefree/db/client';
 import { afterAll, describe, expect, it } from 'vitest';
+import { createLocalGateway } from '../src/gateway-runtime.js';
 import { ExitCode } from '../src/index.js';
 import { createWorld, GROQ_KEY, PASSPHRASE } from './harness.js';
 
@@ -67,6 +70,49 @@ describe('codefree CLI', () => {
     );
     expect(stored).not.toContain(GROQ_KEY);
     expect(stored).not.toContain('qwen-coder');
+  });
+
+  it('marks embedding models, and the gateway sends /v1/embeddings to them only', async () => {
+    const d = world.device({
+      interactive: false,
+      stdin: `${GROQ_KEY}
+`,
+    });
+    expect(
+      await d.run('providers', 'add', 'groq', '--key-stdin', '--embedding', 'qwen-embed', '--json'),
+    ).toBe(ExitCode.ok);
+    expect(d.io.json()).toMatchObject({ provider: 'groq', models: 3 });
+    const [connection] = await d.db.select().from(clientSchema.connection);
+    const models = (connection?.discovery as { models?: Array<{ id: string }> } | undefined)?.models ?? [];
+    expect(models.find((m) => m.id === 'qwen-embed')).toEqual({
+      id: 'qwen-embed',
+      context_window: 8192,
+      embedding: true,
+      assumed: true,
+    });
+    expect(await d.run('setup', 'generic', '--json')).toBe(ExitCode.ok);
+    const { base_url, token } = d.io.json<{ base_url: string; token: string }>();
+    const gateway = await createLocalGateway(d.services);
+    const ask = (body: object) =>
+      gateway.handler(
+        new Request(`${base_url}/embeddings`, {
+          method: 'POST',
+          headers: {
+            host: new URL(base_url).host,
+            authorization: `Bearer ${token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        }),
+      );
+    const res = await ask({ model: 'groq/qwen-embed', input: 'hello', encoding_format: 'float' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ data: [{ embedding: [0.5, -0.25, 1] }], model: 'qwen-embed' });
+    const chatModel = await ask({ model: 'groq/qwen-coder', input: 'hello' });
+    expect(chatModel.status).toBe(400);
+    expect(await chatModel.json()).toMatchObject({
+      error: { message: expect.stringMatching(/not an embedding model/) },
+    });
   });
 
   it('refuses to work locked, and maps failures to exit codes and --json errors', async () => {

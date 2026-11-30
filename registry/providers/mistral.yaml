@@ -7,5 +7,7 @@ base_url: https://api.mistral.ai/v1
 auth: { type: bearer, key_url: https://console.mistral.ai/api-keys }
 discovery: { type: openai-models }
 models_source: models.dev
+embedding_models:
+  - { id: mistral-embed, dimensions: 1024, context_window: 8192 }
 quirks: []
 status: unverified

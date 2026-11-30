@@ -42,6 +42,13 @@ export function fetchCatalog() {
 
 /** A catalog model as a connection keeps it; unknown sizes are assumed and marked. */
 export function modelEntry(model: CatalogModel): ModelEntry {
+  if (model.embedding)
+    return {
+      id: model.id,
+      context_window: model.context_window ?? 8_192,
+      embedding: true,
+      ...(model.dimensions ? { dimensions: model.dimensions } : {}),
+    };
   return model.context_window
     ? {
         id: model.id,

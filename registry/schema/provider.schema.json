@@ -88,6 +88,20 @@
         "verified": { "type": "string", "format": "date" }
       }
     },
+    "embedding_models": {
+      "type": "array",
+      "description": "The provider's embedding models (POST /embeddings), with their vector size. Read by the catalog build.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "dimensions"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "dimensions": { "type": "integer", "minimum": 1 },
+          "context_window": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
     "quirks": {
       "type": "array",
       "uniqueItems": true,

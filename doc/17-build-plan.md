@@ -349,7 +349,7 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - "Ask about this" and "Fix with…"
 - **Done:** Gate C1 and C2 pass from VS Code.
 
-### P2-08 [ ] Gateway `/v1/embeddings`
+### P2-08 [x] Gateway `/v1/embeddings`
 
 - **Read:** 04-gateway (endpoints, adapters, profiles).
 - **Make:**

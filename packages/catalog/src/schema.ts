@@ -15,6 +15,9 @@ export const CatalogModelSchema = z.object({
   tools: z.boolean().optional(),
   vision: z.boolean().optional(),
   reasoning: z.boolean().optional(),
+  /** An embedding model (POST /embeddings), and its vector size. */
+  embedding: z.boolean().optional(),
+  dimensions: z.number().int().positive().optional(),
   open_weights: z.boolean().optional(),
   /** USD per million tokens. */
   pricing: z

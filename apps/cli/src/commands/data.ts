@@ -69,8 +69,10 @@ async function providersAdd(ctx: Ctx, providerId: string | undefined): Promise<v
   const name = info?.name ?? 'Custom endpoint';
   const secret = endpoint.auth.type === 'none' ? undefined : await readKey(ctx, name);
   const requested = flagAll(ctx.args, 'model');
+  // --embedding <id>: an embedding model, for /v1/embeddings (the catalog marks the ones it knows).
+  const embeddings = flagAll(ctx.args, 'embedding');
   const discovered = has(ctx.args, 'no-test') ? [] : await discover(ctx, endpoint, secret);
-  const modelIds = requested.length > 0 ? requested : discovered;
+  const modelIds = [...new Set([...(requested.length > 0 ? requested : discovered), ...embeddings])];
   if (modelIds.length === 0) throw usageError('No models found. Name them with --model <id>.');
   const db = await ctx.services.db();
   const deviceId = await localDeviceId(db);
@@ -80,7 +82,7 @@ async function providersAdd(ctx: Ctx, providerId: string | undefined): Promise<v
     provider: info ? providerId : 'custom',
     label: flag(ctx.args, 'label') ?? name,
     ...(baseUrl ? { base_url: baseUrl } : {}),
-    models: modelIds.map((id) => modelEntry(catalog, providerId, id)),
+    models: modelIds.map((id) => modelEntry(catalog, providerId, id, { embedding: embeddings.includes(id) })),
     ...(local ? { local: true } : {}),
   };
   const connectionId = await writeItem(db, keys, deviceId, 'connection', data, { now });

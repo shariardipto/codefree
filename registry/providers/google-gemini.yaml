@@ -8,5 +8,7 @@ auth: { type: bearer, key_url: https://aistudio.google.com/apikey }
 discovery: { type: openai-models }
 models_source: models.dev
 models_dev_id: google
+embedding_models:
+  - { id: gemini-embedding-001, dimensions: 3072, context_window: 2048 }
 quirks: []
 status: unverified

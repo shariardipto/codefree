@@ -32,6 +32,10 @@ export interface Route extends RouteRef {
   vision?: boolean;
   /** Structured output that follows a JSON schema. */
   jsonSchema?: boolean;
+  /** An embedding model: it serves /v1/embeddings and nothing else. */
+  embedding?: boolean;
+  /** An embedding model's vector size. */
+  dimensions?: number;
   /** The provider may train on inputs (doc/04: private profiles exclude these). */
   trainsOnInputs?: boolean;
   /** Blended USD per million tokens; 0 for free tiers. */
@@ -52,6 +56,8 @@ export interface RouteRequest {
   tools?: boolean;
   vision?: boolean;
   jsonSchema?: boolean;
+  /** An embeddings request: only embedding models fit it, and they fit nothing else. */
+  embedding?: boolean;
 }
 
 export interface RoutePolicy {
@@ -68,6 +74,8 @@ export interface RoutePolicy {
 }
 
 export type ExclusionReason =
+  | 'embedding'
+  | 'not_embedding'
   | 'tools'
   | 'vision'
   | 'json_schema'
@@ -101,6 +109,8 @@ function exclusionFor(
   policy: RoutePolicy,
   need: number,
 ): ExclusionReason | undefined {
+  if (request.embedding && !route.embedding) return 'not_embedding';
+  if (!request.embedding && route.embedding) return 'embedding';
   if (request.tools && !route.tools) return 'tools';
   if (request.vision && !route.vision) return 'vision';
   if (request.jsonSchema && !route.jsonSchema) return 'json_schema';
@@ -174,6 +184,8 @@ export function planRoute(
 // Errors
 
 const GAP_WORDING: Readonly<Record<ExclusionReason, readonly [one: string, many: string]>> = {
+  embedding: ['is an embedding model', 'are embedding models'],
+  not_embedding: ['is not an embedding model', 'are not embedding models'],
   tools: ['lacks tool calling', 'lack tool calling'],
   vision: ['lacks image input', 'lack image input'],
   json_schema: ['lacks JSON-schema output', 'lack JSON-schema output'],

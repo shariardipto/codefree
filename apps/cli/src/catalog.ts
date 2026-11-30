@@ -70,8 +70,29 @@ export async function loadCliCatalog(
 }
 
 /** A model's facts: the catalog's when it knows the model's context size, otherwise assumed. */
-export function modelEntry(catalog: Catalog | null, providerId: string, modelId: string): ModelEntry {
+/** What an embedding model the catalog doesn't know is assumed to take. */
+export const ASSUMED_EMBEDDING: Omit<ModelEntry, 'id'> = {
+  context_window: 8_192,
+  embedding: true,
+  assumed: true,
+};
+
+export function modelEntry(
+  catalog: Catalog | null,
+  providerId: string,
+  modelId: string,
+  options: { embedding?: boolean } = {},
+): ModelEntry {
   const known = catalogProvider(catalog, providerId)?.models.find((m) => m.id === modelId);
+  if (known?.embedding || options.embedding) {
+    if (!known?.embedding) return { id: modelId, ...ASSUMED_EMBEDDING };
+    return {
+      id: modelId,
+      context_window: known.context_window ?? ASSUMED_EMBEDDING.context_window,
+      embedding: true,
+      ...(known.dimensions ? { dimensions: known.dimensions } : {}),
+    };
+  }
   if (!known?.context_window) return { id: modelId, ...ASSUMED };
   return {
     id: modelId,

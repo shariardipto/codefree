@@ -124,6 +124,15 @@ export function createWorld(options: { live?: boolean } = {}) {
       }
       if (url.pathname.endsWith('/models'))
         return Response.json({ data: [{ id: 'llama-3.3-70b' }, { id: 'qwen-coder' }] });
+      if (url.pathname.endsWith('/embeddings')) {
+        const { model } = (await req.json()) as { model: string };
+        return Response.json({
+          object: 'list',
+          data: [{ object: 'embedding', index: 0, embedding: [0.5, -0.25, 1] }],
+          model,
+          usage: { prompt_tokens: 2, total_tokens: 2 },
+        });
+      }
       const body = (await req.json()) as { messages: Array<{ content: string }> };
       return Response.json(completion(`echo: ${body.messages.at(-1)?.content}`));
     }

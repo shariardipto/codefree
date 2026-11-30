@@ -126,6 +126,41 @@ describe('building', () => {
     expect(offline.providers[1]?.browser).toEqual({ cors: false, verified: '2026-11-01' });
   });
 
+  it('adds a manifest’s embedding models with their vector size, replacing a listed model of the same id', () => {
+    const withEmbeddings: ProviderManifest = {
+      ...(manifests[0] as ProviderManifest),
+      embedding_models: [
+        { id: 'zeta-embed', dimensions: 1024, context_window: 8192 },
+        { id: 'zeta-small', dimensions: 256 },
+      ],
+    };
+    const catalog = buildCatalog({
+      manifests: [withEmbeddings],
+      modelsDev,
+      generatedAt: '2026-11-30T03:00:00.000Z',
+    });
+    const models = catalog.providers[0]?.models ?? [];
+    expect(models.map((m) => m.id)).toEqual(['zeta-embed', 'zeta-large', 'zeta-small']);
+    expect(models.find((m) => m.id === 'zeta-embed')).toEqual({
+      id: 'zeta-embed',
+      context_window: 8192,
+      embedding: true,
+      dimensions: 1024,
+    });
+    expect(models.find((m) => m.id === 'zeta-small')).toEqual({
+      id: 'zeta-small',
+      embedding: true,
+      dimensions: 256,
+    });
+    // Without models.dev, the last catalog's chat models stand in, and the embeddings still come from the manifest.
+    const offline = buildCatalog({
+      manifests: [withEmbeddings],
+      previous: catalog,
+      generatedAt: '2026-12-01T03:00:00.000Z',
+    });
+    expect(offline.providers[0]?.models).toEqual(models);
+  });
+
   it('fails the build on a manifest clients would reject', () => {
     const bad = { ...manifests[0], status: 'maybe' } as unknown as ProviderManifest;
     expect(() => buildCatalog({ manifests: [bad], generatedAt: 'x' })).toThrow();

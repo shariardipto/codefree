@@ -7,5 +7,9 @@ base_url: https://api.openai.com/v1
 auth: { type: bearer, key_url: https://platform.openai.com/api-keys }
 discovery: { type: openai-models }
 models_source: models.dev
+embedding_models:
+  - { id: text-embedding-3-small, dimensions: 1536, context_window: 8191 }
+  - { id: text-embedding-3-large, dimensions: 3072, context_window: 8191 }
+  - { id: text-embedding-ada-002, dimensions: 1536, context_window: 8191 }
 quirks: []
 status: unverified

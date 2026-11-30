@@ -29,6 +29,8 @@ const factsOf = (m: ModelEntry): ModelFacts => ({
   contextWindow: m.context_window,
   ...(m.tools !== undefined ? { tools: m.tools } : {}),
   ...(m.vision !== undefined ? { vision: m.vision } : {}),
+  ...(m.embedding ? { embedding: true } : {}),
+  ...(m.dimensions !== undefined ? { dimensions: m.dimensions } : {}),
 });
 
 export async function loadResolverData(db: ClientDb, keys: ItemKeys | undefined): Promise<ResolverData> {

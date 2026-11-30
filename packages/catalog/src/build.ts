@@ -3,6 +3,7 @@
 //  1. the manifests in registry/providers;
 //  2. models.dev, for each model's limits, capabilities and prices;
 //  3. the nightly CORS probe, for the `browser` field.
+// A manifest's embedding_models are added to its models (replacing a model of the same id), marked as embeddings.
 // When models.dev is unreachable, the last good catalog's model lists stand in, so a build never depends on it.
 import { modelsFromModelsDev } from './models-dev.js';
 import {
@@ -31,6 +32,8 @@ export interface ProviderManifest {
   terms_url?: string;
   browser?: BrowserSupport;
   quirks?: string[];
+  /** Embedding models with their vector size: models.dev doesn't list them. */
+  embedding_models?: Array<{ id: string; dimensions: number; context_window?: number }>;
   status?: 'unverified' | 'verified';
 }
 
@@ -56,6 +59,14 @@ export function buildCatalog(input: BuildInput): Catalog {
       const fresh =
         m.models_source === 'models.dev' ? modelsFromModelsDev(input.modelsDev, m.models_dev_id ?? m.id) : [];
       const previous = input.previous?.providers.find((p) => p.id === m.id)?.models ?? [];
+      const listed = fresh.length > 0 ? fresh : previous.filter((model) => !model.embedding);
+      const embeddings = (m.embedding_models ?? []).map((e) =>
+        compact({ id: e.id, context_window: e.context_window, embedding: true, dimensions: e.dimensions }),
+      );
+      const ids = new Set(embeddings.map((e) => e.id));
+      const models = [...listed.filter((model) => !ids.has(model.id)), ...embeddings].sort((a, b) =>
+        a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+      );
       return compact({
         id: m.id,
         name: m.name,
@@ -71,7 +82,7 @@ export function buildCatalog(input: BuildInput): Catalog {
         browser: input.probes?.[m.id] ?? m.browser,
         quirks: m.quirks ?? [],
         status: m.status ?? 'unverified',
-        models: fresh.length > 0 ? fresh : previous,
+        models,
       });
     });
   // The same check clients run, so a bad manifest fails the build instead of every client.

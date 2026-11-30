@@ -15,7 +15,7 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   login [--name <device>]        sign in (opens the browser)       logout
                                  after local mode: [--merge] [--prefer local|server] uploads this machine's setup
   whoami                         who is signed in                  unlock [--recovery-key] / lock
-  providers add <id> [--key-stdin] [--base-url <url>] [--model <id>] [--local]
+  providers add <id> [--key-stdin] [--base-url <url>] [--model <id>] [--embedding <id>] [--local]
   providers list | test <id> | remove <id>
   models                         profiles list | add <name> --model <id> [--mode auto] | remove <name>
   chat "<message>" [--model <name>]

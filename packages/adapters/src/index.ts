@@ -13,6 +13,20 @@ export {
   stream,
 } from './adapter.js';
 export {
+  base64ToFloats,
+  buildEmbeddingResponse,
+  type EmbeddingInput,
+  type EmbeddingRequest,
+  type EmbeddingResponse,
+  embed,
+  estimateEmbeddingTokens,
+  floatsToBase64,
+  inputCount,
+  MAX_EMBEDDING_INPUTS,
+  parseEmbeddingRequest,
+  servesEmbeddings,
+} from './embeddings.js';
+export {
   classifyFailure,
   ProviderError,
   parseDuration,

@@ -10,6 +10,9 @@ export interface ModelEntry {
   context_window: number;
   tools?: boolean;
   vision?: boolean;
+  /** An embedding model (it serves /v1/embeddings only), and its vector size when known. */
+  embedding?: boolean;
+  dimensions?: number;
   /** Facts the catalog didn't know, so they were assumed. */
   assumed?: boolean;
 }

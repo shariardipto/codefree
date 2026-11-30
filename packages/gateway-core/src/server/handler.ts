@@ -3,7 +3,16 @@
 // Every request: Host allowlist → Origin/CORS → token → parse in the client's format → route with failover →
 // answer in the client's format. Keys are decrypted per call, in memory only (doc/06). Nothing reaches Codefree's
 // servers (R1).
-import { complete, type ProviderEndpoint, stream } from '@codefree/adapters';
+import {
+  buildEmbeddingResponse,
+  complete,
+  type EmbeddingResponse,
+  embed,
+  estimateEmbeddingTokens,
+  type ProviderEndpoint,
+  parseEmbeddingRequest,
+  stream,
+} from '@codefree/adapters';
 import {
   type CanonicalRequest,
   type CanonicalResponse,
@@ -232,6 +241,90 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
     throw new GatewayError('not_found', `No such endpoint: ${request.method} ${path}`);
   }
 
+  /** One attempt's upstream and call options: custom endpoints pass the URL guard first; the key is decrypted now. */
+  async function prepare(byKey: ReadonlyMap<string, Upstream>, route: Route, signal: AbortSignal) {
+    const upstream = byKey.get(routeKey(route));
+    if (!upstream) throw new GatewayError('upstream', 'Route table changed during the request.');
+    if (upstream.custom) {
+      await assertUrlAllowed(upstream.endpoint.baseUrl, {
+        allowPrivate: upstream.custom.allowPrivate,
+        ...(options.resolveHost ? { resolve: options.resolveHost } : {}),
+      });
+    }
+    const apiKey = await upstream.apiKey();
+    const call = {
+      ...(apiKey ? { apiKey } : {}),
+      ...(options.fetch ? { fetch: options.fetch } : {}),
+      signal,
+    };
+    return { upstream, call };
+  }
+
+  function recordFailures(token: ToolToken, attempts: readonly AttemptLog[]) {
+    for (const failed of attempts.slice(0, -1)) {
+      recordUsage({
+        at: now(),
+        tool: token.tool,
+        provider: failed.route.provider,
+        model: failed.route.model,
+        latencyMs: failed.ms,
+        ...(failed.kind ? { errorKind: failed.kind } : {}),
+      });
+    }
+  }
+
+  /** POST /v1/embeddings: OpenAI's shape, routed to embedding models only. */
+  async function embeddings(request: Request, token: ToolToken): Promise<Response> {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      throw new GatewayError('invalid_request', 'The body must be JSON.');
+    }
+    let req: ReturnType<typeof parseEmbeddingRequest>;
+    try {
+      req = parseEmbeddingRequest(body);
+    } catch (error) {
+      throw new GatewayError('invalid_request', error instanceof Error ? error.message : 'Invalid request.');
+    }
+    const requested = req.model || token.profile;
+    if (!requested) throw new GatewayError('invalid_request', 'model: required.');
+    const { upstreams, policy } = await options.resolver.resolve(requested, token);
+    const byKey = new Map(upstreams.map((u) => [routeKey(u.route), u]));
+    const abort = new AbortController();
+    request.signal?.addEventListener('abort', () => abort.abort(), { once: true });
+    const outcome = await routeRequest<EmbeddingResponse>(
+      upstreams.map((u) => u.route),
+      { inputTokens: estimateEmbeddingTokens(req.input), maxOutputTokens: 0, embedding: true },
+      policy,
+      {
+        health: options.health,
+        now,
+        classify,
+        signal: abort.signal,
+        ...(options.random ? { random: options.random } : {}),
+        attempt: async (route) => {
+          const { upstream, call } = await prepare(byKey, route, abort.signal);
+          const value = await embed(upstream.endpoint, { ...req, model: route.model }, call);
+          return { value, outputTokens: 0 };
+        },
+      },
+    );
+    recordFailures(token, outcome.attempts);
+    recordUsage({
+      at: now(),
+      tool: token.tool,
+      provider: outcome.route.provider,
+      model: outcome.route.model,
+      latencyMs: outcome.attempts.at(-1)?.ms ?? 0,
+      inputTokens: outcome.value.usage.inputTokens,
+      outputTokens: 0,
+    });
+    return Response.json(buildEmbeddingResponse(outcome.value, outcome.route.model), {
+      headers: { [ROUTE_HEADER]: routeHeader(outcome.attempts) },
+    });
+  }
+
   async function parse(request: Request, format: FormatId): Promise<CanonicalRequest> {
     let body: unknown;
     try {
@@ -273,20 +366,7 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
         signal: abort.signal,
         ...(options.random ? { random: options.random } : {}),
         attempt: async (route) => {
-          const upstream = byKey.get(routeKey(route));
-          if (!upstream) throw new GatewayError('upstream', 'Route table changed during the request.');
-          if (upstream.custom) {
-            await assertUrlAllowed(upstream.endpoint.baseUrl, {
-              allowPrivate: upstream.custom.allowPrivate,
-              ...(options.resolveHost ? { resolve: options.resolveHost } : {}),
-            });
-          }
-          const apiKey = await upstream.apiKey();
-          const call = {
-            ...(apiKey ? { apiKey } : {}),
-            ...(options.fetch ? { fetch: options.fetch } : {}),
-            signal: abort.signal,
-          };
+          const { upstream, call } = await prepare(byKey, route, abort.signal);
           const started = now();
           const providerRequest = { ...req, model: route.model };
           if (req.stream) {
@@ -300,16 +380,7 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
       },
     );
 
-    for (const failed of outcome.attempts.slice(0, -1)) {
-      recordUsage({
-        at: now(),
-        tool: token.tool,
-        provider: failed.route.provider,
-        model: failed.route.model,
-        latencyMs: failed.ms,
-        ...(failed.kind ? { errorKind: failed.kind } : {}),
-      });
-    }
+    recordFailures(token, outcome.attempts);
     const winner = outcome.attempts.at(-1);
     const headers = { [ROUTE_HEADER]: routeHeader(outcome.attempts) };
     const logSuccess = (usage?: { inputTokens: number; outputTokens: number }) =>
@@ -440,6 +511,8 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
           response = Response.json({
             input_tokens: estimateInputTokens(await parse(request, 'anthropic-messages')),
           });
+        } else if (request.method === 'POST' && path === '/v1/embeddings') {
+          response = await embeddings(request, auth.token);
         } else if (request.method === 'POST' && target) {
           response = await generate(request, target, auth.token);
         } else {
