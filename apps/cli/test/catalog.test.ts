@@ -93,4 +93,29 @@ describe('the catalog on a machine', () => {
       ['qwen-coder', true, undefined],
     ]);
   });
+
+  it('skips a provider the nightly probe disabled, and says so in providers list, doctor and the gateway', async () => {
+    const detail = 'HTTP 404 from https://api.groq.com/openai/v1/models';
+    Object.assign(world.catalog, await signedCatalog(131_072, { ok: false, checked: '2026-11-30', detail }));
+    try {
+      const d = world.device({ interactive: false, stdin: `${GROQ_KEY}\n` });
+      expect(await d.run('providers', 'add', 'groq', '--key-stdin')).toBe(ExitCode.ok);
+      expect(await d.run('providers', 'list', '--json')).toBe(ExitCode.ok);
+      expect(d.io.json()).toEqual([
+        expect.objectContaining({ label: 'Groq', disabled: { since: '2026-11-30', detail } }),
+      ]);
+      expect(await d.run('doctor', '--json')).toBe(ExitCode.error);
+      expect(d.io.json<{ checks: unknown[] }>().checks).toContainEqual({
+        check: 'providers',
+        ok: false,
+        detail: `disabled by the nightly probe: Groq since 2026-11-30 (${detail})`,
+      });
+      expect(await d.run('chat', 'hello', '--model', 'groq/qwen-coder', '--json')).toBe(ExitCode.error);
+      expect(d.io.json()).toMatchObject({
+        error: { message: 'No route fits this request: 1 is disabled by the nightly probe.' },
+      });
+    } finally {
+      Object.assign(world.catalog, await signedCatalog());
+    }
+  });
 });

@@ -8,7 +8,14 @@ import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useMemo, useState } from 'react';
 import { useApp, useItems } from '../app/state.js';
 import { Badge, Button, Field, Notice, Page, Panel } from '../components/ui.js';
-import { type CatalogProvider, fetchCatalog, isFree, modelEntry, worksInBrowser } from '../lib/catalog.js';
+import {
+  type CatalogProvider,
+  disabledNotice,
+  fetchCatalog,
+  modelEntry,
+  visibleProviders,
+  worksInBrowser,
+} from '../lib/catalog.js';
 import { removeItem, saveItem } from '../lib/items.js';
 
 const authOf = (p: CatalogProvider): AuthSpec =>
@@ -183,6 +190,7 @@ function YourConnections({ catalog }: { catalog: CatalogProvider[] }) {
                 {conn.data.models.length} model{conn.data.models.length === 1 ? '' : 's'} ·{' '}
                 {key ? `key ${key.data.hint}` : 'no key'}
               </p>
+              {disabledNotice(provider) && <Notice tone="warning">{disabledNotice(provider)}</Notice>}
               {results[conn.itemId] && (
                 <p role="status" className="text-sm">
                   {results[conn.itemId]}
@@ -223,14 +231,7 @@ export function ProvidersPage() {
   const [connecting, setConnecting] = useState<CatalogProvider | null>(null);
   const all = catalog.data?.catalog?.providers ?? [];
   const protocols = useMemo(() => [...new Set(all.map((p) => p.protocol))].sort(), [all]);
-  const shown = all.filter(
-    (p) =>
-      (!query || `${p.name} ${p.id}`.toLowerCase().includes(query.toLowerCase())) &&
-      (!onlyBrowser || worksInBrowser(p)) &&
-      (!onlyLocal || p.local === true) &&
-      (!onlyFree || isFree(p)) &&
-      (!protocol || p.protocol === protocol),
-  );
+  const shown = visibleProviders(all, { query, onlyBrowser, onlyLocal, onlyFree, protocol });
 
   return (
     <Page title="Providers">

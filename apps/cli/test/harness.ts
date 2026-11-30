@@ -9,7 +9,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp, createNodeDeps, liveIdentity } from '@codefree/api';
 import { CLIENT_IP_HEADER } from '@codefree/auth';
-import { buildCatalog, generateSigningKey, serializeCatalog, signCatalog } from '@codefree/catalog';
+import {
+  buildCatalog,
+  generateSigningKey,
+  type Liveness,
+  serializeCatalog,
+  signCatalog,
+} from '@codefree/catalog';
 import { createVault } from '@codefree/crypto';
 import { serverSchema as s } from '@codefree/db';
 import { clientSchema } from '@codefree/db/client';
@@ -42,7 +48,7 @@ const completion = (content: string) => ({
 const catalogKey = await generateSigningKey();
 
 /** A signed catalog that knows one groq model (the fixture also serves llama-3.3-70b, which it doesn't know). */
-export async function signedCatalog(context = 131_072) {
+export async function signedCatalog(context = 131_072, groqProbe?: Liveness) {
   const groq = PROVIDERS.find((p) => p.id === 'groq');
   const body = serializeCatalog(
     buildCatalog({
@@ -61,6 +67,7 @@ export async function signedCatalog(context = 131_072) {
       modelsDev: {
         groq: { models: { 'qwen-coder': { tool_call: true, limit: { context, output: 8192 } } } },
       },
+      ...(groqProbe ? { liveness: { groq: groqProbe } } : {}),
       generatedAt: '2026-11-29T03:00:00.000Z',
     }),
   );

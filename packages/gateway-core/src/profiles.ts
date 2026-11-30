@@ -37,6 +37,8 @@ export interface Connection {
   endpoint: ProviderEndpoint;
   /** The provider may train on inputs (data policy from the catalog; unknown counts as "may"). */
   trainsOnInputs?: boolean;
+  /** The provider failed the catalog's nightly probe: its routes are skipped until it passes. */
+  disabled?: boolean;
   /** Custom and local endpoints: checked by the URL guard; `allowPrivate` for ones the user added as local. */
   custom?: { allowPrivate: boolean };
   models: ModelFacts[];
@@ -103,6 +105,7 @@ function routeFor(connection: Connection, model: ModelFacts, keyId: string): Rou
     ...(model.embedding ? { embedding: true } : {}),
     ...(model.dimensions !== undefined ? { dimensions: model.dimensions } : {}),
     ...(connection.trainsOnInputs !== undefined ? { trainsOnInputs: connection.trainsOnInputs } : {}),
+    ...(connection.disabled ? { disabled: true } : {}),
     ...(model.costPerMTokens !== undefined ? { costPerMTokens: model.costPerMTokens } : {}),
     ...(model.quality !== undefined ? { quality: model.quality } : {}),
     ...(model.toolSkill !== undefined ? { toolSkill: model.toolSkill } : {}),

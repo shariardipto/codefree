@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // chat, gateway and doctor.
+import { catalogProvider } from '@codefree/catalog';
 import { clientSchema as c } from '@codefree/db/client';
 import { generateToolToken, hashToken } from '@codefree/gateway-core/server';
 import { ApiClient, resolveServer } from '../api.js';
@@ -151,6 +152,21 @@ export async function doctor(ctx: Ctx): Promise<void> {
     detail: catalog.catalog
       ? `${catalog.catalog.providers.length} providers, generated ${catalog.catalog.generated_at}${catalog.problem ? ` (${catalog.problem})` : ''}`
       : `none (${catalog.problem ?? 'not fetched'}): new models get assumed facts`,
+  });
+  // Connections whose provider failed the catalog's nightly probe are skipped by the gateway until it passes.
+  const connections = await (await services.db()).select().from(c.connection);
+  const disabled = connections.flatMap((conn) => {
+    const probe = catalogProvider(catalog.catalog, conn.providerId ?? '')?.probe;
+    return probe?.ok === false
+      ? [`${conn.label} since ${probe.since ?? probe.checked}${probe.detail ? ` (${probe.detail})` : ''}`]
+      : [];
+  });
+  checks.push({
+    check: 'providers',
+    ok: disabled.length === 0,
+    detail: disabled.length
+      ? `disabled by the nightly probe: ${disabled.join('; ')}`
+      : `${connections.length} connection${connections.length === 1 ? '' : 's'}, none disabled`,
   });
   const keys = await loadItemKeys(services);
   checks.push({

@@ -32,6 +32,8 @@ export interface Route extends RouteRef {
   vision?: boolean;
   /** Structured output that follows a JSON schema. */
   jsonSchema?: boolean;
+  /** The provider failed the catalog's nightly probe (doc/04-gateway.md, catalog): skipped until it passes. */
+  disabled?: boolean;
   /** An embedding model: it serves /v1/embeddings and nothing else. */
   embedding?: boolean;
   /** An embedding model's vector size. */
@@ -74,6 +76,7 @@ export interface RoutePolicy {
 }
 
 export type ExclusionReason =
+  | 'disabled'
   | 'embedding'
   | 'not_embedding'
   | 'tools'
@@ -109,6 +112,7 @@ function exclusionFor(
   policy: RoutePolicy,
   need: number,
 ): ExclusionReason | undefined {
+  if (route.disabled) return 'disabled';
   if (request.embedding && !route.embedding) return 'not_embedding';
   if (!request.embedding && route.embedding) return 'embedding';
   if (request.tools && !route.tools) return 'tools';
@@ -184,6 +188,7 @@ export function planRoute(
 // Errors
 
 const GAP_WORDING: Readonly<Record<ExclusionReason, readonly [one: string, many: string]>> = {
+  disabled: ['is disabled by the nightly probe', 'are disabled by the nightly probe'],
   embedding: ['is an embedding model', 'are embedding models'],
   not_embedding: ['is not an embedding model', 'are not embedding models'],
   tools: ['lacks tool calling', 'lack tool calling'],

@@ -3,6 +3,7 @@ import type { FailureKind } from '@codefree/shared';
 import { describe, expect, it } from 'vitest';
 import {
   type AttemptResult,
+  describeGaps,
   MemoryHealthStore,
   NoRouteError,
   planRoute,
@@ -126,6 +127,19 @@ describe('planRoute: filters', () => {
     );
     const none = routeRequest([], ask, {}, { ...scripted({}), health });
     await expect(none).rejects.toThrow('No routes are configured for this request.');
+  });
+});
+
+describe('planRoute: disabled providers', () => {
+  it('skips routes on a provider the nightly probe disabled, and says so when nothing is left', () => {
+    const health = new MemoryHealthStore();
+    const plan = planRoute([route('down', { disabled: true }), route('up')], ask, {}, health, at());
+    expect(plan.routes.map((r) => r.model)).toEqual(['up']);
+    expect(plan.excluded).toEqual([
+      { route: expect.objectContaining({ model: 'down' }), reason: 'disabled' },
+    ]);
+    const none = planRoute([route('down', { disabled: true })], ask, {}, health, at());
+    expect(describeGaps(none)).toBe('No route fits this request: 1 is disabled by the nightly probe.');
   });
 });
 

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // providers, models, profiles, tokens, usage and sync: the local data commands.
 import { listModels, type ProviderEndpoint } from '@codefree/adapters';
+import { catalogProvider } from '@codefree/catalog';
 import { clientSchema as c } from '@codefree/db/client';
 import { assertUrlAllowed, UrlBlockedError } from '@codefree/gateway-core/server';
 import { PROVIDERS } from '@codefree/registry';
 import { desc, eq, gte, like } from 'drizzle-orm';
 import { flag, flagAll, has } from '../args.js';
-import { loadCliCatalog, modelEntry } from '../catalog.js';
+import { cachedCatalog, loadCliCatalog, modelEntry } from '../catalog.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
 import { ask } from '../io.js';
 import {
@@ -124,19 +125,28 @@ export async function providers(
   if (action === undefined || action === 'list') {
     const rows = await db.select().from(c.connection);
     const creds = await db.select().from(c.credential);
-    const list = rows.map((r) => ({
-      id: r.id,
-      provider: r.providerId,
-      label: r.label,
-      models: r.enabledModels.length,
-      keys: creds.filter((k) => k.connectionId === r.id).map((k) => k.hint),
-    }));
+    const catalog = await cachedCatalog(ctx.services);
+    const list = rows.map((r) => {
+      const probe = catalogProvider(catalog, r.providerId ?? '')?.probe;
+      return {
+        id: r.id,
+        provider: r.providerId,
+        label: r.label,
+        models: r.enabledModels.length,
+        keys: creds.filter((k) => k.connectionId === r.id).map((k) => k.hint),
+        disabled:
+          probe?.ok === false ? { since: probe.since ?? probe.checked, detail: probe.detail ?? null } : null,
+      };
+    });
     emit(ctx, list, () =>
       list.length === 0
         ? 'No providers yet. Add one with `codefree providers add <provider>`.'
         : list
             .map(
-              (p) => `${p.id.slice(0, 8)}  ${p.label}  ${p.models} models  ${p.keys.join(', ') || 'no key'}`,
+              (p) =>
+                `${p.id.slice(0, 8)}  ${p.label}  ${p.models} models  ${p.keys.join(', ') || 'no key'}${
+                  p.disabled ? `  (disabled by the nightly probe since ${p.disabled.since})` : ''
+                }`,
             )
             .join('\n'),
     );

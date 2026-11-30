@@ -109,6 +109,7 @@ The build keeps only facts from models.dev: context size, output limit, tools, v
 - It sends no key. It asks each cloud provider for its model list, or, without one, sends an empty request (to `/embeddings` for embedding-only providers). Local servers and URLs with placeholders aren't probed.
 - **Pass:** a JSON answer with 200, 400, 401, 403, 405, 415, 422 or 429. **Fail:** 404, a server error, HTML where the API should be, or no answer within 15 s. A failure is tried once more before it counts.
 - The result goes in the provider's `probe: {ok, checked, detail, since}`. A provider that fails is disabled in that night's catalog, and `since` keeps the night the failing began. It's enabled again the first night it passes, so a failing provider is disabled within 24 h (Gate D1.2). The build log lists the disabled ones.
+- **Clients:** the gateway skips a disabled provider's routes (from the catalog cached on the machine). The web Providers page hides disabled providers from the catalog and puts a notice on a connection to one. `codefree providers list` and `doctor` say which connections are disabled.
 
 **Format** (`packages/catalog`, ADR-024): `{format: 1, generated_at, providers: [manifest fields + models]}`, as compact JSON with providers and models sorted by id. `catalog.json.sig` holds the base64url Ed25519 signature of the exact bytes served. Clients drop fields they don't know.
 
@@ -139,7 +140,7 @@ Never depend on a third-party catalog feed.
 | pinned | One model plus explicit fallbacks. Sticky for the whole agent session | Coding agents |
 | auto | A strategy (balanced, quality, speed, reliability, or custom weights) scores each route on quality, speed, reliability and headroom, exploring by Thompson sampling. `ordered` keeps the profile order | Chat, Playground |
 
-- **Filters always apply:** context size, tools, vision, budget and data policy. "Private" means no provider that trains on inputs.
+- **Filters always apply:** context size, tools, vision, budget and data policy. A provider the nightly probe disabled is skipped too, and an error names it ("is disabled by the nightly probe"). "Private" means no provider that trains on inputs.
 - **Route health:** the `HealthStore` interface (fading outcomes, latency, usage windows, cooldowns). Kept in memory, with a periodic SQLite snapshot.
 - **No silent downgrade:** if no allowed model fits, return an error that names the gap.
 - **Resolving a name** (`resolveName` in gateway-core), in this order:

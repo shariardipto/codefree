@@ -425,7 +425,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - catalog.yml runs it with the CORS probe; a disabled provider opens no issue on its own, but the build log lists it
 - **Done:** a fixture run disables a provider that fails and enables it again once it passes, within one build each.
 
-### P3-03 [ ] Clients honor disabled providers
+### P3-03 [x] Clients honor disabled providers
 
 - **Read:** 04-gateway (routing); 07-clients (web Providers page, CLI).
 - **Make:**

@@ -2,7 +2,7 @@
 // Builds the gateway's ResolverData from the projection: connections with their keys, profiles and aliases.
 
 import type { AuthSpec, ProviderEndpoint } from '@codefree/adapters';
-import { type Catalog, catalogProvider, type ToolCallingStatus } from '@codefree/catalog';
+import { type Catalog, catalogProvider, isDisabled, type ToolCallingStatus } from '@codefree/catalog';
 import { type ClientDb, clientSchema as c } from '@codefree/db/client';
 import type { Connection, ModelFacts, ResolverData } from '@codefree/gateway-core';
 import { PROVIDERS } from '@codefree/registry';
@@ -73,6 +73,8 @@ export async function loadResolverData(
       provider: conn.providerId && info ? conn.providerId : conn.label,
       endpoint,
       ...(info?.trainsOnInputs !== undefined ? { trainsOnInputs: info.trainsOnInputs } : {}),
+      // The catalog's nightly probe: a provider that failed it is skipped until it passes.
+      ...(isDisabled(catalogProvider(catalog, conn.providerId ?? '') ?? {}) ? { disabled: true } : {}),
       // Registry providers are trusted URLs; custom and local ones go through the URL guard.
       ...(!info || local ? { custom: { allowPrivate: local } } : {}),
       models: (discovery.models ?? []).map((m) =>

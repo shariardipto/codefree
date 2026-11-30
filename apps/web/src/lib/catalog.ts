@@ -59,6 +59,39 @@ export function modelEntry(model: CatalogModel): ModelEntry {
     : { id: model.id, context_window: 128_000, tools: true, assumed: true };
 }
 
+/** A provider the nightly probe disabled: hidden from the catalog, and noted on a connection to it. */
+export const isDisabled = (p: CatalogProvider) => p.probe?.ok === false;
+
+/** The notice on a connection to a disabled provider, or undefined. */
+export function disabledNotice(p: CatalogProvider | undefined): string | undefined {
+  if (!p || !isDisabled(p)) return undefined;
+  const since = p.probe?.since ?? p.probe?.checked;
+  return `${p.name} is disabled: it failed the nightly check${since ? ` on ${since}` : ''}${
+    p.probe?.detail ? ` (${p.probe.detail})` : ''
+  }. Requests skip it until it passes again.`;
+}
+
+export interface CatalogFilters {
+  query: string;
+  onlyBrowser: boolean;
+  onlyLocal: boolean;
+  onlyFree: boolean;
+  protocol: string;
+}
+
+/** The providers the catalog list shows: matching the filters, and never a disabled one. */
+export function visibleProviders(all: readonly CatalogProvider[], f: CatalogFilters): CatalogProvider[] {
+  return all.filter(
+    (p) =>
+      !isDisabled(p) &&
+      (!f.query || `${p.name} ${p.id}`.toLowerCase().includes(f.query.toLowerCase())) &&
+      (!f.onlyBrowser || worksInBrowser(p)) &&
+      (!f.onlyLocal || p.local === true) &&
+      (!f.onlyFree || isFree(p)) &&
+      (!f.protocol || p.protocol === f.protocol),
+  );
+}
+
 export const isFree = (p: CatalogProvider) =>
   p.free_tier !== undefined || p.models.some((m) => m.pricing?.input === 0 && m.pricing?.output === 0);
 
