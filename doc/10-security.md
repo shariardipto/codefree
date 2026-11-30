@@ -44,6 +44,7 @@ The server knows nothing, the gateway is local, and the web app is locked down. 
 - **Permissions:** only `clipboard-sanitized-write` and `local-network-access` (the local gateway; the CSP still allows only `http://127.0.0.1:*`), and only for the app's pages. Everything else is denied.
 - **Preload:** three functions, `status()`, `signIn()` and `approvePairing(code)`, over three IPC channels, which answer only the app's own frames. `approvePairing` takes only a pairing code and approves only a request from `app://codefree`.
 - **Session:** the app never holds one. Its account calls go through `codefree bridge --stdio`, which adds the CLI's session, reaches only `/api/v1/*` on the CLI's server, and sends nothing while signed out. The approval page opens in the user's browser (https only).
+- **Fuses** (`apps/desktop/electron-builder.yml`): the packaged binary can't run as Node (`RunAsNode` off), ignores `NODE_OPTIONS` and `--inspect` flags, loads the app only from its asar archive and checks the archive's integrity, encrypts cookies, and gives `file:` no extra privileges. The release's smoke test reads them from each binary.
 - **Tests:** `apps/desktop/test/app.test.ts` starts the app and checks each of these on the live window.
 
 ## VS Code webview CSP

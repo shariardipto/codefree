@@ -2,7 +2,8 @@
 // The desktop app running (doc/07-clients.md, desktop; doc/10-security.md): Playwright starts the built app with
 // its window hidden, the web UI loads from app://codefree, the page reaches the CLI sidecar through the preload, and
 // the security settings hold on the live window. Linux needs a display (CI runs the tests under xvfb).
-import { mkdtempSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -163,5 +164,26 @@ describe.skipIf(noDisplay)('the desktop app', () => {
     expect(
       await page.evaluate(async () => (await navigator.permissions.query({ name: 'notifications' })).state),
     ).toBe('denied');
+  });
+
+  it('answers its smoke test, as the release runs it on the packaged app', async () => {
+    const out = join(mkdtempSync(join(tmpdir(), 'codefree-smoke-')), 'result.json');
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      CODEFREE_DESKTOP_CLI: JSON.stringify([process.execPath, FAKE_CLI]),
+    };
+    delete env.ELECTRON_RUN_AS_NODE;
+    const exit = await new Promise<number>((done) =>
+      execFile(ELECTRON, [APP_DIR, `--smoke-test=${out}`], { env, timeout: 90_000 }, (error) =>
+        done(error ? 1 : 0),
+      ),
+    );
+    expect(exit).toBe(0);
+    expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual({
+      ok: true,
+      app: '0.1.0',
+      cli: '9.9.9-test',
+      heading: 'Sign in to Codefree',
+    });
   });
 });

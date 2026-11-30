@@ -3,6 +3,8 @@
 // One window with the web UI from app://codefree, the CLI as a sidecar, a tray for the gateway, and the guards of
 // security.ts on every web contents: no navigation away from the app, no new windows (https links open in the
 // user's browser), no webviews, and no permissions beyond copying text and reaching the local gateway.
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   app,
@@ -26,7 +28,15 @@ import {
   isAppUrl,
   webPreferences,
 } from './security.js';
-import { cliVersion, type DesktopStatus, findCli, runCli, type SignInStart, startSignIn } from './sidecar.js';
+import {
+  type Cli,
+  cliVersion,
+  type DesktopStatus,
+  findCli,
+  runCli,
+  type SignInStart,
+  startSignIn,
+} from './sidecar.js';
 import { type GatewayState, gatewayPort, gatewayRunning, trayMenu } from './tray.js';
 
 protocol.registerSchemesAsPrivileged([
@@ -36,6 +46,13 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 app.enableSandbox();
+// `--smoke-test=<file>` (scripts/smoke.mjs; release.yml runs it on each system's packaged app): start hidden with a
+// profile of its own, check that the UI renders and the CLI answers, write the result to <file>, and exit.
+const smokeOut = process.argv.find((arg) => arg.startsWith('--smoke-test='))?.slice('--smoke-test='.length);
+if (smokeOut) {
+  process.env.CODEFREE_DESKTOP_HIDDEN = '1';
+  app.setPath('userData', mkdtempSync(join(tmpdir(), 'codefree-smoke-')));
+}
 // Tests keep their data out of the user's profile.
 if (process.env.CODEFREE_DESKTOP_USER_DATA) app.setPath('userData', process.env.CODEFREE_DESKTOP_USER_DATA);
 
@@ -201,6 +218,29 @@ async function start(): Promise<void> {
   (globalThis as { codefreeTrayMenu?: () => Menu | undefined }).codefreeTrayMenu = () => menu;
 
   await showWindow();
+  if (smokeOut && window) {
+    const result = await smoke(window, cli);
+    writeFileSync(smokeOut, JSON.stringify(result));
+    app.exit(result.ok ? 0 : 1);
+  }
+}
+
+/** The packaged app's check: a page rendered, with the web CSP, and the bundled CLI ran. */
+async function smoke(window: BrowserWindow, cli: Cli) {
+  const read = (script: string) => window.webContents.executeJavaScript(script).catch(() => null);
+  let heading = '';
+  for (let i = 0; i < 240 && !heading; i++) {
+    heading = String((await read("document.querySelector('h1, h2')?.textContent ?? ''")) ?? '');
+    if (!heading) await new Promise((done) => setTimeout(done, 250));
+  }
+  const csp = await read("fetch('/').then((r) => r.headers.get('content-security-policy'))");
+  const version = await cliVersion(cli);
+  return {
+    ok: Boolean(heading) && typeof csp === 'string' && csp.includes("default-src 'self'") && version !== null,
+    app: app.getVersion(),
+    cli: version,
+    heading,
+  };
 }
 
 // One app at a time: a second start shows the first one's window.

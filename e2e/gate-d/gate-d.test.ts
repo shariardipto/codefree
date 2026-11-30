@@ -3,6 +3,7 @@
 // `pnpm gate:d`. Like the other gates, it never needs live keys: probes and providers are fixtures, and the checks
 // that need a person (ACP in real editors) say so. D1.1 reads what the nightly probe found, from the catalog the
 // catalog job publishes (signed), so it never calls a provider itself.
+import { readFileSync } from 'node:fs';
 import { parseCatalog, verifyCatalog } from '@codefree/catalog';
 import { DEFAULT_ENDPOINTS } from '@codefree/shared';
 import { describe, expect, it } from 'vitest';
@@ -67,6 +68,16 @@ describe('Gate D', () => {
     },
     10 * MINUTES,
   );
-  it.todo('D3 the desktop app runs on Windows, macOS and Linux (P3-11, P3-12, P3-13)');
+  // The packaged app starts and answers on each system in release.yml's desktop job (a dry run is enough):
+  // apps/desktop/scripts/smoke.mjs checks the UI, the bundled CLI and the Electron fuses.
+  it('D3 the desktop app is packaged and smoke-tested on Windows, macOS and Linux (release.yml)', () => {
+    const release = readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8');
+    const desktop = release.slice(release.indexOf('\n  desktop:\n'), release.indexOf('\n  publish:\n'));
+    for (const os of ['windows-latest', 'macos-latest', 'ubuntu-latest'])
+      expect(desktop).toContain(`os: ${os}`);
+    expect(desktop).toContain('apps/desktop/scripts/package.mjs');
+    expect(desktop).toContain('apps/desktop/scripts/smoke.mjs');
+    expect(desktop).toMatch(/xvfb-run -a node apps\/desktop\/scripts\/smoke\.mjs/);
+  });
   it.todo('D4 at least 30% headroom remains on every free limit (P3-15)');
 });

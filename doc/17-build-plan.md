@@ -528,7 +528,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
 - **Make:** the tray: start and stop the gateway, its status, open the Playground (routed through the local gateway), and quit.
 - **Done:** tests drive the tray's actions against the sidecar gateway.
 
-### P3-13 [ ] Desktop packaging and release
+### P3-13 [x] Desktop packaging and release
 
 - **Read:** 09-hosting (release.yml).
 - **Make:**

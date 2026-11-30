@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0
+# Packaging the desktop app (doc/07-clients.md, desktop; doc/09-hosting.md, release.yml). REVIEW REQUIRED (Electron
+# security: the fuses). scripts/package.mjs runs it with the version and the output folder; the CLI binary for the
+# target is staged in cli-bin/<os>-<arch> first and ships in resources/bin.
+appId: dev.codefree.desktop
+productName: Codefree
+executableName: codefree
+copyright: Copyright © Codefree contributors
+directories:
+  buildResources: assets
+files:
+  - dist/**/*
+  - "!dist/**/*.map"
+  - package.json
+extraResources:
+  - from: cli-bin/${os}-${arch}
+    to: bin
+asar: true
+# Electron's fuses, flipped in the packaged binary: it can't be run as Node, takes no NODE_OPTIONS or inspector
+# flags, loads the app only from its archive, and checks that archive's integrity.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+publish: null
+win:
+  icon: assets/icon.png
+  target:
+    - target: nsis
+  artifactName: codefree-desktop-${version}-windows-${arch}.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+mac:
+  icon: assets/icon.png
+  category: public.app-category.developer-tools
+  # Unsigned (doc/07-clients.md, desktop): an ad-hoc signature, which Apple silicon needs to run it at all.
+  identity: "-"
+  target:
+    - target: dmg
+  artifactName: codefree-desktop-${version}-macos-${arch}.${ext}
+linux:
+  icon: assets/icon.png
+  category: Development
+  target:
+    - target: AppImage
+    - target: tar.gz
+  artifactName: codefree-desktop-${version}-linux-${arch}.${ext}

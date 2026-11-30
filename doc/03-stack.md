@@ -18,7 +18,7 @@ Pin exact versions when scaffolding, using the latest stable release of each at 
 | Web | React 19, Vite, TanStack Router and Query, Tailwind 4, shadcn/ui |
 | Agent | Codefree's own engine behind AgentEngine (P2) |
 | IDE | VS Code extension (esbuild, webview) on the Marketplace and Open VSX |
-| Desktop (P3) | Electron |
+| Desktop (P3) | Electron, packaged with electron-builder |
 | Tests | Vitest, @cloudflare/vitest-pool-workers, Playwright, recorded HTTP fixtures |
 | CI/CD | GitHub Actions, wrangler |
 | Logs | Workers Logs. OpenTelemetry in the CLI, opt-in |

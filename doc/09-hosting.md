@@ -157,6 +157,7 @@ At these targets the free plan covers about 6,600 daily users.
    - the Homebrew tap, the Scoop bucket and winget
 4. Publishes the VSIX to the Marketplace and Open VSX.
 5. Pushes the Docker image to GHCR (`ghcr.io/<owner>/codefree-server`).
+6. Builds the desktop app's installers on Windows, macOS and Linux, smoke-tests each packaged app, and attaches them to the GitHub release.
 
 There are also `install.sh` and `install.ps1` scripts. macOS builds are not notarized.
 
@@ -178,6 +179,7 @@ There are also `install.sh` and `install.ps1` scripts. macOS builds are not nota
   - the Homebrew formula, the Scoop manifest and the winget manifests (`Codefree.Codefree`), from `apps/cli/release/artifacts.ts`
   - the Docker image `ghcr.io/shariardipto/codefree-api`
   - the VS Code extension, `codefree-<version>.vsix`, with its own attestation. It's built by `pnpm --filter @codefree/vscode run package` (vsce, no dependencies: everything is bundled), at the CLI's version (`CODEFREE_VERSION`), so the extension downloads the CLI from the same release. It carries only the bundle, the panel's files, the listing README (`apps/vscode/MARKETPLACE.md`) and the license
+  - the desktop app (the `desktop` job, one runner per system), at the CLI's version, each with its attestation: `codefree-desktop-<version>-windows-x64.exe` (NSIS, per user), `-macos-arm64.dmg` and `-macos-x64.dmg` (ad-hoc signed, not notarized), and `-linux-x64.AppImage` and `.tar.gz`. `apps/desktop/scripts/package.mjs` builds the app with electron-builder (`apps/desktop/electron-builder.yml`), puts that system's CLI binary from the build job in `resources/bin`, and ships the signed catalog when one is published. `apps/desktop/scripts/smoke.mjs` then starts the packaged app with `--smoke-test`: hidden, with a profile and a CLI home of its own, it must render the UI with the web CSP, run its CLI at the release's version, and have its Electron fuses as the config sets them (Gate D3). Linux runs it under xvfb
 - **Installers:** `install.sh` and `install.ps1` (`apps/cli/install`) check the binary against `SHA256SUMS` before installing it.
 - **Publishing needs:**
   - `NPM_TOKEN`, and the `@codefree` npm org

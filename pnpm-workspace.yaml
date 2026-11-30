@@ -11,6 +11,7 @@ minimumReleaseAge: 1440
 # Dependencies allowed to run install scripts (true), or explicitly not (false); pnpm fails on any left undecided.
 allowBuilds:
   "@vscode/vsce-sign": false
+  electron-winstaller: false
   esbuild: true
   workerd: true
   better-sqlite3: true

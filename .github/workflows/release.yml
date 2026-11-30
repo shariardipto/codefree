@@ -3,8 +3,9 @@ name: release
 # dry_run (the default) to build every artifact and publish nothing:
 #   binaries for Windows, macOS and Linux on x64 and arm64 (glibc and musl), SHA256SUMS, an SPDX SBOM,
 #   Sigstore build-provenance attestations, the npm packages, the Homebrew formula, the Scoop manifest, the winget
-#   manifests, the install scripts, the Docker image, and the VS Code extension (a VSIX at the same version, so it
-#   downloads the CLI from this release).
+#   manifests, the install scripts, the Docker image, the VS Code extension (a VSIX at the same version, so it
+#   downloads the CLI from this release), and the desktop app (installers for Windows, macOS and Linux with that
+#   system's CLI inside, each smoke-tested as packaged: Gate D3).
 # Publishing uses, when set: NPM_TOKEN, HOMEBREW_TAP_TOKEN, SCOOP_BUCKET_TOKEN, WINGET_TOKEN, and for the extension
 # VSCE_PAT (the Visual Studio Marketplace) and OVSX_PAT (Open VSX).
 on:
@@ -154,6 +155,82 @@ jobs:
           path: ${{ runner.temp }}/vsix
           if-no-files-found: error
 
+  # The desktop app (doc/07-clients.md, desktop): built on each system, with that system's CLI from the build job
+  # inside, then started as packaged (scripts/smoke.mjs): the UI renders, the CLI answers, and the fuses are set.
+  desktop:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+          - os: macos-latest
+            arch: arm64,x64
+          - os: ubuntu-latest
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write # Sigstore
+      attestations: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ needs.build.outputs.version }}
+          path: release
+      - name: The signed catalog
+        shell: bash
+        run: |
+          mirror="$(jq -r .catalog_mirror ops/endpoints.json)"
+          if pnpm --filter @codefree/catalog run catalog fetch --url "$mirror" --out "$RUNNER_TEMP/catalog"; then
+            echo "CATALOG_ARGS=--catalog $RUNNER_TEMP/catalog" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signed catalog to ship yet; the desktop app ships without one."
+          fi
+      - name: Package
+        shell: bash
+        run: |
+          node apps/desktop/scripts/package.mjs --version "$VERSION" --bin release/files \
+            --arch "${{ matrix.arch }}" $CATALOG_ARGS --out "$RUNNER_TEMP/desktop"
+      - name: Smoke-test the packaged app
+        if: runner.os != 'Linux'
+        shell: bash
+        run: node apps/desktop/scripts/smoke.mjs --dir "$RUNNER_TEMP/desktop" --version "$VERSION"
+      - name: Smoke-test the packaged app (on a virtual display, with the sandbox on)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y xvfb
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a node apps/desktop/scripts/smoke.mjs --dir "$RUNNER_TEMP/desktop" --version "$VERSION"
+      - name: Sigstore attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/desktop/codefree-desktop-*.exe
+            ${{ runner.temp }}/desktop/codefree-desktop-*.dmg
+            ${{ runner.temp }}/desktop/codefree-desktop-*.AppImage
+            ${{ runner.temp }}/desktop/codefree-desktop-*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os }}-${{ needs.build.outputs.version }}
+          path: |
+            ${{ runner.temp }}/desktop/codefree-desktop-*.exe
+            ${{ runner.temp }}/desktop/codefree-desktop-*.dmg
+            ${{ runner.temp }}/desktop/codefree-desktop-*.AppImage
+            ${{ runner.temp }}/desktop/codefree-desktop-*.tar.gz
+          if-no-files-found: error
+
   publish:
     if: github.ref_type == 'tag' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
     runs-on: ubuntu-latest
@@ -208,6 +285,25 @@ jobs:
           mkdir -p bucket/bucket && cp release/scoop/codefree.json bucket/bucket/codefree.json
           cd bucket && git config user.name codefree-release && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add bucket/codefree.json && git commit -m "codefree $VERSION" && git push
+
+  desktop-publish:
+    if: github.ref_type == 'tag' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [build, desktop, publish]
+    permissions:
+      contents: write # the installers on the GitHub release
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*-${{ needs.build.outputs.version }}
+          path: desktop
+          merge-multiple: true
+      - name: GitHub release
+        run: gh release upload "v$VERSION" desktop/* --repo "$GITHUB_REPOSITORY" --clobber
 
   vscode-publish:
     if: github.ref_type == 'tag' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
