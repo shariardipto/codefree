@@ -13,7 +13,7 @@ The server knows nothing, the gateway is local, and the web app is locked down. 
 | Stolen unlocked device | Revoke it, rotate the vault key, rotate the provider keys |
 | Google or GitHub account takeover | Link only on verified email, `trustedProviders` empty, audit_log |
 | Leaked `cfk_` token | Limited to one tool and profile, localhost only, stored hashed, revocable. The prefix lets secret scanners find it |
-| A web page attacking the local gateway | Bind to 127.0.0.1. Always require a token. Host allowlist against DNS rebinding. No wildcard CORS. The web origin is allowed only after pairing (P3) |
+| A web page attacking the local gateway | Bind to 127.0.0.1. Always require a token. Host allowlist against DNS rebinding. No wildcard CORS. The web origin is allowed only after pairing: the user types the code the page shows into `codefree gateway pair`, and the token works only from that origin (04-gateway, Pairing) |
 | SSRF | Only the gateway fetches custom URLs, through url-guard (04-gateway.md). The Worker never fetches user-supplied URLs |
 | Code or secrets sent to providers | Data-policy filters, a Private profile, prompt logging off, isSecretFile, optional secret masking |
 | A command pushed to every machine through a synced MCP config (stolen session, compromised device) | Nothing runs until each device approves the exact command, arguments and env (a fingerprint); any change needs approving again. Servers get no `CODEFREE_*` variables. `/mcp` needs a token with the `mcp` scope (`apps/cli/src/mcp`, `packages/gateway-core/src/mcp.ts`) |

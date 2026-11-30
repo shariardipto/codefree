@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // @codefree/gateway-core/server: the local gateway's HTTP handler and its guards (REVIEW REQUIRED).
 export { errorResponse, GatewayError, type GatewayErrorType } from './errors.js';
-export { checkOrigin, hostAllowed, loopbackHosts, type OriginCheck } from './guards.js';
+export { checkOrigin, hostAllowed, loopbackHosts, type OriginCheck, pairingCors } from './guards.js';
 export {
   createGateway,
   estimateInputTokens,
@@ -15,6 +15,15 @@ export {
   type UsageEntry,
   type UsageSink,
 } from './handler.js';
+export {
+  MAX_PENDING,
+  MemoryPairing,
+  PAIR_TTL_MS,
+  type Pairing,
+  type PairPoll,
+  type PairRequest,
+  pairableOrigin,
+} from './pairing.js';
 export {
   checkToolToken,
   GATEWAY_SCOPE,

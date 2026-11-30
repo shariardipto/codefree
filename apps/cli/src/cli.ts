@@ -21,6 +21,7 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   models                         profiles list | add <name> --model <id> [--mode auto] | remove <name>
   chat "<message>" [--model <name>]
   gateway start [--background] | stop | status | autostart [--off]   [--port 4141]
+  gateway pair [--code <code>]   let a web page (the Playground) use the gateway; it shows the code
   setup <tool> [--profile <name>] [--dry-run] [--autostart]   launch <tool> [-- tool args]
                                  tools: claude-code, codex, continue, aider, cline, generic
   tokens list | revoke <id>      sync     doctor     usage [--days 7]     catalog [--refresh]

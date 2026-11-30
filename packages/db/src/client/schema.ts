@@ -141,6 +141,8 @@ export const localToken = sqliteTable('local_token', {
   expiresAt: integer('expires_at'),
   lastUsedAt: integer('last_used_at'),
   revokedAt: integer('revoked_at'),
+  /** A paired web page's token works only from this origin (`codefree gateway pair`). */
+  origin: text('origin'),
 });
 
 /** The router's health snapshot (gateway-core HealthSnapshot). Local only. */

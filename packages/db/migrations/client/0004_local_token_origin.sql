@@ -1,0 +1,1 @@
+ALTER TABLE `local_token` ADD `origin` text;

@@ -12,6 +12,8 @@ export interface ToolToken {
   scopes: readonly string[];
   expiresAt?: number | null;
   revokedAt?: number | null;
+  /** A paired web page's token: it works only from this origin, and only from a browser there. */
+  origin?: string | null;
 }
 
 export interface TokenStore {

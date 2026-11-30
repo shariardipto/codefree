@@ -51,7 +51,7 @@ The web app is the account hub and the Playground, nothing more. The API Worker 
 - **P2:** image attachments (see How it's built).
 - **P3:**
   - Side-by-side compare.
-  - Routing through the local gateway after pairing: the user confirms in the terminal, which issues a token for the web origin. The browser may ask for local-network permission.
+  - Routing through the local gateway after pairing (04-gateway, Pairing): the page shows a code, the user types it into `codefree gateway pair`, and the page gets a token that works only from its origin. The browser may ask for local-network permission.
 - **How a request runs:**
   1. Decrypt the credential in memory.
   2. Build the call with `packages/adapters`.
@@ -81,6 +81,7 @@ One binary per OS, for x64 and arm64.
 | `chat` (one-shot or interactive) | 1 |
 | `setup <tool>`, `launch <tool>` | 1 |
 | `gateway start\|stop\|status` | 1 |
+| `gateway pair [--code <code>]` | 3 |
 | `tokens list\|revoke`, `sync`, `doctor`, `usage`, `catalog` | 1 |
 | `code`, `run "<task>" --json`, `serve --stdio` | 2 |
 | `mcp list\|add\|approve\|remove\|token` | 2 |

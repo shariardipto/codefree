@@ -480,12 +480,22 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - media models in the manifests (`media_models`: kind image, speech or transcription), and routing to them only
 - **Done:** fixture-replay tests pass for each endpoint, and an OpenAI SDK request shape works unchanged.
 
-### P3-09 [ ] Playground through the local gateway (review: gateway auth and CORS)
+### P3-09a [x] Pairing in the gateway and the CLI (review: gateway auth and CORS)
 
-- **Read:** 07-clients (Playground); 10-security (a web page attacking the local gateway); 15-open-questions (Q10).
+- **Read:** 04-gateway (Pairing); 10-security (a web page attacking the local gateway).
 - **Make:**
-  - pairing: the web app asks, `codefree gateway pair` shows the request in the terminal, and confirming issues a token for the web origin; the gateway then allows that origin only
+  - pairing: a page asks (`POST /pair/request`) and shows a code; `codefree gateway pair` shows the asking origin and takes the code; the page then polls once for a token bound to its origin
+  - the gateway allows a paired origin's CORS requests, and only with that origin's token; a page can't use any other token, and the token doesn't work outside the page
+  - `local_token.origin`, and the origin in `codefree tokens list`
+- **Done:** gateway and CLI tests pair, use the token from the page only, refuse a wrong code, and refuse the token after it is revoked.
+
+### P3-09b [ ] Playground through the local gateway (review: web CSP)
+
+- **Read:** 04-gateway (Pairing); 07-clients (Playground); 15-open-questions (Q10).
+- **Make:**
+  - the Playground's pairing screen: ask, show the code, poll, keep the token on this device
   - the Playground routes through the gateway when paired, so every connection works, not only browser-enabled ones
+  - CSP `connect-src` for the loopback gateway
   - a prototype for Chrome's Local Network Access, closing Q10
 - **Done:** a browser test pairs, sends through the gateway, and is refused after the token is revoked; an unpaired origin gets nothing.
 

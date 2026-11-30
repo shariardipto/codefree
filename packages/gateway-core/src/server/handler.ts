@@ -52,7 +52,8 @@ import {
 import type { Random } from '../strategy.js';
 import { recoverToolCalls } from '../tool-text.js';
 import { errorResponse, GatewayError } from './errors.js';
-import { checkOrigin, hostAllowed, loopbackHosts } from './guards.js';
+import { checkOrigin, hostAllowed, loopbackHosts, pairingCors } from './guards.js';
+import { type Pairing, pairableOrigin } from './pairing.js';
 import { checkToolToken, MCP_SCOPE, sameSecret, type TokenStore, type ToolToken } from './tokens.js';
 import { assertUrlAllowed, type ResolveHost, UrlBlockedError } from './url-guard.js';
 
@@ -114,6 +115,8 @@ export interface GatewayOptions {
   usage?: UsageSink;
   /** Browser origins allowed after pairing (P3). Empty by default: no browser may call the gateway. */
   allowedOrigins?: readonly string[];
+  /** Pairing web pages (the Playground): their origins are allowed once the user approves in the terminal. */
+  pairing?: Pairing;
   resolveHost?: ResolveHost;
   /** /mcp (ADR-027): the tools this device may serve. Without it, /mcp answers 404. */
   mcp?: { hub: McpHub; version: string };
@@ -245,6 +248,19 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
     const bearer = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
     if (!sameSecret(bearer, options.adminToken))
       throw new GatewayError('authentication', 'Send the local admin token.');
+    // `codefree gateway pair`: the requests waiting, and the user's answer.
+    if (path.startsWith('/local/pairs')) {
+      const pairing = options.pairing;
+      if (!pairing) throw new GatewayError('not_found', 'Pairing is not enabled.');
+      if (request.method === 'GET' && path === '/local/pairs')
+        return Response.json({ pending: await pairing.pending(now()) });
+      const body = (await request.json().catch(() => ({}))) as { id?: unknown };
+      if (typeof body.id !== 'string') throw new GatewayError('invalid_request', 'id: required');
+      if (request.method === 'POST' && path === '/local/pairs/approve')
+        return Response.json({ approved: await pairing.approve(body.id, now()) });
+      if (request.method === 'POST' && path === '/local/pairs/deny')
+        return Response.json({ denied: await pairing.deny(body.id) });
+    }
     const local = options.local;
     if (!local) throw new GatewayError('not_found', 'Local control is not enabled.');
     const json = (body: unknown) => Response.json(body);
@@ -629,7 +645,31 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
         new GatewayError('permission', 'This gateway only answers on 127.0.0.1 and localhost.'),
       );
     }
-    const origin = checkOrigin(request.headers, allowedOrigins);
+    // Pairing: any page may ask, with its own origin; the token comes only after the user approves.
+    if (path === '/pair/request' || path.startsWith('/pair/')) {
+      const cors = pairingCors(request.headers);
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+      try {
+        const pageOrigin = request.headers.get('origin');
+        if (!options.pairing) throw new GatewayError('not_found', 'Pairing is not enabled.');
+        if (!pairableOrigin(pageOrigin))
+          throw new GatewayError('permission', 'Only a web page can ask to pair, from its own origin.');
+        let reply: unknown;
+        if (request.method === 'POST' && path === '/pair/request') {
+          const r = await options.pairing.request(pageOrigin, now());
+          reply = { id: r.id, code: r.code, expires_at: r.expiresAt };
+        } else if (request.method === 'GET' && /^\/pair\/[0-9a-f-]{36}$/.test(path)) {
+          reply = await options.pairing.poll(path.slice('/pair/'.length), pageOrigin, now());
+        } else throw new GatewayError('not_found', `No such endpoint: ${request.method} ${path}`);
+        return Response.json(reply, { headers: cors });
+      } catch (error) {
+        const gatewayError = toGatewayError(error);
+        return errorResponse('openai-chat', gatewayError, cors);
+      }
+    }
+    const paired =
+      options.pairing && request.headers.has('origin') ? await options.pairing.origins().catch(() => []) : [];
+    const origin = checkOrigin(request.headers, [...allowedOrigins, ...paired]);
     if (!origin.ok) {
       return errorResponse(
         format,
@@ -670,6 +710,10 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
         const auth = await checkToolToken(request.headers, options.tokens, now());
         if (!auth.ok)
           throw new GatewayError(auth.status === 401 ? 'authentication' : 'permission', auth.message);
+        // A paired page's token works only from that page; a page can't use any other token.
+        const pageOrigin = request.headers.get('origin');
+        if ((auth.token.origin ?? null) !== pageOrigin)
+          throw new GatewayError('permission', "This token isn't paired with this page.");
         void Promise.resolve(options.tokens.touch?.(auth.hash, now())).catch(() => {});
         const target = GENERATE[path];
         if (request.method === 'GET' && path === '/v1/models') {

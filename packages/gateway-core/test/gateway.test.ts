@@ -168,7 +168,17 @@ describe('gateway guards', () => {
     });
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get('access-control-allow-origin')).toBe('https://app.example');
-    const ok = await paired.call('/v1/models', { headers: { origin: 'https://app.example' } });
+    // A page gets CORS answers, but only a token paired with that page works from it (pairing.test.ts).
+    const unpaired = await paired.call('/v1/models', { headers: { origin: 'https://app.example' } });
+    expect(unpaired.status).toBe(403);
+    expect(unpaired.headers.get('access-control-allow-origin')).toBe('https://app.example');
+    const bound = await setup(
+      [upstream('ok.example')],
+      { origin: 'https://app.example' },
+      { allowedOrigins: ['https://app.example'] },
+    );
+    const ok = await bound.call('/v1/models', { headers: { origin: 'https://app.example' } });
+    expect(ok.status).toBe(200);
     expect(ok.headers.get('access-control-allow-origin')).toBe('https://app.example');
   });
 

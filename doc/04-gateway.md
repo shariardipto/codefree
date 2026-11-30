@@ -14,7 +14,8 @@ The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--por
 | `/v1/images/generations`, `/v1/audio/speech`, `/v1/audio/transcriptions` | OpenAI | Apps that make images, speak or transcribe. Media models only (see Media) |
 | `/v1/completions` | OpenAI completions, fill-in-the-middle | Inline completions. Models that fill in the middle only (see Fill in the middle) |
 | `/mcp` | MCP Streamable HTTP | MCP agents. Codefree's own tools plus the user's MCP servers, which must be approved on each device (see MCP) |
-| `/local/*` | JSON | CLI control: `GET /local/status`, `POST /local/reload`, `GET /local/tokens`, `POST /local/tokens/revoke {id}`. Needs the local admin token, compared in constant time |
+| `/local/*` | JSON | CLI control: `GET /local/status`, `POST /local/reload`, `GET /local/tokens`, `POST /local/tokens/revoke {id}`, `GET /local/pairs`, `POST /local/pairs/approve {id}`, `POST /local/pairs/deny {id}`. Needs the local admin token, compared in constant time |
+| `/pair/request`, `/pair/<id>` | JSON | A web page asks to pair, then collects its token once (see Pairing). No token needed |
 
 Errors use the client's own wire format (OpenAI or Anthropic error objects).
 
@@ -236,6 +237,19 @@ Never depend on a third-party catalog feed.
 - **Approval per device:** a server runs only on a device that approved its config. Approval stores a SHA-256 fingerprint of the command, the arguments and the env exactly as synced. Adding a server approves it on that machine; others run `codefree mcp approve <name>`, which shows the command first. A changed config is stopped and waits for approval again.
 - **Running:** a server starts on first use, over stdio, in the home folder, with this machine's environment minus `CODEFREE_*` plus the config's env. It restarts if it exits, and stops with the gateway or when its config changes or goes away. On Windows a `.cmd` launcher (npx) runs through cmd.exe, so arguments with cmd.exe syntax are refused.
 - **Errors:** a tool that fails returns `isError` with the reason, so the model sees it. An unknown tool is a protocol error.
+
+## Pairing (`packages/gateway-core/src/server/pairing.ts`)
+
+How a web page, such as the Playground, gets to use the local gateway. Nothing is allowed until the user approves in the terminal.
+
+1. **The page asks:** `POST /pair/request` from its own origin (http or https; never `null`). It gets an id and a code like `K7QM-2XTB` to show.
+2. **The user approves:** `codefree gateway pair` shows each asking origin and takes the code the page shows. A code that doesn't match, or none, refuses that request. Where it can't prompt, `--code <code>` approves the request with that code.
+3. **The page collects its token:** it polls `GET /pair/<id>` from the same origin: `pending`, then `approved` with the token, once. A refused, expired or collected request is `gone`.
+
+- **Limits:** requests live in the running gateway's memory, for two minutes, and at most five wait at a time (429 after that).
+- **The token** is a tool token (`tool: web`, scope `gateway`) kept hashed in `local_token` with its `origin`. Pairing again adds a token; `codefree tokens revoke <id>` takes one back.
+- **Bound to the page:** a paired origin's CORS requests are allowed, and only with a token for that origin. A token with an origin works only from that origin, so a program that reads it off the page can't use it; a page can't use a token without one.
+- **CORS:** the pairing endpoints answer any origin, since asking grants nothing. Other routes answer only allowed and paired origins, never with a wildcard. Both answer Chrome's private-network preflight (`access-control-allow-private-network`).
 
 ## Tool-calling quality
 
