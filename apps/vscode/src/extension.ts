@@ -7,6 +7,7 @@ import * as vscode from 'vscode';
 import { AgentController } from './agent.js';
 import { cliTarget, downloadCli, downloadedCli, findCli, type Serve, startServe } from './cli.js';
 import { Connect } from './connect.js';
+import { InlineCompleter } from './inline.js';
 import {
   newNonce,
   type PanelMessage,
@@ -322,6 +323,44 @@ export function activate(context: vscode.ExtensionContext): void {
   // ---------------------------------------------------------------------------------------------------------------
   // Registration.
 
+  // ---------------------------------------------------------------------------------------------------------------
+  // Inline completions: off until the user turns them on and picks a model that fills in the middle.
+
+  const completer = new InlineCompleter({
+    call: async (params) => {
+      if (!current) throw new Error('The agent is not running.');
+      return current.engine.call<{ text: string }>('complete', params);
+    },
+    model: () => settings().get<string>('inlineCompletions.model') ?? '',
+  });
+  let inlineProblem = '';
+  const inline: vscode.InlineCompletionItemProvider = {
+    async provideInlineCompletionItems(document, position, _context, token) {
+      if (!settings().get<boolean>('inlineCompletions.enabled') || document.uri.scheme !== 'file') return [];
+      try {
+        if (!(await startOnce())) return [];
+      } catch (error) {
+        // Said once, not on every keystroke.
+        if (messageOf(error) !== inlineProblem) {
+          inlineProblem = messageOf(error);
+          log.warn(`Inline completions: ${inlineProblem}`);
+        }
+        return [];
+      }
+      const abort = new AbortController();
+      token.onCancellationRequested(() => abort.abort());
+      const text = await completer.complete(
+        {
+          path: vscode.workspace.asRelativePath(document.uri, false),
+          text: document.getText(),
+          offset: document.offsetAt(position),
+        },
+        abort.signal,
+      );
+      return text ? [new vscode.InlineCompletionItem(text, new vscode.Range(position, position))] : [];
+    },
+  };
+
   const commands: Record<string, (...args: never[]) => Promise<unknown>> = {
     'codefree.signIn': signIn,
     'codefree.enterCode': enterCode,
@@ -351,6 +390,7 @@ export function activate(context: vscode.ExtensionContext): void {
         }
       },
     }),
+    vscode.languages.registerInlineCompletionItemProvider({ scheme: 'file' }, inline),
     vscode.workspace.registerTextDocumentContentProvider(ORIGINAL, {
       provideTextDocumentContent: (uri) => agent?.original(uri.path.slice(1)) ?? '',
     }),

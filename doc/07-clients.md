@@ -113,7 +113,7 @@ One binary per OS, for x64 and arm64.
   - With `--json`, it writes one JSON object per line: a `session` line, then every AgentEvent, with an `answer` line after each permission.
   - Exit codes: 0 when the task completes, 4 when it stops on a rate limit or quota, otherwise 1.
 - **`serve --stdio`:** JSON-RPC 2.0, one message per line (`packages/agent/src/rpc.ts`).
-  - The methods are the AgentEngine methods by name, with named params (`changes`, `keepFiles` and `undoFiles` included).
+  - The methods are the AgentEngine methods by name, with named params (`changes`, `keepFiles` and `undoFiles` included). The CLI adds `complete({model, prompt, suffix?, maxTokens?, stop?}) → {text, model, route}`, which fills in the middle through its gateway; `RpcEngine.call` reaches it.
   - While `prompt` runs, each event arrives as an `event` notification. The reply follows the `done` event.
   - AgentError comes back as error -32000, with its code in `data.code`.
   - `RpcEngine` is the client side, for editors.
@@ -172,6 +172,10 @@ One binary per OS, for x64 and arm64.
   - Permissions are cards with the diff or the command. Edits and safe commands offer "for this session"; a command that isn't rated safe offers only Run it or Deny, so it asks every time.
   - Review: after each run, the changed files are listed. Each opens a diff against its text from before (`codefree-original:` documents) and can be kept or undone; Keep all and Undo all (which confirms first) do the rest.
 - **The agent** (`agent.ts`): `AgentController` runs one session at a time over the engine and keeps the review list. Gate C1.2 and C2 drive it against the real `serve --stdio`.
+- **Inline completions** (`inline.ts`): off until `codefree.inlineCompletions.enabled` is on and `codefree.inlineCompletions.model` names a profile or model that fills in the middle.
+  - At the cursor, up to 6,000 characters before it and 2,000 after go to `serve --stdio`'s `complete`, which calls the CLI's gateway (`/v1/completions`).
+  - Typing is debounced (250 ms), and only the latest request's answer shows. The part of an answer that repeats the text after the cursor is dropped.
+  - A secret file never gets a completion: nothing of it is sent (`isSecretFile`).
 - **From the editor** (`prompts.ts`): "Ask about this" (editor context menu, with a selection) asks a question about the selection. "Fix with Codefree" is a quick fix on errors and warnings, with the lines around the problem. Neither sends a secret file (`isSecretFile`), and selections are cut at 20,000 characters.
 
 ## ACP editors (P3)

@@ -455,7 +455,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - FIM facts in the manifests (`fim: {style, models}`), carried by the catalog and the CLI's provider directory, and routing to those models only
 - **Done:** fixture-replay tests through the gateway pass for each adapter, and a model without FIM is refused with the gap named.
 
-### P3-06 [ ] VS Code inline completions
+### P3-06 [x] VS Code inline completions
 
 - **Read:** 07-clients (VS Code); 04-gateway (`/v1/completions`).
 - **Make:**

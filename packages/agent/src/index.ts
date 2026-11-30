@@ -20,7 +20,7 @@ export {
   type ModelRequest,
   type ToolSpec,
 } from './model.js';
-export { type MessagePipe, RpcEngine, readLines, serveEngine } from './rpc.js';
+export { type ExtraMethods, type MessagePipe, RpcEngine, readLines, serveEngine } from './rpc.js';
 export { commandRisk, isSecretFile, PathError, workspacePath } from './safety.js';
 export {
   type Allowances,

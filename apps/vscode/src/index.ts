@@ -14,6 +14,14 @@ export {
   s256,
 } from './connect.js';
 export {
+  AFTER_CHARS,
+  BEFORE_CHARS,
+  type CompleteCall,
+  DEBOUNCE_MS,
+  InlineCompleter,
+  trimOverlap,
+} from './inline.js';
+export {
   decisionLabel,
   MODES,
   newNonce,

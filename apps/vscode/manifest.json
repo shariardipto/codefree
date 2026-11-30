@@ -91,6 +91,16 @@
           "default": "",
           "scope": "machine",
           "markdownDescription": "The `codefree` CLI to run. Empty: `codefree` on PATH, or a copy the extension downloads."
+        },
+        "codefree.inlineCompletions.enabled": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Suggest code as you type, filled in by the model in `codefree.inlineCompletions.model`. Secret files never get suggestions."
+        },
+        "codefree.inlineCompletions.model": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "A profile (`codefree/<name>`) or model that fills in the middle, such as `codestral/codestral-latest` or `ollama/qwen2.5-coder`."
         }
       }
     },

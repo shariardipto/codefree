@@ -8,6 +8,8 @@
 //   respond({sessionId, permissionId, decision})       cancel({sessionId})        undoAll({sessionId}) → {restored}
 //   changes({sessionId}) → FileChange[]   keepFiles({sessionId, paths}) → {kept}   undoFiles({sessionId, paths}) → {restored}
 // AgentError travels as error code -32000 with `data.code` set to its code, and comes back as an AgentError.
+// A server can add methods of its own next to the engine's (`codefree serve --stdio` adds `complete`); clients call
+// them with RpcEngine.call().
 import {
   type AgentEngine,
   AgentError,
@@ -61,7 +63,14 @@ function paths(params: Record<string, unknown>): string[] {
 }
 
 /** Serves `engine` on `pipe` until the other side closes it. */
-export async function serveEngine(engine: AgentEngine, pipe: MessagePipe): Promise<void> {
+/** Methods a server adds next to the engine's: params in, a JSON result out. */
+export type ExtraMethods = Readonly<Record<string, (params: Record<string, unknown>) => Promise<unknown>>>;
+
+export async function serveEngine(
+  engine: AgentEngine,
+  pipe: MessagePipe,
+  extra: ExtraMethods = {},
+): Promise<void> {
   const send = (message: object) => pipe.send(JSON.stringify({ jsonrpc: '2.0', ...message }));
   const fail = (id: Id | null, error: RpcError) => send({ id, error });
   const running = new Set<Promise<void>>();
@@ -104,8 +113,11 @@ export async function serveEngine(engine: AgentEngine, pipe: MessagePipe): Promi
         }
         return { reason };
       }
-      default:
+      default: {
+        const added = Object.hasOwn(extra, method) ? extra[method] : undefined;
+        if (added) return added(params);
         throw Object.assign(new Error(`No method ${method}.`), { rpcCode: METHOD_NOT_FOUND });
+      }
     }
   }
 
@@ -285,6 +297,11 @@ export class RpcEngine implements AgentEngine {
     for (const call of this.calls.values()) call.reject(this.closed);
     this.calls.clear();
     for (const stream of this.streams.values()) stream.close(this.closed);
+  }
+
+  /** A method the server added next to the engine's (ExtraMethods). */
+  call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+    return this.request<T>(method, params);
   }
 
   private request<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {

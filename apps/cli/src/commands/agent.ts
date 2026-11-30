@@ -181,10 +181,12 @@ export async function serve(ctx: Ctx): Promise<void> {
   if (!stdio) throw new CliError('This build cannot serve over stdio.', ExitCode.error, 'unsupported');
   const agent = await openAgent(ctx, { modelRequired: false });
   try {
-    await serveEngine(agent.engine, {
-      send: (message) => stdio.write(`${message}\n`),
-      messages: stdio.lines,
-    });
+    await serveEngine(
+      agent.engine,
+      { send: (message) => stdio.write(`${message}\n`), messages: stdio.lines },
+      // Editors' inline completions: fill in the middle through the same in-process gateway.
+      { complete: (params) => agent.complete(params) },
+    );
   } finally {
     await agent.close();
   }

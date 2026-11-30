@@ -2,7 +2,7 @@
 // The agent engine as the CLI runs it (doc/07-clients.md): model calls go to the local gateway in this process,
 // with a token that exists only for this run, so no gateway server is needed. Sessions are kept in the client
 // database; files and commands go through the disk workspace.
-import { Engine, gatewayModel } from '@codefree/agent';
+import { AgentError, Engine, gatewayModel } from '@codefree/agent';
 import { clientSchema as c } from '@codefree/db/client';
 import { generateToolToken, hashToken } from '@codefree/gateway-core/server';
 import { flag } from '../args.js';
@@ -16,6 +16,8 @@ export interface Agent {
   engine: Engine;
   /** The model sessions use unless they name one. */
   model: string;
+  /** Fills in the middle through the same gateway (`serve --stdio`'s `complete`, for editors' inline completions). */
+  complete(params: Record<string, unknown>): Promise<{ text: string; model: string; route: string }>;
   /** Saves route health. Call once the agent is done. */
   close(): Promise<void>;
 }
@@ -58,5 +60,35 @@ export async function openAgent(ctx: Ctx, options: { modelRequired?: boolean } =
     store: new SqliteSessionStore(await ctx.services.db()),
     defaultModel: model,
   });
-  return { engine, model, close: () => gateway.saveHealth() };
+  const complete: Agent['complete'] = async (params) => {
+    const model = typeof params.model === 'string' ? params.model.trim() : '';
+    if (!model)
+      throw new AgentError(
+        'invalid',
+        'Pick a model that fills in the middle (codefree.inlineCompletions.model).',
+      );
+    if (typeof params.prompt !== 'string') throw new AgentError('invalid', 'prompt must be a string.');
+    const res = await gateway.handler(
+      new Request(`http://${host}/v1/completions`, {
+        method: 'POST',
+        headers: { host, authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          prompt: params.prompt,
+          ...(typeof params.suffix === 'string' ? { suffix: params.suffix } : {}),
+          max_tokens: typeof params.maxTokens === 'number' ? params.maxTokens : 128,
+          ...(Array.isArray(params.stop) ? { stop: params.stop } : {}),
+          temperature: 0.2,
+        }),
+      }),
+    );
+    const body = (await res.json()) as { choices?: Array<{ text?: string }>; error?: { message?: string } };
+    if (!res.ok) throw new Error(body.error?.message ?? `The gateway answered ${res.status}.`);
+    return {
+      text: body.choices?.[0]?.text ?? '',
+      model,
+      route: res.headers.get('x-codefree-route') ?? '',
+    };
+  };
+  return { engine, model, complete, close: () => gateway.saveHealth() };
 }
