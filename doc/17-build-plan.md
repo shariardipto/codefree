@@ -279,7 +279,7 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - a scripted fixture model (recorded tool-calling turns), so Gate C needs no live keys
 - **Done:** `pnpm gate:c` runs, and every check is still a todo.
 
-### P2-02 [ ] AgentEngine interface and contract suite
+### P2-02 [x] AgentEngine interface and contract suite
 
 - **Read:** 07-clients (AgentEngine); 13-engineering.
 - **Make:**

@@ -103,6 +103,16 @@ One binary per OS, for x64 and arm64.
 
 **AgentEngine** is an interface covering sessions, prompts, the event stream and permission requests. Codefree implements it itself (P2), with the local gateway as its only provider.
 
+- **Types:** `packages/agent/src/types.ts`.
+- **Events:** user, text, tool_call, permission, tool_result, file_changed, usage, and done. Every prompt ends with exactly one `done`: completed, cancelled, failed or max_turns.
+- **Tools:** read_file, list_files, search, edit_file (replace text that appears exactly once), write_file and run_command.
+- **Modes:**
+  - `ask`: every edit and every command that isn't safe asks first. `allow_session` stops the asking for that kind.
+  - `auto`: edits apply without asking. Commands rated `ask` still ask, and `never` commands are refused.
+  - `plan`: no edits or commands.
+- **Undo all** puts back every file as it was before the session first touched it. Files the session created are removed.
+- **The contract suite** (`@codefree/agent/testing`) pins all of this. Every engine and bridge must pass it (Gate C3).
+
 ## VS Code (apps/vscode, P2)
 
 - **Features:**

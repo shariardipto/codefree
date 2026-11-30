@@ -452,7 +452,11 @@ importers:
         specifier: workspace:*
         version: link:../shared
 
-  packages/agent: {}
+  packages/agent:
+    dependencies:
+      vitest:
+        specifier: '*'
+        version: 5.1.2(@types/node@26.6.10)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.0(@types/node@26.6.10)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/auth:
     dependencies:
