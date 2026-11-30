@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@codefree/adapters": "workspace:*",
+    "@codefree/agent": "workspace:*",
     "@codefree/canonical": "workspace:*",
     "@codefree/catalog": "workspace:*",
     "@codefree/crypto": "workspace:*",

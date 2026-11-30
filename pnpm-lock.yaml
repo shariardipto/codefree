@@ -264,6 +264,9 @@ importers:
       '@codefree/adapters':
         specifier: workspace:*
         version: link:../../packages/adapters
+      '@codefree/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
       '@codefree/canonical':
         specifier: workspace:*
         version: link:../../packages/canonical

@@ -298,7 +298,7 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - the reference engine now uses these rules, so the contract suite pins them
 - **Done:** tests cover path escapes, secret files, command ratings, the gate and undo.
 
-### P2-03b [ ] The CLI's Workspace on disk (review)
+### P2-03b [x] The CLI's Workspace on disk (review)
 
 - **Read:** 10-security (agent damage).
 - **Make:**
