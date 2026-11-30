@@ -3,12 +3,15 @@
 // parameters, and chat. Answers stream in with Markdown, a Stop button, and timings and token counts. Copy the
 // request as curl, JavaScript or Python. History stays in this browser. Images can be picked, pasted or dropped for
 // models with image input (the catalog's vision fact); they show as data: URLs, which the CSP's img-src allows.
+// Paired with the codefree gateway on this computer, every connection works too, through it (lib/gateway.ts).
+import type { ProviderEndpoint } from '@codefree/adapters';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { type DragEvent, type FormEvent, useMemo, useRef, useState } from 'react';
+import { type DragEvent, type FormEvent, useCallback, useRef, useState } from 'react';
 import { useApp, useItems } from '../app/state.js';
 import { Button, Field, Notice, Page, Panel } from '../components/ui.js';
 import { type CatalogProvider, worksInBrowser } from '../lib/catalog.js';
+import { gatewayEndpoint, gatewayModels, loadPairing } from '../lib/gateway.js';
 import { Markdown } from '../lib/markdown.js';
 import {
   type Attachment,
@@ -28,7 +31,18 @@ import {
   type Turn,
   toRequest,
 } from '../lib/playground.js';
+import { GatewayPanel } from './gateway-pairing.js';
 import { useCatalog } from './providers.js';
+
+/** Where a chat's calls go: one connection, called directly, or the paired local gateway. */
+interface Source {
+  id: string;
+  label: string;
+  models: ReadonlyArray<{ id: string; vision?: boolean }>;
+  endpoint: ProviderEndpoint;
+  secret?: string;
+}
+const GATEWAY = 'gateway';
 
 const ms = (n: number | null | undefined) => (n === null || n === undefined ? '–' : `${Math.round(n)} ms`);
 const num = (s: string) => (s.trim() === '' || Number.isNaN(Number(s)) ? undefined : Number(s));
@@ -127,13 +141,48 @@ export function PlaygroundPage() {
   const [chatId, setChatId] = useState<string>(() => crypto.randomUUID());
   const abort = useRef<AbortController | null>(null);
 
-  const connection = usable.find((c) => c.itemId === connectionId) ?? usable[0];
-  const provider = connection ? providerOf(connection.data.provider) : undefined;
-  const modelId = connection?.data.models.some((m) => m.id === model)
-    ? model
-    : (connection?.data.models[0]?.id ?? '');
+  const pairingQuery = useQuery({
+    queryKey: ['gateway-pairing', app.keys?.userId],
+    queryFn: () => loadPairing(app.keys as NonNullable<typeof app.keys>),
+    enabled: app.keys !== null,
+  });
+  const pairing = pairingQuery.data ?? null;
+  const viaGateway = useQuery({
+    queryKey: ['gateway-models', app.keys?.userId],
+    queryFn: () => (pairing ? gatewayModels(pairing) : Promise.resolve([])),
+    enabled: pairing !== null,
+    retry: false,
+  });
+  const pairingChanged = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ['gateway-pairing'] });
+    void queryClient.invalidateQueries({ queryKey: ['gateway-models'] });
+  }, [queryClient]);
+
+  const sources: Source[] = [
+    ...(pairing
+      ? [
+          {
+            id: GATEWAY,
+            label: 'Local gateway (every connection)',
+            // The gateway knows which routes take images, and says so if none fits.
+            models: (viaGateway.data ?? []).map((id) => ({ id, vision: true })),
+            endpoint: gatewayEndpoint(pairing),
+            secret: pairing.token,
+          },
+        ]
+      : []),
+    ...usable.map((c) => ({
+      id: c.itemId,
+      label: c.data.label,
+      models: c.data.models,
+      endpoint: endpointOf(providerOf(c.data.provider) as CatalogProvider, c.data.base_url),
+      secret: credentials.find((k) => k.data.connection_id === c.itemId)?.data.secret,
+    })),
+  ];
+  const source = sources.find((s) => s.id === connectionId) ?? sources[0];
+  const modelId = source?.models.some((m) => m.id === model) ? model : (source?.models[0]?.id ?? '');
   // Images go only to models with image input (the catalog's vision fact).
-  const seesImages = connection?.data.models.find((m) => m.id === modelId)?.vision === true;
+  const seesImages = source?.models.find((m) => m.id === modelId)?.vision === true;
   const attach = async (files: readonly File[]) => {
     setAttachError(null);
     if (files.length === 0) return;
@@ -159,10 +208,7 @@ export function PlaygroundPage() {
     void attach(files);
   };
 
-  const endpoint = useMemo(
-    () => (provider && connection ? endpointOf(provider, connection.data.base_url) : undefined),
-    [provider, connection],
-  );
+  const endpoint = source?.endpoint;
   const current: Settings = {
     ...settings,
     ...(num(temperature) !== undefined ? { temperature: num(temperature) } : {}),
@@ -182,9 +228,8 @@ export function PlaygroundPage() {
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
-    if (!endpoint || !connection || !modelId || (!draft.trim() && images.length === 0) || live) return;
+    if (!endpoint || !source || !modelId || (!draft.trim() && images.length === 0) || live) return;
     if (images.length > 0 && !seesImages) return;
-    const secret = credentials.find((k) => k.data.connection_id === connection.itemId)?.data.secret;
     const asked: Turn[] = [...turns, { role: 'user', text: draft, ...(images.length ? { images } : {}) }];
     setTurns(asked);
     setDraft('');
@@ -196,13 +241,16 @@ export function PlaygroundPage() {
     setLive({ role: 'assistant', text: '' });
     const answer = await runTurn(
       endpoint,
-      secret,
+      source.secret,
       toRequest(modelId, current, asked),
       controller.signal,
       (text, reasoning) => setLive({ role: 'assistant', text, ...(reasoning ? { reasoning } : {}) }),
     );
     abort.current = null;
     setLive(null);
+    // A failed call through the gateway: check it again, so the Model panel says why (stopped, or revoked).
+    if (source.id === GATEWAY && answer.error && !controller.signal.aborted)
+      void queryClient.invalidateQueries({ queryKey: ['gateway-models'] });
     const all = [...asked, answer];
     setTurns(all);
     if (app.keys) {
@@ -211,7 +259,7 @@ export function PlaygroundPage() {
         id: chatId,
         createdAt: Date.now(),
         title,
-        connectionId: connection.itemId,
+        connectionId: source.id,
         model: modelId,
         settings: current,
         turns: all,
@@ -254,16 +302,20 @@ export function PlaygroundPage() {
   return (
     <Page title="Playground">
       <p className="text-sm text-zinc-700 dark:text-zinc-300">
-        Requests go straight from this browser to the provider. Codefree never sees them.
+        Requests go straight from this browser to the provider, or through the codefree gateway on this
+        computer. Codefree's servers never see them.
       </p>
-      {usable.length === 0 ? (
-        <Notice>
-          None of your connections can be called from a browser yet.{' '}
-          <Link to="/providers" className="underline">
-            Connect a provider that works in the browser
-          </Link>
-          , or use it through the CLI.
-        </Notice>
+      {sources.length === 0 ? (
+        <>
+          <Notice>
+            None of your connections can be called from a browser yet.{' '}
+            <Link to="/providers" className="underline">
+              Connect a provider that works in the browser
+            </Link>
+            , pair with the gateway on this computer, or use it through the CLI.
+          </Notice>
+          <GatewayPanel keys={app.keys} pairing={pairing} onChange={pairingChanged} />
+        </>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="flex flex-col gap-4">
@@ -275,13 +327,13 @@ export function PlaygroundPage() {
                   </label>
                   <select
                     id="pg-connection"
-                    value={connection?.itemId ?? ''}
+                    value={source?.id ?? ''}
                     onChange={(e) => setConnectionId(e.target.value)}
                     className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
                   >
-                    {usable.map((c) => (
-                      <option key={c.itemId} value={c.itemId}>
-                        {c.data.label}
+                    {sources.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label}
                       </option>
                     ))}
                   </select>
@@ -296,7 +348,7 @@ export function PlaygroundPage() {
                     onChange={(e) => setModel(e.target.value)}
                     className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
                   >
-                    {connection?.data.models.map((m) => (
+                    {source?.models.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.id}
                       </option>
@@ -304,6 +356,9 @@ export function PlaygroundPage() {
                   </select>
                 </div>
               </div>
+              {source?.id === GATEWAY && viaGateway.error && (
+                <Notice tone="error">{viaGateway.error.message}</Notice>
+              )}
               <div className="flex flex-col gap-1">
                 <label htmlFor="pg-system" className="text-sm font-medium">
                   System prompt
@@ -442,6 +497,7 @@ export function PlaygroundPage() {
           </div>
 
           <div className="flex flex-col gap-4">
+            <GatewayPanel keys={app.keys} pairing={pairing} onChange={pairingChanged} />
             <Panel title="History">
               {history.data?.length ? (
                 <ul className="flex flex-col gap-1" aria-label="Saved chats">

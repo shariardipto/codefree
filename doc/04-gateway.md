@@ -249,7 +249,8 @@ How a web page, such as the Playground, gets to use the local gateway. Nothing i
 - **Limits:** requests live in the running gateway's memory, for two minutes, and at most five wait at a time (429 after that).
 - **The token** is a tool token (`tool: web`, scope `gateway`) kept hashed in `local_token` with its `origin`. Pairing again adds a token; `codefree tokens revoke <id>` takes one back.
 - **Bound to the page:** a paired origin's CORS requests are allowed, and only with a token for that origin. A token with an origin works only from that origin, so a program that reads it off the page can't use it; a page can't use a token without one.
-- **CORS:** the pairing endpoints answer any origin, since asking grants nothing. Other routes answer only allowed and paired origins, never with a wildcard. Both answer Chrome's private-network preflight (`access-control-allow-private-network`).
+- **CORS:** the pairing endpoints answer any origin, since asking grants nothing. Other routes answer only allowed and paired origins, never with a wildcard. A refused origin gets no CORS answer, so the page can't tell a refusal from a stopped gateway. Both answer the older private-network preflight (`access-control-allow-private-network`); current Chrome and Edge ask the user instead (07-clients, Local Network Access).
+- **The Playground's side:** `apps/web/src/pages/gateway-pairing.tsx` asks, shows the code and checks every 1.5 s until the user answers (local requests only, never to Codefree's servers).
 
 ## Tool-calling quality
 

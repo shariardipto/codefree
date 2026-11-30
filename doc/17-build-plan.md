@@ -489,7 +489,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - `local_token.origin`, and the origin in `codefree tokens list`
 - **Done:** gateway and CLI tests pair, use the token from the page only, refuse a wrong code, and refuse the token after it is revoked.
 
-### P3-09b [ ] Playground through the local gateway (review: web CSP)
+### P3-09b [x] Playground through the local gateway (review: web CSP)
 
 - **Read:** 04-gateway (Pairing); 07-clients (Playground); 15-open-questions (Q10).
 - **Make:**

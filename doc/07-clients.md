@@ -51,11 +51,13 @@ The web app is the account hub and the Playground, nothing more. The API Worker 
 - **P2:** image attachments (see How it's built).
 - **P3:**
   - Side-by-side compare.
-  - Routing through the local gateway after pairing (04-gateway, Pairing): the page shows a code, the user types it into `codefree gateway pair`, and the page gets a token that works only from its origin. The browser may ask for local-network permission.
+  - Routing through the local gateway after pairing (04-gateway, Pairing): the page shows a code, the user types it into `codefree gateway pair`, and the page gets a token that works only from its origin. A paired gateway is one more entry in the Connection list, "Local gateway (every connection)", with the gateway's model names (profiles such as `codefree/coding`), so providers that block browsers work too.
+  - **Local Network Access (answers Q10):** Chrome and Edge ask before a public page reaches 127.0.0.1. Without the user's yes, the request is stopped in the browser and never reaches the gateway; with it, pairing and chat work. Checked in Edge 158 (`apps/web/test/gateway.test.ts` makes the page's address public with `--ip-address-space-overrides`). Current browsers send no private-network preflight. The Playground reads the permission: when it's denied, it says to allow local network access in the site's settings.
 - **How a request runs:**
   1. Decrypt the credential in memory.
   2. Build the call with `packages/adapters`.
   3. Send it directly to the provider's host.
+  4. Through the gateway instead: OpenAI Chat to `http://127.0.0.1:<port>/v1` with the page's token, which is kept in this browser encrypted with the vault key and never synced (`src/lib/gateway.ts`). The gateway calls the provider from the user's computer (R1).
 - **Provider blocks browser calls:** show "Use it through the CLI" with a link to Setup.
 - **How it's built** (`apps/web/src/pages/playground.tsx`, `src/lib/playground.ts`):
   - The endpoint comes from the catalog entry, with the browser's extra headers (Anthropic's) and the quirks.

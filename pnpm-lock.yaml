@@ -412,6 +412,9 @@ importers:
       '@codefree/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@codefree/gateway-core':
+        specifier: workspace:*
+        version: link:../../packages/gateway-core
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@4.13.23)

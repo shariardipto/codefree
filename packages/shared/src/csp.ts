@@ -23,11 +23,18 @@ function cleanOrigins(origins: readonly string[]): string[] {
 }
 
 /**
+ * The codefree gateway on the user's own computer, for the Playground once paired (doc/04-gateway.md, Pairing). By
+ * address, never by name, on any port, since the user picks the gateway's port. The gateway answers only pages it
+ * paired with, and only with their own token.
+ */
+export const LOOPBACK_GATEWAY = 'http://127.0.0.1:*';
+
+/**
  * The policy. `'wasm-unsafe-eval'` lets Argon2id (hash-wasm) compile its WebAssembly; it allows no JS eval
  * (ADR-025).
  */
 export function webCsp(options: WebHeadersOptions = {}): string {
-  const connect = ["'self'", ...cleanOrigins(options.connectOrigins ?? [])].join(' ');
+  const connect = ["'self'", LOOPBACK_GATEWAY, ...cleanOrigins(options.connectOrigins ?? [])].join(' ');
   return [
     "default-src 'self'",
     "script-src 'self' 'wasm-unsafe-eval'",
