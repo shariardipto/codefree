@@ -554,7 +554,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
 
 - **Done:**
   - Every Gate D check passes.
-  - The maintainer checks ACP in Zed and one JetBrains IDE, and reviews the desktop app's security settings.
+  - The maintainer reviews the desktop app's security settings. (The check of ACP in Zed and a JetBrains IDE by hand is deferred: ADR-037.)
   - STATUS.md says Phase 4.
 
 ## Phase 4

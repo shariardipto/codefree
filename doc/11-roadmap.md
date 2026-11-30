@@ -82,7 +82,7 @@ There are no dates. Phase N+1 starts once gate N passes. A gate is an automated 
 **Gate D**
 
 1. At least 120 cloud providers pass the nightly probe, and every other listed one is disabled by it; a failing one is disabled within 24 h (ADR-031).
-2. ACP works in Zed and in one JetBrains IDE.
+2. ACP works in Zed and in one JetBrains IDE. The ACP editor fixture proves it; the check in the editors by hand is deferred (ADR-037).
 3. The desktop app runs on Windows, macOS and Linux.
 4. At least 30% headroom remains on every free limit, at about 4,600 daily users (doc/09, Headroom; ADR-036).
 

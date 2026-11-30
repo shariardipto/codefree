@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Gate D (doc/11-roadmap.md). A check stays `it.todo` until its task lands; never delete a check. Run it with
 // `pnpm gate:d`. Like the other gates, it never needs live keys: probes and providers are fixtures, and the checks
-// that need a person (ACP in real editors) say so. D1.1 reads what the nightly probe found, from the catalog the
+// that need a person say so (ACP in real editors is deferred: ADR-037). D1.1 reads what the nightly probe found, from the catalog the
 // catalog job publishes (signed), so it never calls a provider itself.
 import { readFileSync } from 'node:fs';
 import { parseCatalog, verifyCatalog } from '@codefree/catalog';
@@ -56,7 +56,7 @@ describe('Gate D', () => {
     10 * MINUTES,
   );
   it(
-    'D2 ACP works in Zed and in one JetBrains IDE: the ACP fixture passes here, the maintainer checks the editors (P3-07)',
+    'D2 ACP works in Zed and in one JetBrains IDE: the ACP editor fixture passes (P3-07; the editors by hand are deferred, ADR-037)',
     () => {
       // The bridge against an editor fixture: modes, updates, permissions, cancel, secret files.
       const bridge = vitest('@codefree/agent', ['test/acp.test.ts']);
@@ -64,7 +64,7 @@ describe('Gate D', () => {
       // `codefree acp` itself fixes the sample repo as an editor drives it.
       const cli = vitest('@codefree/cli', ['test/agent-commands.test.ts', '-t', 'acp']);
       expect(cli.code, cli.tail).toBe(0);
-      // The editors themselves are the maintainer's check (STATUS.md).
+      // Trying it in the editors by hand is deferred until someone who uses them does (ADR-037).
     },
     10 * MINUTES,
   );
