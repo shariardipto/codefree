@@ -41,8 +41,8 @@ The server knows nothing, the gateway is local, and the web app is locked down. 
 - **Renderer:** context isolation, the OS sandbox (`app.enableSandbox()`), no Node in pages, workers or frames, web security on, no insecure content, no `<webview>`.
 - **Content:** only the app's own pages, from `app://codefree` (a standard, secure scheme). Every response carries the web CSP from the build's `_headers`, so no remote script or connection is allowed beyond the web's.
 - **Navigation:** pages can't navigate or redirect away from `app://codefree`. `window.open` never opens a window: https links (without credentials) open in the user's browser, anything else is dropped.
-- **Permissions:** only `clipboard-sanitized-write`, and only for the app's pages. Everything else is denied.
-- **Preload:** two functions, `status()` and `signIn()`, over two IPC channels, which answer only the app's own frames.
+- **Permissions:** only `clipboard-sanitized-write` and `local-network-access` (the local gateway; the CSP still allows only `http://127.0.0.1:*`), and only for the app's pages. Everything else is denied.
+- **Preload:** three functions, `status()`, `signIn()` and `approvePairing(code)`, over three IPC channels, which answer only the app's own frames. `approvePairing` takes only a pairing code and approves only a request from `app://codefree`.
 - **Session:** the app never holds one. Its account calls go through `codefree bridge --stdio`, which adds the CLI's session, reaches only `/api/v1/*` on the CLI's server, and sends nothing while signed out. The approval page opens in the user's browser (https only).
 - **Tests:** `apps/desktop/test/app.test.ts` starts the app and checks each of these on the live window.
 

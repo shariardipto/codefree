@@ -40,9 +40,13 @@ function code(): string {
   return `${chars.slice(0, 4)}-${chars.slice(4)}`;
 }
 
-/** A page origin that may ask: http(s) only, never `null` (sandboxed frames, files). */
+/** The desktop app's pages (apps/desktop, app://codefree): no website can have this origin. */
+export const DESKTOP_ORIGIN = 'app://codefree';
+
+/** A page origin that may ask: http(s), or the desktop app; never `null` (sandboxed frames, files). */
 export function pairableOrigin(origin: string | null): origin is string {
   if (!origin || origin === 'null') return false;
+  if (origin === DESKTOP_ORIGIN) return true;
   try {
     const url = new URL(origin);
     return (url.protocol === 'https:' || url.protocol === 'http:') && url.origin === origin;

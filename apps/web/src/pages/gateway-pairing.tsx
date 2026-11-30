@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // The Playground's "Local gateway" panel (doc/07-clients.md, Playground; doc/04-gateway.md, Pairing): ask the
-// gateway on this computer, show the code, and wait while the user types it into `codefree gateway pair`.
+// gateway on this computer, show the code, and wait while the user types it into `codefree gateway pair`. In the
+// desktop app, the app approves its own page's request, and the gateway's port comes from the app.
 import type { ItemKeys } from '@codefree/sync';
 import { useEffect, useState } from 'react';
 import { Button, Field, Notice, Panel } from '../components/ui.js';
+import { desktopBridge } from '../lib/desktop.js';
 import {
   askToPair,
   DEFAULT_GATEWAY_PORT,
@@ -32,6 +34,7 @@ export function GatewayPanel({
   const [asking, setAsking] = useState<(PairAsk & { port: number }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const desktop = desktopBridge();
 
   // Waits for the user's answer in the terminal. Each check waits for the last; requests stay on this computer.
   useEffect(() => {
@@ -74,16 +77,32 @@ export function GatewayPanel({
     };
   }, [asking, keys, onChange]);
 
-  const portNumber = Number(port);
   const pair = async () => {
     setError(null);
+    setBusy(true);
+    // The desktop app knows the gateway's port; in a browser the user says it.
+    const portNumber = desktop
+      ? await desktop
+          .status()
+          .then((s) => s.gateway.port)
+          .catch(() => Number(port))
+      : Number(port);
     if (!validPort(portNumber)) {
+      setBusy(false);
       setError('Enter the port the gateway listens on (4141 unless you changed it).');
       return;
     }
-    setBusy(true);
     try {
-      setAsking({ ...(await askToPair(portNumber)), port: portNumber });
+      const asked = await askToPair(portNumber);
+      setAsking({ ...asked, port: portNumber });
+      // The desktop app approves it at once; the check above then collects the token.
+      if (desktop) {
+        const approved = await desktop.approvePairing(asked.code);
+        if ('error' in approved) {
+          setAsking(null);
+          setError(approved.error);
+        }
+      }
     } catch (e) {
       setError(messageOf(e));
     } finally {
@@ -117,6 +136,10 @@ export function GatewayPanel({
             </Button>
           </div>
         </>
+      ) : asking && desktop ? (
+        <p className="text-sm" role="status">
+          Pairing with the gateway…
+        </p>
       ) : asking ? (
         <>
           <p className="text-sm">Your code:</p>
@@ -140,14 +163,16 @@ export function GatewayPanel({
         <>
           <p className="text-sm">
             Use every connection through the codefree gateway on this computer, including providers that don't
-            allow calls from a web page.
+            allow calls from a web page.{desktop ? ' Start it from the tray if it isn’t running.' : ''}
           </p>
-          <Field
-            label="Gateway port"
-            inputMode="numeric"
-            value={port}
-            onChange={(e) => setPort(e.target.value)}
-          />
+          {!desktop && (
+            <Field
+              label="Gateway port"
+              inputMode="numeric"
+              value={port}
+              onChange={(e) => setPort(e.target.value)}
+            />
+          )}
           <div>
             <Button onClick={() => void pair()} disabled={busy}>
               Pair with the gateway

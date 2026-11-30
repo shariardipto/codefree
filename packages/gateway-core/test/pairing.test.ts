@@ -44,7 +44,18 @@ describe('pairableOrigin', () => {
   it('takes a web page origin only', () => {
     expect(pairableOrigin(PAGE)).toBe(true);
     expect(pairableOrigin('http://localhost:5173')).toBe(true);
-    for (const bad of [null, '', 'null', 'file://', 'chrome-extension://abc', `${PAGE}/path`, 'not a url'])
+    expect(pairableOrigin('app://codefree')).toBe(true);
+    for (const bad of [
+      null,
+      '',
+      'null',
+      'file://',
+      'chrome-extension://abc',
+      'app://other',
+      'app://codefree/',
+      `${PAGE}/path`,
+      'not a url',
+    ])
       expect(pairableOrigin(bad)).toBe(false);
   });
 });

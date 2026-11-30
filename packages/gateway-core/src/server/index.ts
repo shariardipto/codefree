@@ -16,6 +16,7 @@ export {
   type UsageSink,
 } from './handler.js';
 export {
+  DESKTOP_ORIGIN,
   MAX_PENDING,
   MemoryPairing,
   PAIR_TTL_MS,

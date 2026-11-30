@@ -203,9 +203,10 @@ One binary per OS, for x64 and arm64.
 - **The account API** goes through `codefree bridge --stdio` (`apps/cli/src/commands/bridge.ts`, `apps/desktop/src/bridge.ts`), one process for the app's life. The CLI adds its session, so neither the page nor the app's process holds a token. It reaches only `/api/v1/*` on the CLI's server, and answers 401 without a request when the CLI is signed out.
 - **Sign-in** reuses the CLI's (05-accounts-sync): "Sign in with the CLI" runs `codefree login`, shows its code, and opens the approval page in the user's browser. The page asks the app every 1.5 s (a local check, never the server) and reloads once the CLI holds a session. Signing the CLI out signs the app out.
 - **What a CLI session can't do:** read the account summary, rotate the vault key, delete the account or revoke devices. Settings and Devices say so and point to the web app.
-- **The preload** gives the page `window.codefreeDesktop.status()` (the app's and the CLI's versions, and whether the CLI is signed in) and `signIn()`, nothing else.
+- **The preload** gives the page `window.codefreeDesktop.status()` (the app's and the CLI's versions, whether the CLI is signed in, and the gateway's state), `signIn()` and `approvePairing(code)`, nothing else.
 - **Build and run:** `pnpm --filter @codefree/desktop build` (main, preload and the web UI into `dist/`), then `pnpm --filter @codefree/desktop exec electron .`.
-- **Tray:** gateway, status, and a Playground that routes through the local gateway.
+- **Tray** (`src/tray.ts`): the gateway's status, Start or Stop (`codefree gateway start --background` and `stop`), Open Codefree, Open the Playground (starts the gateway first), and Quit. Whether the gateway runs is checked on this computer every 10 s: it answers on its port (`CODEFREE_GATEWAY_PORT`, else 4141) with its own 401, or it doesn't. Closing the window leaves the app in the tray; a second start shows the first one's window.
+- **The Playground through the gateway:** the page pairs like a web page (04-gateway, Pairing), from `app://codefree`, and the app approves its own request: `codefree gateway pair --code <code> --origin app://codefree`, so a code from any other origin pairs nothing. The port comes from the app; no terminal step.
 - **Signing:** Windows builds are signed through SignPath. macOS builds are unsigned.
 
 ## UX rules

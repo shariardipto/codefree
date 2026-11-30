@@ -1,10 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // The desktop app's main process (doc/07-clients.md, desktop). REVIEW REQUIRED (Electron security).
-// One window with the web UI from app://codefree, the CLI as a sidecar, and the guards of security.ts on every
-// web contents: no navigation away from the app, no new windows (https links open in the user's browser), no
-// webviews, and no permissions beyond copying text.
+// One window with the web UI from app://codefree, the CLI as a sidecar, a tray for the gateway, and the guards of
+// security.ts on every web contents: no navigation away from the app, no new windows (https links open in the
+// user's browser), no webviews, and no permissions beyond copying text and reaching the local gateway.
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, protocol, session, shell, type WebContents } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  nativeImage,
+  protocol,
+  session,
+  shell,
+  Tray,
+  type WebContents,
+} from 'electron';
 import { CliBridge } from './bridge.js';
 import { appHandler, securityHeaders } from './protocol.js';
 import {
@@ -16,6 +27,7 @@ import {
   webPreferences,
 } from './security.js';
 import { cliVersion, type DesktopStatus, findCli, runCli, type SignInStart, startSignIn } from './sidecar.js';
+import { type GatewayState, gatewayPort, gatewayRunning, trayMenu } from './tray.js';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -72,13 +84,21 @@ async function start(): Promise<void> {
   );
   session.defaultSession.setPermissionCheckHandler((contents, permission) => allowed(contents, permission));
 
+  const port = gatewayPort(process.env);
+  const state: GatewayState = { running: await gatewayRunning(port), port, busy: false };
+
   ipcMain.handle('codefree:status', async (event): Promise<DesktopStatus> => {
     if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
-    const [version, signedIn] = await Promise.all([cliVersion(cli), bridge.signedIn()]);
+    const [version, signedIn, running] = await Promise.all([
+      cliVersion(cli),
+      bridge.signedIn(),
+      gatewayRunning(port),
+    ]);
     return {
       app: app.getVersion(),
       cli: version ? { version } : { error: 'The codefree CLI was not found or did not start.' },
       signedIn,
+      gateway: { running, port },
     };
   });
   let signingIn: Promise<SignInStart> | undefined;
@@ -97,18 +117,96 @@ async function start(): Promise<void> {
     signingIn = undefined;
     return started;
   });
-
-  const window = new BrowserWindow({
-    width: 1280,
-    height: 860,
-    title: 'Codefree',
-    show: process.env.CODEFREE_DESKTOP_HIDDEN !== '1',
-    webPreferences: webPreferences(join(__dirname, 'preload.cjs')),
+  // The Playground pairs with the gateway like a web page, and the app approves it: only a request from the app's
+  // own origin, with the code its page shows (doc/04-gateway.md, Pairing).
+  ipcMain.handle('codefree:approve-pairing', async (event, code: unknown) => {
+    if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
+    if (typeof code !== 'string' || !/^[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(code))
+      return { error: 'Not a pairing code.' };
+    const result = await runCli(cli, ['gateway', 'pair', '--code', code, '--origin', APP_ORIGIN, '--json']);
+    if (result.code === 0) return { paired: true };
+    const message = (JSON.parse(result.stdout || '{}') as { error?: { message?: string } }).error?.message;
+    return { error: message ?? 'The gateway did not pair this page.' };
   });
-  await window.loadURL(`${APP_ORIGIN}/`);
+
+  let window: BrowserWindow | null = null;
+  const showWindow = async (path?: string) => {
+    if (!window || window.isDestroyed()) {
+      window = new BrowserWindow({
+        width: 1280,
+        height: 860,
+        title: 'Codefree',
+        show: process.env.CODEFREE_DESKTOP_HIDDEN !== '1',
+        webPreferences: webPreferences(join(__dirname, 'preload.cjs')),
+      });
+      await window.loadURL(`${APP_ORIGIN}${path ?? '/'}`);
+    } else if (path) {
+      await window.loadURL(`${APP_ORIGIN}${path}`);
+    }
+    if (process.env.CODEFREE_DESKTOP_HIDDEN !== '1') {
+      window.show();
+      window.focus();
+    }
+  };
+  app.on('second-instance', () => void showWindow());
+
+  // The tray: the gateway through the CLI, checked on this computer every 10 s.
+  let menu: Menu | undefined;
+  const icon = nativeImage.createFromPath(
+    join(__dirname, 'assets', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png'),
+  );
+  // macOS tints a template image to suit the menu bar.
+  if (process.platform === 'darwin') icon.setTemplateImage(true);
+  const tray = new Tray(icon);
+  const settle = async (want: boolean) => {
+    for (let i = 0; i < 60 && (await gatewayRunning(port)) !== want; i++)
+      await new Promise((done) => setTimeout(done, 250));
+  };
+  const change = async (args: string[], want: boolean) => {
+    state.busy = true;
+    draw();
+    await runCli(cli, args);
+    await settle(want);
+    state.running = await gatewayRunning(port);
+    state.busy = false;
+    draw();
+  };
+  const actions = {
+    start: () => void change(['gateway', 'start', '--background', '--json'], true),
+    stop: () => void change(['gateway', 'stop', '--json'], false),
+    open: () => void showWindow(),
+    playground: () =>
+      void (async () => {
+        if (!state.running) await change(['gateway', 'start', '--background', '--json'], true);
+        await showWindow('/playground');
+      })(),
+    quit: () => app.quit(),
+  };
+  function draw() {
+    menu = Menu.buildFromTemplate(trayMenu(state, actions));
+    tray.setContextMenu(menu);
+    tray.setToolTip(state.running ? `Codefree: gateway on port ${state.port}` : 'Codefree: gateway stopped');
+  }
+  draw();
+  setInterval(() => {
+    if (state.busy) return;
+    void gatewayRunning(port).then((running) => {
+      if (running === state.running || state.busy) return;
+      state.running = running;
+      draw();
+    });
+  }, 10_000).unref();
+  tray.on('click', () => void showWindow());
+  // For the tests, which drive the tray's items (test/tray.test.ts).
+  (globalThis as { codefreeTrayMenu?: () => Menu | undefined }).codefreeTrayMenu = () => menu;
+
+  await showWindow();
 }
 
-app.on('window-all-closed', () => app.quit());
+// One app at a time: a second start shows the first one's window.
+if (!app.requestSingleInstanceLock()) app.quit();
+// Closing the window leaves the app in the tray; Quit in the tray ends it.
+app.on('window-all-closed', () => {});
 start().catch((error: unknown) => {
   console.error(error);
   app.exit(1);

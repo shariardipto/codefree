@@ -79,6 +79,8 @@ export interface DesktopStatus {
   cli: { version: string } | { error: string };
   /** The CLI holds a session (checked on this computer). */
   signedIn: boolean;
+  /** The local gateway, checked on this computer. */
+  gateway: { running: boolean; port: number };
 }
 
 export type SignInStart = { url: string; code: string } | { signedIn: true } | { error: string };

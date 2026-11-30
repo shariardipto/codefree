@@ -160,6 +160,13 @@ async function pair(ctx: Ctx, port: number): Promise<void> {
         ExitCode.error,
         'not_found',
       );
+    const only = flag(ctx.args, 'origin');
+    if (only !== undefined && match.origin !== only)
+      throw new CliError(
+        `The page with code ${code} is ${match.origin}, not ${only}. Nothing was paired.`,
+        ExitCode.error,
+        'wrong_origin',
+      );
     await local('pairs/approve', { id: match.id });
     emit(ctx, { paired: [match.origin], refused: [] }, () => `Paired ${match.origin}. ${revokeHint}`);
     return;

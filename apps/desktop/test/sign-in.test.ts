@@ -6,6 +6,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +42,17 @@ function bunExecutable(): string {
   }
 }
 
+/** A port nothing listens on. */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as { port: number };
+  await new Promise((done) => server.close(done));
+  return port;
+}
+
+type TrayMenu = () => Electron.Menu | undefined;
+
 let world: Awaited<ReturnType<typeof createWebWorld>>;
 let app: ElectronApplication | undefined;
 const temp: string[] = [];
@@ -49,6 +61,7 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
   let web: Page;
   let cliEnv: Record<string, string>;
   let runCli: (...args: string[]) => Promise<string>;
+  let gatewayPort = 0;
 
   beforeAll(async () => {
     world = await createWebWorld();
@@ -66,7 +79,14 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     temp.push(home, userData);
     const env = { ...process.env } as Record<string, string>;
     delete env.ELECTRON_RUN_AS_NODE;
-    cliEnv = { ...env, CODEFREE_HOME: home, CODEFREE_SERVER: world.origin, CI: 'true' };
+    gatewayPort = await freePort();
+    cliEnv = {
+      ...env,
+      CODEFREE_HOME: home,
+      CODEFREE_SERVER: world.origin,
+      CODEFREE_GATEWAY_PORT: String(gatewayPort),
+      CI: 'true',
+    };
     // Never synchronously: the API server runs in this process and must keep answering the CLI.
     runCli = (...args) =>
       new Promise((done, fail) =>
@@ -91,6 +111,7 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
   }, 300_000);
 
   afterAll(async () => {
+    await runCli?.('gateway', 'stop').catch(() => {});
     await app?.close();
     await world?.close();
     for (const dir of temp) rmSync(dir, { recursive: true, force: true });
@@ -119,6 +140,48 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     const devices = await world.deps.db.select().from(serverSchema.device);
     expect(devices.map((d) => d.kind).sort()).toEqual(['cli', 'web']);
     expect(JSON.parse(await runCli('whoami', '--json'))).toMatchObject({ email: 'ada@example.com' });
+  });
+
+  it('drives the gateway from the tray, and opens the Playground through it', async () => {
+    const page = (await app?.firstWindow()) as Page;
+    const electronApp = app as ElectronApplication;
+    await page.getByLabel('Passphrase').fill(PASSPHRASE);
+    await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Main' }).waitFor();
+
+    const labels = () =>
+      electronApp.evaluate(() =>
+        (globalThis as { codefreeTrayMenu?: TrayMenu }).codefreeTrayMenu?.()?.items.map((item) => item.label),
+      );
+    const click = (label: string) =>
+      electronApp.evaluate((_electron, wanted) => {
+        const item = (globalThis as { codefreeTrayMenu?: TrayMenu })
+          .codefreeTrayMenu?.()
+          ?.items.find((i) => i.label === wanted);
+        item?.click();
+      }, label);
+
+    await expect.poll(labels).toContain('Gateway: stopped');
+    await click('Start the gateway');
+    await expect.poll(labels, { timeout: 60_000 }).toContain(`Gateway: running on port ${gatewayPort}`);
+
+    // The Playground pairs with the gateway, and the app approves its own page: no terminal needed.
+    await click('Open the Playground');
+    await page.waitForURL('app://codefree/playground');
+    await page.getByRole('button', { name: 'Pair with the gateway' }).click();
+    await page.getByText(`Paired with the gateway on port ${gatewayPort}`).waitFor({ timeout: 30_000 });
+    await page
+      .getByLabel('Connection')
+      .getByRole('option', { name: 'Local gateway (every connection)' })
+      .waitFor({ state: 'attached' });
+    const tokens = JSON.parse(await runCli('tokens', 'list', '--json')) as Array<{
+      tool: string;
+      origin: string;
+    }>;
+    expect(tokens).toContainEqual(expect.objectContaining({ tool: 'web', origin: 'app://codefree' }));
+
+    await click('Stop the gateway');
+    await expect.poll(labels, { timeout: 60_000 }).toContain('Gateway: stopped');
   });
 
   it('is signed out when the CLI signs out', async () => {

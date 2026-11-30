@@ -83,6 +83,10 @@ describe('codefree gateway pair', () => {
     expect(await d.run('gateway', 'pair', '--json')).toBe(ExitCode.ok);
     expect(d.io.json()).toEqual({ pending: [{ origin: PAGE, code }] });
     expect(await d.run('gateway', 'pair', '--code', 'ZZZZ-ZZZZ')).toBe(ExitCode.error);
+    // The desktop app approves only its own page: a code from another origin pairs nothing.
+    expect(await d.run('gateway', 'pair', '--code', code, '--origin', 'app://codefree')).toBe(ExitCode.error);
+    expect(d.io.stderr.join('\n')).toContain('Nothing was paired');
+    expect((await poll(id)).state).toBe('pending');
     expect(await d.run('gateway', 'pair', '--code', code, '--json')).toBe(ExitCode.ok);
     expect((await poll(id)).state).toBe('approved');
   });

@@ -242,8 +242,8 @@ Never depend on a third-party catalog feed.
 
 How a web page, such as the Playground, gets to use the local gateway. Nothing is allowed until the user approves in the terminal.
 
-1. **The page asks:** `POST /pair/request` from its own origin (http or https; never `null`). It gets an id and a code like `K7QM-2XTB` to show.
-2. **The user approves:** `codefree gateway pair` shows each asking origin and takes the code the page shows. A code that doesn't match, or none, refuses that request. Where it can't prompt, `--code <code>` approves the request with that code.
+1. **The page asks:** `POST /pair/request` from its own origin (http or https, or the desktop app's `app://codefree`; never `null`). It gets an id and a code like `K7QM-2XTB` to show.
+2. **The user approves:** `codefree gateway pair` shows each asking origin and takes the code the page shows. A code that doesn't match, or none, refuses that request. Where it can't prompt, `--code <code>` approves the request with that code; `--origin <origin>` approves it only if that origin asked (the desktop app approves its own page this way).
 3. **The page collects its token:** it polls `GET /pair/<id>` from the same origin: `pending`, then `approved` with the token, once. A refused, expired or collected request is `gone`.
 
 - **Limits:** requests live in the running gateway's memory, for two minutes, and at most five wait at a time (429 after that).

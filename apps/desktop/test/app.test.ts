@@ -4,6 +4,7 @@
 // the security settings hold on the live window. Linux needs a display (CI runs the tests under xvfb).
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,10 +19,24 @@ const noDisplay = process.platform === 'linux' && !process.env.DISPLAY;
 
 let app: ElectronApplication;
 let page: Page;
+let gatewayPort = 0;
+
+/** A port nothing listens on. */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as { port: number };
+  await new Promise((done) => server.close(done));
+  return port;
+}
 
 declare global {
   interface Window {
-    codefreeDesktop?: { status(): Promise<unknown>; signIn(): Promise<unknown> };
+    codefreeDesktop?: {
+      status(): Promise<unknown>;
+      signIn(): Promise<unknown>;
+      approvePairing(code: string): Promise<unknown>;
+    };
   }
 }
 
@@ -29,12 +44,14 @@ describe.skipIf(noDisplay)('the desktop app', () => {
   beforeAll(async () => {
     const env = { ...process.env } as Record<string, string>;
     delete env.ELECTRON_RUN_AS_NODE;
+    gatewayPort = await freePort();
     app = await electron.launch({
       executablePath: ELECTRON,
       args: [APP_DIR],
       env: {
         ...env,
         CODEFREE_DESKTOP_HIDDEN: '1',
+        CODEFREE_GATEWAY_PORT: String(gatewayPort),
         CODEFREE_DESKTOP_USER_DATA: mkdtempSync(join(tmpdir(), 'codefree-desktop-data-')),
         CODEFREE_DESKTOP_CLI: JSON.stringify([process.execPath, FAKE_CLI]),
       },
@@ -68,6 +85,7 @@ describe.skipIf(noDisplay)('the desktop app', () => {
       app: '0.1.0',
       cli: { version: '9.9.9-test' },
       signedIn: false,
+      gateway: { running: false, port: gatewayPort },
     });
     expect(
       await page.evaluate(() => [
@@ -75,7 +93,27 @@ describe.skipIf(noDisplay)('the desktop app', () => {
         typeof (globalThis as { process?: unknown }).process,
         Object.keys(window.codefreeDesktop ?? {}),
       ]),
-    ).toEqual(['undefined', 'undefined', ['status', 'signIn']]);
+    ).toEqual(['undefined', 'undefined', ['status', 'signIn', 'approvePairing']]);
+  });
+
+  it('puts the gateway in the tray, and refuses pairing approvals that are not codes', async () => {
+    const labels = await app.evaluate(() =>
+      (globalThis as { codefreeTrayMenu?: () => Electron.Menu | undefined })
+        .codefreeTrayMenu?.()
+        ?.items.map((item) => item.label),
+    );
+    expect(labels).toEqual([
+      'Gateway: stopped',
+      'Start the gateway',
+      '',
+      'Open Codefree',
+      'Open the Playground',
+      '',
+      'Quit Codefree',
+    ]);
+    expect(await page.evaluate(() => window.codefreeDesktop?.approvePairing('not a code'))).toEqual({
+      error: 'Not a pairing code.',
+    });
   });
 
   it('runs the window isolated and sandboxed, with no Node', async () => {

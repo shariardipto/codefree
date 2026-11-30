@@ -11,9 +11,12 @@ import {
   cliVersion,
   externalUrl,
   findCli,
+  gatewayPort,
+  gatewayRunning,
   isAppUrl,
   runCli,
   securityHeaders,
+  trayMenu,
   webPreferences,
 } from '../src/index.js';
 
@@ -95,7 +98,7 @@ describe('security settings', () => {
       allowRunningInsecureContent: false,
       webviewTag: false,
     });
-    expect([...ALLOWED_PERMISSIONS]).toEqual(['clipboard-sanitized-write']);
+    expect([...ALLOWED_PERMISSIONS]).toEqual(['clipboard-sanitized-write', 'local-network-access']);
   });
 
   it('knows its own pages, and opens only https links outside', () => {
@@ -135,5 +138,51 @@ describe('the CLI sidecar', () => {
     expect(await cliVersion(cli)).toBe('9.9.9-test');
     expect((await runCli(cli, ['nope'])).code).toBe(2);
     expect(await cliVersion({ command: join(root, 'no-such-cli'), args: [] })).toBeNull();
+  });
+});
+
+describe('the tray', () => {
+  const noop = { start() {}, stop() {}, open() {}, playground() {}, quit() {} };
+  const labels = (state: Parameters<typeof trayMenu>[0]) =>
+    trayMenu(state, noop).map((item) => item.label ?? item.type);
+
+  it("shows the gateway's state and the one action that fits it", () => {
+    expect(labels({ running: false, port: 4141, busy: false })).toEqual([
+      'Gateway: stopped',
+      'Start the gateway',
+      'separator',
+      'Open Codefree',
+      'Open the Playground',
+      'separator',
+      'Quit Codefree',
+    ]);
+    expect(labels({ running: true, port: 5151, busy: false }).slice(0, 2)).toEqual([
+      'Gateway: running on port 5151',
+      'Stop the gateway',
+    ]);
+    const busy = trayMenu({ running: false, port: 4141, busy: true }, noop);
+    expect(busy[0]?.label).toBe('Gateway: working…');
+    expect(busy[1]?.enabled).toBe(false);
+  });
+
+  it("finds the gateway's port as the CLI does", () => {
+    expect(gatewayPort({})).toBe(4141);
+    expect(gatewayPort({ CODEFREE_GATEWAY_PORT: '5151' })).toBe(5151);
+    expect(gatewayPort({ CODEFREE_GATEWAY_PORT: 'nope' })).toBe(4141);
+  });
+
+  it("counts only the gateway's own answer as running", async () => {
+    const answering = (res: Response) => (async () => res) as unknown as typeof fetch;
+    const refused = (async () => {
+      throw new TypeError('connection refused');
+    }) as unknown as typeof fetch;
+    const unauthorized = Response.json(
+      { error: { message: 'Send the local admin token.', type: 'authentication_error' } },
+      { status: 401 },
+    );
+    expect(await gatewayRunning(4141, answering(unauthorized))).toBe(true);
+    expect(await gatewayRunning(4141, refused)).toBe(false);
+    expect(await gatewayRunning(4141, answering(new Response('<html>', { status: 401 })))).toBe(false);
+    expect(await gatewayRunning(4141, answering(new Response('nope', { status: 404 })))).toBe(false);
   });
 });

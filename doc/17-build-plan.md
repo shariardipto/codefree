@@ -522,7 +522,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - the account pages say what a CLI session can't do (manage devices and the account: on the web)
 - **Done:** a test signs the CLI in against a test server, the desktop UI loads the account through it, and signing out the CLI signs the app out.
 
-### P3-12 [ ] Desktop tray and gateway
+### P3-12 [x] Desktop tray and gateway
 
 - **Read:** 07-clients (desktop).
 - **Make:** the tray: start and stop the gateway, its status, open the Playground (routed through the local gateway), and quit.

@@ -7,6 +7,8 @@ export interface DesktopStatus {
   app: string;
   cli: { version: string } | { error: string };
   signedIn: boolean;
+  /** The local gateway, as the app sees it on this computer. */
+  gateway: { running: boolean; port: number };
 }
 
 export type DesktopSignIn = { url: string; code: string } | { signedIn: true } | { error: string };
@@ -14,6 +16,8 @@ export type DesktopSignIn = { url: string; code: string } | { signedIn: true } |
 export interface DesktopBridge {
   status(): Promise<DesktopStatus>;
   signIn(): Promise<DesktopSignIn>;
+  /** Approves the Playground's own pairing request with the gateway (only the app's origin, with this code). */
+  approvePairing(code: string): Promise<{ paired: true } | { error: string }>;
 }
 
 /** The desktop app's bridge, or null in a browser. */

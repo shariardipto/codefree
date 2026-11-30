@@ -22,3 +22,11 @@ export {
   type SignInStart,
   startSignIn,
 } from './sidecar.js';
+export {
+  DEFAULT_GATEWAY_PORT,
+  type GatewayState,
+  gatewayPort,
+  gatewayRunning,
+  type TrayActions,
+  trayMenu,
+} from './tray.js';
