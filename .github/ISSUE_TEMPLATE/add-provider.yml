@@ -1,0 +1,61 @@
+name: Add a provider
+description: Suggest an AI API for the registry, used with each person's own key.
+title: "Provider: "
+labels: ["registry", "provider"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Codefree connects each person's own key to a provider; requests go from their device straight to it. A pull request with the manifest is the fastest way in: see [How to write a manifest](https://github.com/shariardipto/codefree/blob/main/registry/CONTRIBUTING.md). Never paste a key here.
+  - type: input
+    id: name
+    attributes:
+      label: Provider name
+    validations:
+      required: true
+  - type: input
+    id: base_url
+    attributes:
+      label: API base URL
+      description: Where its OpenAI- or Anthropic-compatible API answers.
+      placeholder: https://api.example.com/v1
+    validations:
+      required: true
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: Protocol
+      options:
+        - OpenAI chat completions
+        - OpenAI responses
+        - Anthropic messages
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: key_url
+    attributes:
+      label: Where people get a key
+      placeholder: https://
+  - type: input
+    id: terms_url
+    attributes:
+      label: Terms of service
+      description: The registry lists a provider only if its terms allow a person's own key in a third-party client.
+      placeholder: https://
+    validations:
+      required: true
+  - type: textarea
+    id: free_tier
+    attributes:
+      label: Free tier
+      description: Its limits (requests or tokens a minute or a day), if it has one.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I read the terms, and they allow a person's own key in a third-party client.
+          required: true
+        - label: There's no key, token or personal data in this issue.
+          required: true

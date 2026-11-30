@@ -1,0 +1,42 @@
+name: Add an MCP server
+description: Suggest an MCP server for `codefree mcp add --from`.
+title: "MCP server: "
+labels: ["registry", "mcp"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An MCP server manifest gives the command that starts the server and the names of the settings it reads, never their values. See [How to write a manifest](https://github.com/shariardipto/codefree/blob/main/registry/CONTRIBUTING.md). Never paste a key here.
+  - type: input
+    id: name
+    attributes:
+      label: Server name
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source repository
+      placeholder: https://github.com/…
+    validations:
+      required: true
+  - type: input
+    id: license
+    attributes:
+      label: License
+      placeholder: MIT
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: The command that starts it
+      description: A command on PATH, such as npx, uvx or docker, with its arguments.
+      placeholder: npx -y @example/mcp-server
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Settings it reads
+      description: The names of the environment variables it needs, and what each is for. Names only.

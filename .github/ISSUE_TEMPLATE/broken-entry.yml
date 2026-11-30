@@ -1,0 +1,29 @@
+name: Report a broken entry
+description: A provider, tool or MCP server in the registry that's wrong or no longer works.
+title: "Broken: "
+labels: ["registry", "broken"]
+body:
+  - type: input
+    id: entry
+    attributes:
+      label: Entry id
+      description: As the registry site shows it, like groq or claude-code.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Provider
+        - Tool
+        - MCP server
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What's wrong
+      description: What you did, what happened, and what the entry should say instead. Leave out keys and tokens.
+    validations:
+      required: true

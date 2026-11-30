@@ -1,0 +1,9 @@
+# GitHub issue forms (doc/07-clients.md, registry site). Other issues can still be opened blank.
+blank_issues_enabled: true
+contact_links:
+  - name: Browse the registry
+    url: https://codefree.shariardipto.workers.dev/registry/
+    about: Every provider, tool and MCP server Codefree knows, and whether each works today.
+  - name: How to write a manifest
+    url: https://github.com/shariardipto/codefree/blob/main/registry/CONTRIBUTING.md
+    about: A pull request with the manifest is the fastest way into the registry.

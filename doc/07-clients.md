@@ -220,7 +220,7 @@ A public page for every provider, tool and MCP server in `registry/` (`apps/web/
 - **Provider page:** the probe's result and date (or that it hasn't run, or that it's a local server or a user's own address), the API address, the key link, the free tier, whether the Playground can call it directly (CORS), its data policy and terms, the catalog's models, and `codefree providers add <id>`.
 - **Tool page:** what `codefree setup` changes in which file, or the fields it prints for a manual tool, and what `launch` runs.
 - **MCP page:** the command, source, license, the settings it reads, and the `codefree mcp add --from` line.
-- **Every page** links to its manifest on GitHub and to the issue forms.
+- **Every page** links to its manifest on GitHub and to the issue forms (`.github/ISSUE_TEMPLATE`: add a provider, a tool or an MCP server, or report a broken entry, which the page fills in). The index links the guide, `registry/CONTRIBUTING.md`; `.github/pull_request_template.md` asks for the registry's checks.
 - **Rules:** every value is escaped; no inline script or style, so the web CSP applies as it is (Trusted Types included); the same accessibility checks as the app.
 
 ## UX rules

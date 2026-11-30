@@ -139,6 +139,8 @@ describe('the registry site, built', () => {
     expect(groq).toContain('30 requests a minute, 14,400 requests a day');
     expect(groq).toContain('<code>codefree providers add groq</code>');
     expect(groq).toContain(`${REPO}/blob/main/registry/providers/groq.yaml`);
+    expect(groq).toContain(`${REPO}/issues/new?template=broken-entry.yml&amp;entry=groq`);
+    expect(files.get('registry/index.html')).toContain(`${REPO}/blob/main/registry/CONTRIBUTING.md`);
     const gone = files.get('registry/providers/gone-ai/index.html') as string;
     expect(gone).toContain('failed since 2026-11-29 (HTTP 503)');
     expect(gone).toContain('Gone &lt;AI&gt; &amp; Co');

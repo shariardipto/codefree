@@ -323,7 +323,7 @@ function flat(values: unknown): Record<string, string> {
 
 function changeLinks(kind: Kind, id: string, input: SiteInput): string {
   return `<h2>Change this entry</h2>
-<p>${link(`${input.repoUrl}/blob/main/registry/${KINDS[kind].folder}/${id}.yaml`, 'Its manifest on GitHub')}: propose a fix in a pull request, or ${link(`${input.repoUrl}/issues/new/choose`, 'report a problem')}.</p>`;
+<p>${link(`${input.repoUrl}/blob/main/registry/${KINDS[kind].folder}/${id}.yaml`, 'Its manifest on GitHub')}: propose a fix in a pull request, or ${link(`${input.repoUrl}/issues/new?template=broken-entry.yml&entry=${encodeURIComponent(id)}`, 'report a problem')}.</p>`;
 }
 
 function indexPage(input: SiteInput): string {
@@ -370,7 +370,7 @@ ${section(
   'MCP servers your local gateway can run for MCP clients, after each computer approves them.',
 )}
 <h2>Add to the registry</h2>
-<p>Entries are YAML files in ${link(`${input.repoUrl}/tree/main/registry`, 'the repository')}. ${link(`${input.repoUrl}/issues/new/choose`, 'Suggest one')}, or send a pull request. To use one before it's listed, add its file on your computer: ${code('codefree registry add <file>')}.</p>
+<p>Entries are YAML files in ${link(`${input.repoUrl}/tree/main/registry`, 'the repository')}. ${link(`${input.repoUrl}/issues/new/choose`, 'Suggest one')}, or send a pull request: ${link(`${input.repoUrl}/blob/main/registry/CONTRIBUTING.md`, 'how to write a manifest')}. To use one before it's listed, add its file on your computer: ${code('codefree registry add <file>')}.</p>
 <script src="${ROOT}filter.js" defer></script>`;
   return page(
     'Codefree registry',

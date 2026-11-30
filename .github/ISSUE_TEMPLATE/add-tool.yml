@@ -1,0 +1,40 @@
+name: Add a tool
+description: Suggest a coding tool or editor that `codefree setup` should point at the local gateway.
+title: "Tool: "
+labels: ["registry", "tool"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A tool manifest says where the tool keeps its settings and what to set there, so `codefree setup` can point it at the local gateway. See [How to write a manifest](https://github.com/shariardipto/codefree/blob/main/registry/CONTRIBUTING.md).
+  - type: input
+    id: name
+    attributes:
+      label: Tool name
+    validations:
+      required: true
+  - type: input
+    id: homepage
+    attributes:
+      label: Homepage or docs
+      placeholder: https://
+    validations:
+      required: true
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: The API it speaks
+      options:
+        - OpenAI chat completions
+        - OpenAI responses
+        - Anthropic messages
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Where its settings live
+      description: The config file and the keys for the base URL, the key and the model; or the environment variables; or the settings screen.
+    validations:
+      required: true

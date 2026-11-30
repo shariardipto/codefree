@@ -605,7 +605,7 @@ A public page for the registry, plugins that are data, and chats that move betwe
   - deploy.yml builds it with the web app; `run_worker_first` doesn't cover `/registry/*`, so the Worker never runs for it
 - **Done:** a test builds the site from fixture manifests and a fixture catalog, checks every entry has a page with working links, runs axe on the index and one page of each kind, and checks the Worker's routes leave `/registry/*` to static files.
 
-### P4-05 [ ] Contributing to the registry
+### P4-05 [x] Contributing to the registry
 
 - **Read:** 12-repo (registry, licensing); 15-open-questions (Q11).
 - **Make:**
