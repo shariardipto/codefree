@@ -7,7 +7,6 @@
 //   token    a tool token with only the `mcp` scope, for an MCP client
 import { clientSchema as c } from '@codefree/db/client';
 import { generateToolToken, hashToken, MCP_SCOPE } from '@codefree/gateway-core/server';
-import { MCP_SERVERS } from '@codefree/registry';
 import type { McpServerData } from '@codefree/sync';
 import { and, eq, isNull } from 'drizzle-orm';
 import { flag, flagAll, has } from '../args.js';
@@ -16,6 +15,7 @@ import { DEFAULT_GATEWAY_PORT } from '../gateway-runtime.js';
 import { ask } from '../io.js';
 import { deleteItem, writeItem } from '../items.js';
 import { localDeviceId } from '../local.js';
+import { knownMcpServers } from '../manifests.js';
 import { checkServer, commandLine, fingerprint } from '../mcp/config.js';
 import { requireItemKeys } from '../vault.js';
 import { type Ctx, emit, sessionToken, syncIfSignedIn } from './common.js';
@@ -73,7 +73,7 @@ async function fromManifest(
   extra: string[],
   env: Record<string, string>,
 ): Promise<[string, string[]]> {
-  const manifests = ctx.services.mcpManifests ?? MCP_SERVERS;
+  const manifests = await knownMcpServers(ctx.services);
   const manifest = manifests.find((m) => m.id === id);
   if (!manifest)
     throw new CliError(

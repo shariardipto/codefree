@@ -131,6 +131,31 @@ export const mcpApproval = sqliteTable('mcp_approval', {
   approvedAt: integer('approved_at').notNull(),
 });
 
+/**
+ * Provider, tool and MCP server manifests added on this device (`codefree registry add`; ADR-038), as parsed and
+ * checked against the registry's schema. Local only: never synced.
+ */
+export const localManifest = sqliteTable(
+  'local_manifest',
+  {
+    kind: text('kind').$type<'provider' | 'tool' | 'mcp'>().notNull(),
+    id: text('id').notNull(),
+    data: text('data', { mode: 'json' }).notNull(),
+    addedAt: integer('added_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.id] })],
+);
+
+/**
+ * This device's approval of a local tool manifest: a fingerprint of the config file `setup` writes and the command
+ * `launch` runs. Local only.
+ */
+export const localToolApproval = sqliteTable('local_tool_approval', {
+  toolId: text('tool_id').primaryKey(),
+  fingerprint: text('fingerprint').notNull(),
+  approvedAt: integer('approved_at').notNull(),
+});
+
 /** Tokens for local tools (`cfk_…`). Only the hash is stored. Local only. */
 export const localToken = sqliteTable('local_token', {
   hash: text('hash').primaryKey(),

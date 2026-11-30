@@ -5,16 +5,26 @@ import type { AuthSpec, ProviderEndpoint } from '@codefree/adapters';
 import { type Catalog, catalogProvider, isDisabled, type ToolCallingStatus } from '@codefree/catalog';
 import { type ClientDb, clientSchema as c } from '@codefree/db/client';
 import type { Connection, ModelFacts, ResolverData } from '@codefree/gateway-core';
-import { PROVIDERS } from '@codefree/registry';
+import { PROVIDERS, type ProviderInfo } from '@codefree/registry';
 import { asc } from 'drizzle-orm';
 import { credentialSecret, type ModelEntry } from './items.js';
+import { isLocalProvider, localProviders } from './manifests.js';
 import type { ItemKeys } from './vault.js';
 
-export const providerInfo = (id: string) => PROVIDERS.find((p) => p.id === id);
+/** A provider from the registry, else one added on this device (`added`: manifests.ts, localProviders). */
+export const providerInfo = (id: string, added: readonly ProviderInfo[] = []) =>
+  PROVIDERS.find((p) => p.id === id) ?? added.find((p) => p.id === id);
 
-/** The endpoint for a connection: the registry's, with the connection's URL override. */
-export function endpointFor(providerId: string, baseUrl: string | null): ProviderEndpoint | undefined {
-  const info = providerInfo(providerId);
+/**
+ * The endpoint for a connection: the registry's (or a local manifest's), with the connection's URL override. A
+ * connection made from a manifest this device doesn't have is an OpenAI-compatible URL, like a custom one.
+ */
+export function endpointFor(
+  providerId: string,
+  baseUrl: string | null,
+  added: readonly ProviderInfo[] = [],
+): ProviderEndpoint | undefined {
+  const info = providerInfo(providerId, added);
   if (info) {
     return {
       protocol: info.protocol,
@@ -66,12 +76,13 @@ export async function loadResolverData(
   const profiles = await db.select().from(c.profile);
   const profileModels = await db.select().from(c.profileModel).orderBy(asc(c.profileModel.position));
   const aliases = await db.select().from(c.modelAlias);
+  const added = await localProviders(db);
 
   const resolved: Connection[] = [];
   for (const conn of connections) {
-    const endpoint = endpointFor(conn.providerId ?? 'custom', conn.baseUrl);
+    const endpoint = endpointFor(conn.providerId ?? 'custom', conn.baseUrl, added);
     if (!endpoint) continue;
-    const info = providerInfo(conn.providerId ?? '');
+    const info = providerInfo(conn.providerId ?? '', added);
     const discovery = (conn.discovery ?? {}) as { models?: ModelEntry[]; local?: boolean };
     const local = discovery.local === true || info?.local === true;
     const mine = credentials.filter((cr) => cr.connectionId === conn.id);
@@ -89,8 +100,8 @@ export async function loadResolverData(
       ...(info?.fim ? { fimStyle: info.fim.style } : {}),
       // The catalog's nightly probe: a provider that failed it is skipped until it passes.
       ...(isDisabled(catalogProvider(catalog, conn.providerId ?? '') ?? {}) ? { disabled: true } : {}),
-      // Registry providers are trusted URLs; custom and local ones go through the URL guard.
-      ...(!info || local ? { custom: { allowPrivate: local } } : {}),
+      // Registry providers are trusted URLs; custom, local and manifest-added ones go through the URL guard.
+      ...(!info || local || isLocalProvider(info) ? { custom: { allowPrivate: local } } : {}),
       models: (discovery.models ?? []).map((m) =>
         withMedia(
           info?.mediaModels,

@@ -36,6 +36,13 @@
       "when": 1796067240503,
       "tag": "0004_local_token_origin",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796080421681,
+      "tag": "0005_local_manifest",
+      "breakpoints": true
     }
   ]
 }

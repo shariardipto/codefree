@@ -20,6 +20,7 @@ import {
   writeItem,
 } from '../items.js';
 import { localDeviceId } from '../local.js';
+import { isLocalProvider, localProviders } from '../manifests.js';
 import { endpointFor, providerInfo } from '../resolver-data.js';
 import { requireItemKeys } from '../vault.js';
 import { type Ctx, emit, runSync, sessionToken, syncIfSignedIn } from './common.js';
@@ -46,20 +47,22 @@ async function discover(ctx: Ctx, endpoint: ProviderEndpoint, apiKey: string | u
 }
 
 async function providersAdd(ctx: Ctx, providerId: string | undefined): Promise<void> {
+  const added = await localProviders(await ctx.services.db());
   if (!providerId)
     throw usageError(
-      `Usage: codefree providers add <provider> [--key-stdin]. Providers: ${PROVIDERS.map((p) => p.id).join(', ')}, custom`,
+      `Usage: codefree providers add <provider> [--key-stdin]. Providers: ${[...PROVIDERS, ...added].map((p) => p.id).join(', ')}, custom`,
     );
-  const info = providerInfo(providerId);
+  const info = providerInfo(providerId, added);
+  const fromManifest = isLocalProvider(info);
   const baseUrl = flag(ctx.args, 'base-url');
   if (!info && providerId !== 'custom')
     throw usageError(`Unknown provider '${providerId}'. Use \`custom --base-url <url>\` for others.`);
   if (!info && !baseUrl) throw usageError('A custom provider needs --base-url.');
   const keys = await requireItemKeys(ctx.services); // after the input checks, so typos get a usage error
   const local = info?.local === true || has(ctx.args, 'local');
-  const endpoint = endpointFor(providerId, baseUrl ?? null);
+  const endpoint = endpointFor(providerId, baseUrl ?? null, added);
   if (!endpoint) throw usageError('Missing --base-url.');
-  if (!info || local || baseUrl) {
+  if (!info || local || baseUrl || fromManifest) {
     try {
       await assertUrlAllowed(endpoint.baseUrl, { allowPrivate: local });
     } catch (error) {
@@ -78,11 +81,13 @@ async function providersAdd(ctx: Ctx, providerId: string | undefined): Promise<v
   const db = await ctx.services.db();
   const deviceId = await localDeviceId(db);
   const now = ctx.services.clock.now();
-  const { catalog } = info ? await loadCliCatalog(ctx.services, ctx.args) : { catalog: null };
+  const { catalog } =
+    info && !fromManifest ? await loadCliCatalog(ctx.services, ctx.args) : { catalog: null };
   const data: ConnectionData = {
     provider: info ? providerId : 'custom',
     label: flag(ctx.args, 'label') ?? name,
-    ...(baseUrl ? { base_url: baseUrl } : {}),
+    // A manifest added here isn't on the user's other devices: there the URL makes it a custom endpoint.
+    ...(baseUrl || fromManifest ? { base_url: endpoint.baseUrl } : {}),
     models: modelIds.map((id) => modelEntry(catalog, providerId, id, { embedding: embeddings.includes(id) })),
     ...(local ? { local: true } : {}),
   };
@@ -154,7 +159,7 @@ export async function providers(
   }
   if (action === 'test') {
     const conn = await connectionOrThrow(ctx, target);
-    const endpoint = endpointFor(conn.providerId ?? 'custom', conn.baseUrl);
+    const endpoint = endpointFor(conn.providerId ?? 'custom', conn.baseUrl, await localProviders(db));
     if (!endpoint) throw new CliError('This connection has no endpoint.', ExitCode.error);
     const [cred] = await db.select().from(c.credential).where(eq(c.credential.connectionId, conn.id));
     const secret = cred

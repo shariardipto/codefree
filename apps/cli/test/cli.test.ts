@@ -147,6 +147,7 @@ describe('codefree CLI', () => {
       'providers',
       'vault',
       'secrets',
+      'manifests',
       'local data',
     ]);
     expect(report.checks.find((c) => c.check === 'server')?.ok).toBe(true);

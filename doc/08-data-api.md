@@ -49,6 +49,8 @@ Generate the Better Auth tables with its CLI, and keep them in the Drizzle schem
 | setting | Routing, agent and client preferences | routing, agent_settings, preference |
 | mcp_server | MCP configs without machine paths: name, command, args, env (`{home}` and `{env:NAME}` placeholders) | mcp_server |
 | mcp_approval | server_id, fingerprint, approved_at: which MCP configs may run on this device (ADR-027) | Not synced |
+| local_manifest | kind, id, data, added_at: provider, tool and MCP server manifests added on this device (ADR-038) | Not synced |
+| local_tool_approval | tool_id, fingerprint, approved_at: which local tools' config and command this device approved (ADR-038) | Not synced |
 | outbox | item_id, seq: pending local changes, oldest first. Deleting a record clears its entry | Not synced |
 | local_token | cfk hash, tool, profile, scopes, created, expires, last_used, revoked | Not synced |
 | router_state | Snapshot of penalties, cooldowns and quotas | Not synced |

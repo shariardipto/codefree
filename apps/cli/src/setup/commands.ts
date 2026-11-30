@@ -6,7 +6,7 @@ import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, posix } from 'node:path';
 import { clientSchema as c } from '@codefree/db/client';
 import { generateToolToken, hashToken } from '@codefree/gateway-core/server';
-import { TOOLS, type ToolInfo } from '@codefree/registry';
+import type { ToolInfo } from '@codefree/registry';
 import { and, eq, isNull } from 'drizzle-orm';
 import { flag, has } from '../args.js';
 import { type Ctx, emit, syncIfSignedIn } from '../commands/common.js';
@@ -14,6 +14,7 @@ import { CliError, ExitCode, usageError } from '../errors.js';
 import { DEFAULT_GATEWAY_PORT, gatewayAdminToken } from '../gateway-runtime.js';
 import { writeItem } from '../items.js';
 import { localDeviceId } from '../local.js';
+import { approveLocalTool, knownTools } from '../manifests.js';
 import { loadItemKeys } from '../vault.js';
 import { applyJson, applyToml, applyYaml, fill, lineDiff } from './writers.js';
 
@@ -161,15 +162,18 @@ async function setupGeneric(ctx: Ctx): Promise<void> {
 }
 
 export async function setup(ctx: Ctx, toolId: string | undefined): Promise<void> {
+  const tools = await knownTools(await ctx.services.db());
   if (!toolId)
     throw usageError(
-      `Usage: codefree setup <tool> [--profile <name>] [--dry-run]. Tools: ${TOOLS.map((t) => t.id).join(', ')}, generic`,
+      `Usage: codefree setup <tool> [--profile <name>] [--dry-run]. Tools: ${tools.map((t) => t.id).join(', ')}, generic`,
     );
   if (toolId === 'generic') return setupGeneric(ctx);
-  const tool = TOOLS.find((t) => t.id === toolId);
+  const tool = tools.find((t) => t.id === toolId);
   if (!tool)
-    throw usageError(`Unknown tool '${toolId}'. Tools: ${TOOLS.map((t) => t.id).join(', ')}, generic`);
+    throw usageError(`Unknown tool '${toolId}'. Tools: ${tools.map((t) => t.id).join(', ')}, generic`);
   const dry = has(ctx.args, 'dry-run');
+  // A tool added on this device writes its config only once this device approves it (manifests.ts).
+  if (!dry) await approveLocalTool(ctx.services, ctx.args, tool);
   const profile = await chosenProfile(ctx);
   const token = dry ? DRY_RUN_TOKEN : await mintToken(ctx, tool.id, profile);
   const vars = { base_url: baseUrl(ctx, tool), token, model: `codefree/${profile}`, profile };
@@ -225,15 +229,19 @@ export async function setup(ctx: Ctx, toolId: string | undefined): Promise<void>
 }
 
 export async function launch(ctx: Ctx, toolId: string | undefined, toolArgs: string[]): Promise<number> {
-  const tool = TOOLS.find((t) => t.id === toolId);
+  const tools = await knownTools(await ctx.services.db());
+  const tool = tools.find((t) => t.id === toolId);
   if (!tool)
     throw usageError(
-      `Usage: codefree launch <tool>. Tools: ${TOOLS.filter((t) => t.launch)
+      `Usage: codefree launch <tool>. Tools: ${tools
+        .filter((t) => t.launch)
         .map((t) => t.id)
         .join(', ')}`,
     );
   if (!tool.launch)
     throw usageError(`${tool.name} runs inside an editor; use \`codefree setup ${tool.id}\` instead.`);
+  // A tool added on this device runs only once this device approves its command (manifests.ts).
+  await approveLocalTool(ctx.services, ctx.args, tool);
   const spawn = ctx.services.spawn;
   if (!spawn) throw new CliError('This build cannot launch tools.', ExitCode.error, 'unsupported');
   const port = portOf(ctx);

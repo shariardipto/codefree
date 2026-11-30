@@ -8,6 +8,7 @@ import { flag, has } from '../args.js';
 import { loadCliCatalog } from '../catalog.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
 import { createLocalGateway, DEFAULT_GATEWAY_PORT, gatewayAdminToken } from '../gateway-runtime.js';
+import { KIND_NAMES, localManifests, manifestProblem } from '../manifests.js';
 import { loadItemKeys } from '../vault.js';
 import { type Ctx, emit, sessionToken } from './common.js';
 
@@ -285,6 +286,20 @@ export async function doctor(ctx: Ctx): Promise<void> {
           : 'memory only',
   });
   const db = await services.db();
+  // Manifests added on this device (ADR-038): one that no longer passes its schema is left out until it's fixed.
+  const added = await localManifests(db);
+  const catalogIds = catalog.catalog?.providers.map((p) => p.id) ?? [];
+  const broken = added.flatMap((m) => {
+    const problem = manifestProblem(m.data, catalogIds);
+    return problem ? [`${m.id} (${KIND_NAMES[m.kind]}): ${problem}`] : [];
+  });
+  checks.push({
+    check: 'manifests',
+    ok: broken.length === 0,
+    detail: broken.length
+      ? `added on this device but no longer valid, so not used: ${broken.join('; ')}`
+      : `${added.length} added on this device`,
+  });
   const pending = (await db.select().from(c.outbox)).length;
   checks.push({ check: 'local data', ok: true, detail: `${pending} changes waiting to sync` });
   if (serverDate && Number.isFinite(serverDate)) {

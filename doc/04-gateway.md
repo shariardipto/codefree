@@ -239,6 +239,17 @@ Never depend on a third-party catalog feed.
 - **Running:** a server starts on first use, over stdio, in the home folder, with this machine's environment minus `CODEFREE_*` plus the config's env. It restarts if it exits, and stops with the gateway or when its config changes or goes away. On Windows a `.cmd` launcher (npx) runs through cmd.exe, so arguments with cmd.exe syntax are refused.
 - **Errors:** a tool that fails returns `isError` with the reason, so the model sees it. An unknown tool is a protocol error.
 
+## Plugins: manifests added on a device (ADR-038; `apps/cli/src/manifests.ts`)
+
+Plugins are data: a provider, tool or MCP server manifest that the user adds on one device with `codefree registry add <file>` (YAML or JSON, up to 256 KB). Codefree runs no code from one without the user's approval on that device.
+
+- **Checked:** against the registry's own schemas (`registry/schema`), by the kind it is: an MCP server has `command`, a tool has `config`, a provider has `auth`. Its id can't be one the registry or the catalog has (or `custom`, `generic`, `codefree`), so a manifest can't send a known provider's key to another URL. A provider uses `http://` only with `local: true`. A tool's config file must be inside the home folder (`~/…`, no `..`), and its launch command must be on PATH.
+- **Kept:** in this device's database (`local_manifest`), never synced. Codefree never fetches one from a URL. `codefree registry list` shows them and whether each still passes; `remove <id>` takes one away. One that no longer passes (an older CLI let it in) is left out, and `doctor` says so.
+- **Providers:** `codefree providers add <id>` connects one like a registry provider, with its protocol, auth and quirks, but always through the URL guard, like a custom endpoint. The connection always carries the URL, so the user's other devices, which don't have the manifest, use it as an OpenAI-compatible endpoint. The sync format doesn't change.
+- **Tools:** `codefree setup <id>` and `launch <id>` take a local tool after this device approves it: the CLI shows the config file `setup` writes and the command `launch` runs, and asks (`--yes` approves without asking). The approval (`local_tool_approval`) is a SHA-256 fingerprint of the manifest's `config` and `launch`; a changed manifest asks again. Registry tools need no approval.
+- **MCP servers:** `codefree mcp add <name> --from <id>` takes a local MCP server manifest like a registry one; the server is then approved per device as any MCP config is (MCP, above).
+- **A running gateway** reloads after `registry add` and `remove`.
+
 ## Pairing (`packages/gateway-core/src/server/pairing.ts`)
 
 How a web page, such as the Playground, gets to use the local gateway. Nothing is allowed until the user approves in the terminal.

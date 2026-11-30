@@ -88,6 +88,7 @@ One binary per OS, for x64 and arm64.
 | `tokens list\|revoke`, `sync`, `doctor`, `usage`, `catalog` | 1 |
 | `code`, `run "<task>" --json`, `serve --stdio` | 2 |
 | `mcp list\|add\|approve\|remove\|token` | 2 |
+| `registry add <file>\|list\|remove <id>`: provider, tool and MCP server manifests added on this device (04-gateway, Plugins) | 4 |
 | `acp` | 3 |
 
 **Conventions:**

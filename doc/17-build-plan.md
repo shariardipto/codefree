@@ -581,7 +581,7 @@ A public page for the registry, plugins that are data, and chats that move betwe
   - `codefree mcp add <name> --from <id>` fills in the command and arguments and asks for the env values; the server is still approved on each device (ADR-030)
 - **Done:** the registry tests check every MCP manifest, and a test adds one with `--from`, approves it and lists its tools through `/mcp`.
 
-### P4-03 [ ] Plugins: manifests added on a device (review)
+### P4-03 [x] Plugins: manifests added on a device (review)
 
 - **Read:** 04-gateway (manifest, external agents, MCP); 10-security; 14-decisions (ADR-030, ADR-038).
 - **Make:**
