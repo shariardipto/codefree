@@ -6,23 +6,23 @@ Codefree lets users connect their own AI provider keys once and use them from an
 
 | Surface | Purpose | Runs on |
 | --- | --- | --- |
-| Web app | Account hub (providers, keys, profiles, devices, setup, settings) and the Playground | Browser. Files are served by the API Worker |
+| Website | Landing, downloads and setup for every client, plus the dashboard: providers and keys, models, usage, profile and settings. No AI (ADR-040; Phase 5) | Browser. Static files served by the API Worker |
 | CLI `codefree` | Sign-in, providers, chat, tool setup, local gateway, coding agent (P2) | User's computer |
 | Local gateway | OpenAI, Responses and Anthropic endpoint on `127.0.0.1:4141`, with routing and failover | Inside the CLI |
 | VS Code extension (P2) | Agent panel, diffs, undo | Editor |
 | External agents | Claude Code, Codex, Cline, Continue, Aider and any OpenAI-compatible tool, connected with `codefree setup <tool>` | User's computer |
-| ACP editors and desktop app (P3) | Zed and JetBrains through ACP. Desktop is an Electron app with the web UI and the gateway | User's computer |
-| Codefree API | Sign-in, devices, encrypted sync. Serves the web files and the catalog | Cloudflare Worker (Free plan) |
+| ACP editors and desktop app (P3) | Zed and JetBrains through ACP. Desktop is an Electron app with the account screens, a chat and the gateway | User's computer |
+| Codefree API | Sign-in, devices, the settings document, encrypted keys and daily usage totals (Phase 5). Serves the website and the catalog | Cloudflare Worker (Free plan) |
 
 ## Goals (the targets each gate checks)
 
 | # | Goal | Check |
 | --- | --- | --- |
-| G1 | Connect once | A key added on device A can be used on device B within 10 s |
+| G1 | Connect once | A key or model added on device A works on device B with no restart: B's gateway fetches the settings when a request needs them (ADR-042) |
 | G2 | Any tool | `setup` works for Claude Code, Codex, Cline, Continue and Aider, and `setup generic` for any other tool (MVP) |
 | G3 | Any provider | 60 providers at MVP, 150+ in Phase 3, with a nightly probe that disables dead ones. Any OpenAI-compatible URL. Ollama and LM Studio |
-| G4 | Private | No plaintext keys, prompts or replies reach the servers |
-| G5 | Free | $0 hosting for about 4,600 daily users with 30% headroom on every free limit (the ceiling is about 6,600; ADR-036) |
+| G4 | Private | No prompts or replies reach the servers. Keys are stored encrypted, and only the user's own devices get them back (ADR-041) |
+| G5 | Free | $0 hosting for about 10,000 daily users with 30% headroom on every free limit (the ceiling is about 14,000; ADR-044) |
 | G6 | Works offline | CLI, IDE and agents keep working when the API is down or out of quota |
 | G7 | Self-hostable | `docker compose up` |
 
@@ -36,7 +36,8 @@ Codefree lets users connect their own AI provider keys once and use them from an
 - SSO or SAML; sign-in by email, password, one-time code, phone or passkey
 - native mobile apps
 - hosted chat-history sync
-- hosted usage dashboards (usage stays local: `codefree usage`)
+- AI in the website: it's a product page and account hub (ADR-040)
+- per-request usage logs on the server: the dashboard gets daily totals (ADR-043)
 - training or hosting models
 
 ## Constraints

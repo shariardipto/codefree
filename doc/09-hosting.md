@@ -36,6 +36,8 @@ These come from Cloudflare's docs (November 2026). They reset at 00:00 UTC. Over
 
 ## Request budget
 
+> Phase 5 replaces this budget and the headroom below (ADR-044): 7 Worker requests, 60 D1 rows read and 5 written per active user a day, no Durable Object, about 10,000 daily users. P5-13 recalculates both sections; until then they describe Phase 4's system.
+
 **Targets, averaged per active user per day:**
 
 - at most 15 Worker requests

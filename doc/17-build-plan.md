@@ -640,3 +640,123 @@ A public page for the registry, plugins that are data, and chats that move betwe
   - Every Gate E check passes, but E3, deferred with P4-06 and P4-07 (ADR-039).
   - The maintainer reviews the local manifests and their approvals (P4-03); the chat export format (P4-06) waits with it.
   - STATUS.md says Phase 4 is done.
+
+## Phase 5: Simple (gate: 11-roadmap.md, Gate F)
+
+Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044). New parts land beside the old ones and the clients move over; then the old layers go (P5-12), so every task keeps the suite green. The test accounts' synced data is reset, not migrated: nothing has launched.
+
+### P5-00 [x] Expand Phase 5 tasks
+
+### P5-01 [ ] Gate F tests (failing)
+
+- **Read:** 11-roadmap (Gate F).
+- **Make:** `e2e/gate-f` with one `it.todo` per Gate F check, each naming its task; `pnpm gate:f`.
+- **Done:** `pnpm gate:f` runs, and every check is still a todo.
+
+### P5-02 [ ] The settings document
+
+- **Read:** 14-decisions (ADR-041, ADR-042); 08-data-api.
+- **Make:**
+  - the document's schema (zod) and version: connections (provider, label, base URL, enabled, models, the chosen model), profiles, aliases, preferences, MCP server configs; never a key
+  - changes as pure functions (connect, disconnect, enable, pick a model, set a preference…), so a client re-applies its change after a conflict
+  - a size cap of 8 KB per account, with the reason when a change would pass it
+- **Done:** unit tests cover every change, a conflict re-applied on a newer document, and the cap.
+
+### P5-03 [ ] Keys encrypted on the server (review)
+
+- **Read:** 06-crypto; 10-security; 14-decisions (ADR-041).
+- **Make:**
+  - AES-256-GCM under `KEY_ENCRYPTION_KEY` (a Worker secret, with a key id so a second key can take over), with the user id and connection id as associated data
+  - encrypt on write, decrypt only for a device session; the hint (last four characters) for the website
+  - setup and rotation in 16-operations; the secret kept apart from backups (ops/backup)
+- **Done:** tests show D1 holds ciphertext, a key moved to another user or connection fails to open, a rotated key still opens old rows, and no log line carries a key.
+
+### P5-04 [ ] Settings and keys API (review)
+
+- **Read:** 08-data-api; 05-accounts-sync; 09-hosting (budget).
+- **Make:**
+  - `GET /api/v1/settings` (ETag; `If-None-Match` answers 304) and `PUT /api/v1/settings` (`If-Match`; a stale version gets 412)
+  - `PUT` and `DELETE /api/v1/keys/<connection>`; `GET /api/v1/settings?keys=1` returns keys only to a device session
+  - D1 tables for the document and the keys, the burst limit (ADR-023), and the session's last-seen write at most once a day
+- **Done:** API tests cover reads, 304s, conflicts, the cap, who gets keys, and the rows each call reads and writes.
+
+### P5-05 [ ] Daily usage totals
+
+- **Read:** 14-decisions (ADR-043); 07-clients (usage).
+- **Make:**
+  - `POST /api/v1/usage` takes a device's totals per day, provider and model (tokens in and out, requests) and any balances; `GET /api/v1/usage?days=` for the dashboard
+  - one row per user per day; the daily cron drops rows older than 90 days
+- **Done:** API tests cover an upload, a repeat upload of the same day (no double count), the 90-day cut, and the rows written.
+
+### P5-06 [ ] CLI on the settings document
+
+- **Read:** 07-clients (CLI); 04-gateway (routing); 14-decisions (ADR-042).
+- **Make:**
+  - `codefree login` with no passphrase; the document cached in the local database; read on start (at most every 10 minutes) and before a change, written with its version
+  - `providers`, `models`, `profiles` and `mcp` commands change the document; keys go to `/api/v1/keys`
+  - the gateway re-reads when it meets a model or key it doesn't have, or a provider rejects a key (at most every 5 minutes), and every 6 hours while in use
+  - without an account, everything stays local, as today (R4)
+- **Done:** CLI tests sign in, connect, pick a model and chat with no passphrase; a key added on another device works on the first request; the request counts match the budget.
+
+### P5-07 [ ] Usage upload and balances
+
+- **Read:** 14-decisions (ADR-043); 04-gateway.
+- **Make:**
+  - the CLI uploads its daily totals once a day (on start, or from a running gateway), for the days since its last upload
+  - balances from providers that report one to the user's key (each adapter says if it can), fetched by the device, never the server
+  - `codefree usage` shows totals and what remains where known
+- **Done:** tests cover the upload, a missed day caught up, and a balance shown and uploaded.
+
+### P5-08 [ ] Website: landing, downloads and setup
+
+- **Read:** 07-clients (UX rules); 09-hosting (static assets).
+- **Make:**
+  - a static landing page, a download page (Windows desktop app, CLI, VS Code extension, other clients) and a setup page per client (terminal, editors, agents, MCP), built like the registry site
+  - Sign in and Sign up (the first sign-in, Google or GitHub)
+  - the Playground, compare and the gateway pairing UI removed from the website
+- **Done:** browser tests open each page with the web CSP and run axe; the Worker's routes leave them to static files; no Playground route remains.
+
+### P5-09 [ ] Website: the dashboard
+
+- **Read:** 07-clients (web app); 14-decisions (ADR-040, ADR-043).
+- **Make:**
+  - providers (browse the catalog, connect with a key, enable or disable, disconnect), models (browse, pick the default per provider and profile), usage (daily totals, remaining where reported), profile and settings, devices, account deletion
+  - no passphrase screens; the CSP's connect-src is `'self'` only, without `'wasm-unsafe-eval'` or the loopback gateway
+- **Done:** browser tests walk sign-in to a connected provider and a chosen model, show usage, and check the website never receives a plaintext key.
+
+### P5-10 [ ] Desktop app: account screens and chat
+
+- **Read:** 07-clients (desktop); 10-security (desktop app).
+- **Make:**
+  - the dashboard's screens through the bundled CLI, signed in from the app
+  - a chat that sends to the bundled CLI's gateway with a token the app gets from the CLI (no pairing), and keeps its history on the computer
+  - the tray as today
+- **Done:** the desktop tests sign in, connect a provider, pick a model and chat with a scripted model; the packaged app's smoke test passes.
+
+### P5-11 [ ] VS Code on the settings document
+
+- **Read:** 07-clients (VS Code).
+- **Make:** sign-in, providers and keys, model choice and usage in the extension, through the settings API or the CLI.
+- **Done:** extension tests connect a provider and pick a model with no passphrase.
+
+### P5-12 [ ] Remove the old layers (review)
+
+- **Read:** 14-decisions (ADR-040 to ADR-042).
+- **Make:**
+  - remove the Durable Object (a wrangler migration deletes the class), live sockets, item sync and its tables, the vault, passphrase, recovery and key-rotation code, pairing, and the browser CORS probe
+  - a D1 migration drops the old tables (the test accounts' data is reset)
+  - the gate checks that test removed features point to the decision that removed them
+- **Done:** no code, route, table or doc describes a removed layer; the full suite passes.
+
+### P5-13 [ ] Capacity for about 10,000 daily users
+
+- **Read:** 09-hosting (budget, headroom); 14-decisions (ADR-044).
+- **Make:** the budget test simulates a day per client mix on the new API; the headroom plan uses the new budget; doc/09 recalculated.
+- **Done:** every simulated day stays within 7 Worker requests, 60 rows read and 5 written per user, and the plan keeps 30% headroom at 10,000 daily users.
+
+### P5-14 [ ] Gate F
+
+- **Done:**
+  - Every Gate F check passes.
+  - The maintainer reviews the key encryption (P5-03), the settings and keys API (P5-04) and the removals (P5-12).
+  - STATUS.md says Phase 5 is done.

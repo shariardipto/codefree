@@ -100,4 +100,24 @@ There are no dates. Phase N+1 starts once gate N passes. A gate is an automated 
 3. A Playground chat exported on one device imports on another with its passphrase. A wrong passphrase or a changed file imports nothing. Deferred (ADR-039).
 4. Phase 4 adds no hosted requests: Gate D4's headroom checks still pass.
 
+## Phase 5: Simple (ADR-040 to ADR-044)
+
+Sign in, pick a provider, paste a key, pick a model, use it. Nothing else.
+
+- **Website:** a static landing, download and setup site, and a dashboard (providers and keys, models, usage, profile and settings). No AI.
+- **No passphrase or vault:** keys are encrypted on the server under a Worker secret and go back only to the user's devices.
+- **One settings document per user, no live server:** clients read it on start and focus and before a change; a gateway also reads it when a request needs something it doesn't have.
+- **Every client manages itself:** the CLI, the desktop app (with its chat) and VS Code sign in, connect providers, pick models and show usage.
+- **Usage:** daily totals per device, and remaining tokens where a provider reports them.
+- **Removed:** the web Playground and compare, pairing, the browser CORS probe, the vault, passphrase and recovery flows, item sync and the Durable Object.
+
+**Gate F**
+
+1. In the CLI, the desktop app and VS Code: sign in, pick a provider, connect a key, pick a model, and use it, with no passphrase or other step.
+2. A change made in one client (a provider, a key, a model, a setting) shows in another on its next start or focus, and a running gateway uses a newly added key or model on its first request, with no live server.
+3. The website runs no AI: no Playground, no provider origins in its CSP, and its landing, download and setup pages are static files the Worker never runs for.
+4. The dashboard shows connected providers, models, and daily usage totals, with remaining tokens where the provider reports them.
+5. Keys in D1 and in backups are ciphertext; the website never receives a plaintext key; no log holds one.
+6. At least 30% headroom on every free limit at about 10,000 daily users (ADR-044).
+
 What was dropped is listed in the non-goals (01-overview.md) and in 14-decisions.md.
