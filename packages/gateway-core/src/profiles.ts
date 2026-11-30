@@ -24,6 +24,8 @@ export interface ModelFacts {
   embedding?: boolean;
   /** It fills in the middle, in the connection's FIM style. */
   fim?: boolean;
+  /** A media model: images, speech or transcription. */
+  media?: 'image' | 'speech' | 'transcription';
   dimensions?: number;
   quality?: number;
   toolSkill?: number;
@@ -108,6 +110,7 @@ function routeFor(connection: Connection, model: ModelFacts, keyId: string): Rou
     ...(model.jsonSchema !== undefined ? { jsonSchema: model.jsonSchema } : {}),
     ...(model.embedding ? { embedding: true } : {}),
     ...(model.fim && connection.fimStyle ? { fim: true } : {}),
+    ...(model.media ? { media: model.media } : {}),
     ...(model.dimensions !== undefined ? { dimensions: model.dimensions } : {}),
     ...(connection.trainsOnInputs !== undefined ? { trainsOnInputs: connection.trainsOnInputs } : {}),
     ...(connection.disabled ? { disabled: true } : {}),

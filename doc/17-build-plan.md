@@ -472,7 +472,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - setup notes for Zed and JetBrains in the docs
 - **Done:** an ACP editor fixture drives the bridge (sessions, modes, updates, permissions, cancel; ACP has no session listing or undo, so the rest of the AgentEngine contract stays with `serve --stdio`), and the sample repo's failing test passes through `codefree acp` (the maintainer checks Zed and one JetBrains IDE for Gate D2).
 
-### P3-08 [ ] Gateway media endpoints
+### P3-08 [x] Gateway media endpoints
 
 - **Read:** 04-gateway (endpoints, adapter tiers).
 - **Make:**

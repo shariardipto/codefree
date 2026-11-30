@@ -11,6 +11,7 @@ The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--por
 | `/v1/chat/completions` | OpenAI Chat | Most tools |
 | `/v1/models` | OpenAI | All tools. Profiles are listed as models, e.g. `codefree/coding` |
 | `/v1/embeddings` | OpenAI | Tools that index code. Embedding models only (see Embeddings) |
+| `/v1/images/generations`, `/v1/audio/speech`, `/v1/audio/transcriptions` | OpenAI | Apps that make images, speak or transcribe. Media models only (see Media) |
 | `/v1/completions` | OpenAI completions, fill-in-the-middle | Inline completions. Models that fill in the middle only (see Fill in the middle) |
 | `/mcp` | MCP Streamable HTTP | MCP agents. Codefree's own tools plus the user's MCP servers, which must be approved on each device (see MCP) |
 | `/local/*` | JSON | CLI control: `GET /local/status`, `POST /local/reload`, `GET /local/tokens`, `POST /local/tokens/revoke {id}`. Needs the local admin token, compared in constant time |
@@ -85,6 +86,7 @@ browser: { cors: true, extra_headers: {}, verified: 2026-11-01 } # Playground el
 quirks: [no_parallel_tool_calls]
 embedding_models: [{ id: example-embed, dimensions: 1024, context_window: 8192 }]
 fim: { style: mistral, models: [example-code] } # suffix | mistral | deepseek; no models: all of them
+media_models: [{ id: example-image, kind: image }] # image | speech | transcription
 ```
 
 `models_dev_id` names the provider at models.dev when its id there differs from ours. `embedding_models` lists the provider's embedding models with their vector size, because models.dev doesn't (ADR-029). Each manifest stays `status: unverified` until a maintainer or a probe confirms it against the live API.
@@ -204,6 +206,14 @@ Never depend on a third-party catalog feed.
 - **Providers:** the OpenAI protocols serve `POST {base}/embeddings` (`embed` in `packages/adapters`). Anthropic has no embeddings API.
 - **Routing:** by profile, alias or `provider/model`, like chat. An embeddings request fits only embedding models, and a chat request never goes to one. When nothing fits, the error says so ("1 is not an embedding model").
 - **Facts:** the catalog marks embedding models with `embedding` and `dimensions`. A connection's model entries carry them (ADR-029). `codefree providers add <id> --embedding <model>` marks a model the catalog doesn't know, such as one on a local server.
+
+## Media
+
+- **Endpoints:** `/v1/images/generations` and `/v1/audio/speech` take JSON. `/v1/audio/transcriptions` takes a multipart form with the audio `file`, up to 25 MB.
+- **Passing through:** the request goes to the provider as the client sent it, with the provider's own model id (`sendMedia` in `packages/adapters`). The answer comes back as it came: JSON, audio bytes with their content type, or text.
+- **Which models:** `media_models` in the manifest, each with its kind (OpenAI's image, speech and transcription models; Groq's Whisper). The CLI takes them from the provider directory it carries.
+- **Routing:** a media request fits only media models of its kind, and a chat or completions request never goes to a media model. When nothing fits, the error says so ("2 don't make images", "1 is a media model").
+- **Not yet:** image edits and variations, translations, and media-only providers with their own APIs (the special adapter tier).
 
 ## Fill in the middle
 

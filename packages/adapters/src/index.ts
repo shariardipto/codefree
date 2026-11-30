@@ -44,4 +44,15 @@ export {
   fillInMiddle,
   parseFimRequest,
 } from './fim.js';
+export {
+  checkMediaRequest,
+  MAX_AUDIO_BYTES,
+  MEDIA_KINDS,
+  MEDIA_PATHS,
+  type MediaBody,
+  type MediaKind,
+  type MediaRequest,
+  type MediaResponse,
+  sendMedia,
+} from './media.js';
 export { applyQuirks, isQuirk, QUIRK_NAMES, QUIRKS, type Quirk } from './quirks.js';

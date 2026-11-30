@@ -40,6 +40,8 @@ export interface ProviderManifest {
   quirks?: string[];
   /** Fill in the middle: the style, and the models that do it (all of them when absent). */
   fim?: { style: 'suffix' | 'mistral' | 'deepseek'; models?: string[] };
+  /** Image, speech and transcription models: models.dev doesn't list them. */
+  media_models?: Array<{ id: string; kind: 'image' | 'speech' | 'transcription' }>;
   /** Embedding models with their vector size: models.dev doesn't list them. */
   embedding_models?: Array<{ id: string; dimensions: number; context_window?: number }>;
   status?: 'unverified' | 'verified';
@@ -73,17 +75,21 @@ export function buildCatalog(input: BuildInput): Catalog {
       const before = input.previous?.providers.find((p) => p.id === m.id);
       const previous = before?.models ?? [];
       const probe = nextLiveness(before?.probe, input.liveness?.[m.id]);
-      const listed = fresh.length > 0 ? fresh : previous.filter((model) => !model.embedding);
+      const listed = fresh.length > 0 ? fresh : previous.filter((model) => !model.embedding && !model.media);
       const embeddings = (m.embedding_models ?? []).map((e) =>
         compact({ id: e.id, context_window: e.context_window, embedding: true, dimensions: e.dimensions }),
       );
-      const ids = new Set(embeddings.map((e) => e.id));
+      const extras: CatalogModel[] = [
+        ...embeddings,
+        ...(m.media_models ?? []).map((e) => ({ id: e.id, media: e.kind })),
+      ];
+      const ids = new Set(extras.map((e) => e.id));
       const probed = input.toolProbes?.[m.id] ?? {};
       const lastRun = new Map(previous.map((model) => [model.id, model.tool_calling]));
-      const merged: CatalogModel[] = [...listed.filter((model) => !ids.has(model.id)), ...embeddings];
+      const merged: CatalogModel[] = [...listed.filter((model) => !ids.has(model.id)), ...extras];
       const models = merged
         .map((model) => {
-          if (model.embedding) return model;
+          if (model.embedding || model.media) return model;
           const toolCalling = probed[model.id] ?? model.tool_calling ?? lastRun.get(model.id);
           return toolCalling ? { ...model, tool_calling: toolCalling } : model;
         })

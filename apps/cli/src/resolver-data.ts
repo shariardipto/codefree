@@ -43,6 +43,15 @@ const factsOf = (m: ModelEntry, probed?: ToolCallingStatus): ModelFacts => ({
   ...(m.dimensions !== undefined ? { dimensions: m.dimensions } : {}),
 });
 
+/** A media model, as the provider's manifest names it (images, speech or transcription). */
+const withMedia = (
+  media: ReadonlyArray<{ id: string; kind: NonNullable<ModelFacts['media']> }> | undefined,
+  facts: ModelFacts,
+): ModelFacts => {
+  const kind = media?.find((m) => m.id === facts.id)?.kind;
+  return kind ? { ...facts, media: kind } : facts;
+};
+
 /** A model that fills in the middle: every model of a FIM provider, or the ones its manifest names. */
 const withFim = (fim: { models?: string[] } | undefined, facts: ModelFacts): ModelFacts =>
   fim && (!fim.models || fim.models.includes(facts.id)) ? { ...facts, fim: true } : facts;
@@ -83,12 +92,15 @@ export async function loadResolverData(
       // Registry providers are trusted URLs; custom and local ones go through the URL guard.
       ...(!info || local ? { custom: { allowPrivate: local } } : {}),
       models: (discovery.models ?? []).map((m) =>
-        withFim(
-          info?.fim,
-          factsOf(
-            m,
-            catalogProvider(catalog, conn.providerId ?? '')?.models.find((known) => known.id === m.id)
-              ?.tool_calling?.status,
+        withMedia(
+          info?.mediaModels,
+          withFim(
+            info?.fim,
+            factsOf(
+              m,
+              catalogProvider(catalog, conn.providerId ?? '')?.models.find((known) => known.id === m.id)
+                ?.tool_calling?.status,
+            ),
           ),
         ),
       ),

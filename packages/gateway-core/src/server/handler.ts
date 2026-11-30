@@ -7,6 +7,7 @@ import {
   buildEmbeddingResponse,
   buildFimResponse,
   buildFimStream,
+  checkMediaRequest,
   complete,
   type EmbeddingResponse,
   embed,
@@ -15,9 +16,13 @@ import {
   type FimResponse,
   type FimStyle,
   fillInMiddle,
+  type MediaBody,
+  type MediaKind,
+  type MediaResponse,
   type ProviderEndpoint,
   parseEmbeddingRequest,
   parseFimRequest,
+  sendMedia,
   stream,
 } from '@codefree/adapters';
 import {
@@ -130,6 +135,12 @@ const GENERATE: Readonly<Record<string, FormatId>> = {
   '/v1/chat/completions': 'openai-chat',
   '/v1/responses': 'openai-responses',
   '/v1/messages': 'anthropic-messages',
+};
+
+const MEDIA_ROUTES: Readonly<Record<string, MediaKind>> = {
+  '/v1/images/generations': 'image',
+  '/v1/audio/speech': 'speech',
+  '/v1/audio/transcriptions': 'transcription',
 };
 
 const errorFormat = (path: string): FormatId =>
@@ -406,6 +417,61 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
     return Response.json(buildFimResponse(outcome.value, outcome.route.model, id, created), { headers });
   }
 
+  /** POST /v1/images/generations, /v1/audio/speech, /v1/audio/transcriptions: passed on to a media model as sent. */
+  async function media(request: Request, kind: MediaKind, token: ToolToken): Promise<Response> {
+    let body: MediaBody;
+    try {
+      body = (request.headers.get('content-type') ?? '').startsWith('multipart/form-data')
+        ? { kind: 'form', form: await request.formData() }
+        : { kind: 'json', json: (await request.json()) as Record<string, unknown> };
+    } catch {
+      throw new GatewayError(
+        'invalid_request',
+        'The body must be JSON, or a multipart form for transcriptions.',
+      );
+    }
+    let req: ReturnType<typeof checkMediaRequest>;
+    try {
+      req = checkMediaRequest(kind, body);
+    } catch (error) {
+      throw new GatewayError('invalid_request', error instanceof Error ? error.message : 'Invalid request.');
+    }
+    const requested = req.model || token.profile;
+    if (!requested) throw new GatewayError('invalid_request', 'model: required.');
+    const { upstreams, policy } = await options.resolver.resolve(requested, token);
+    const byKey = new Map(upstreams.map((u) => [routeKey(u.route), u]));
+    const abort = new AbortController();
+    request.signal?.addEventListener('abort', () => abort.abort(), { once: true });
+    const outcome = await routeRequest<MediaResponse>(
+      upstreams.map((u) => u.route),
+      { inputTokens: 0, maxOutputTokens: 0, media: kind },
+      policy,
+      {
+        health: options.health,
+        now,
+        classify,
+        signal: abort.signal,
+        ...(options.random ? { random: options.random } : {}),
+        attempt: async (route) => {
+          const { upstream, call } = await prepare(byKey, route, abort.signal);
+          return { value: await sendMedia(upstream.endpoint, req, route.model, call) };
+        },
+      },
+    );
+    recordFailures(token, outcome.attempts);
+    recordUsage({
+      at: now(),
+      tool: token.tool,
+      provider: outcome.route.provider,
+      model: outcome.route.model,
+      latencyMs: outcome.attempts.at(-1)?.ms ?? 0,
+    });
+    return new Response(outcome.value.body, {
+      status: outcome.value.status,
+      headers: { 'content-type': outcome.value.contentType, [ROUTE_HEADER]: routeHeader(outcome.attempts) },
+    });
+  }
+
   async function parse(request: Request, format: FormatId): Promise<CanonicalRequest> {
     let body: unknown;
     try {
@@ -616,6 +682,8 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
           response = Response.json({
             input_tokens: estimateInputTokens(await parse(request, 'anthropic-messages')),
           });
+        } else if (request.method === 'POST' && MEDIA_ROUTES[path]) {
+          response = await media(request, MEDIA_ROUTES[path] as MediaKind, auth.token);
         } else if (request.method === 'POST' && path === '/v1/completions') {
           response = await completions(request, auth.token);
         } else if (request.method === 'POST' && path === '/v1/embeddings') {

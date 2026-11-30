@@ -98,6 +98,19 @@
         "models": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
       }
     },
+    "media_models": {
+      "type": "array",
+      "description": "The provider's image, speech and transcription models (/images/generations, /audio/speech, /audio/transcriptions). Read by the catalog build and the CLI.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["image", "speech", "transcription"] }
+        }
+      }
+    },
     "embedding_models": {
       "type": "array",
       "description": "The provider's embedding models (POST /embeddings), with their vector size. Read by the catalog build.",

@@ -7,5 +7,8 @@ base_url: https://api.groq.com/openai/v1
 auth: { type: bearer, key_url: https://console.groq.com/keys }
 discovery: { type: openai-models }
 models_source: models.dev
+media_models:
+  - { id: whisper-large-v3, kind: transcription }
+  - { id: whisper-large-v3-turbo, kind: transcription }
 quirks: []
 status: unverified

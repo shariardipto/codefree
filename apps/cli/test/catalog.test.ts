@@ -139,4 +139,29 @@ describe('the catalog on a machine', () => {
     expect(fim.ollama).toEqual({ style: 'suffix', fim: [['qwen2.5-coder', true]] });
     expect(fim.groq?.style).toBeUndefined();
   });
+
+  it('marks media models from the provider directory, so only media requests reach them', async () => {
+    const d = world.device({
+      interactive: false,
+      stdin: `${GROQ_KEY}
+`,
+    });
+    expect(
+      await d.run(
+        'providers',
+        'add',
+        'groq',
+        '--key-stdin',
+        '--model',
+        'qwen-coder',
+        '--model',
+        'whisper-large-v3',
+      ),
+    ).toBe(ExitCode.ok);
+    const data = await loadResolverData(d.db, await loadItemKeys(d.services));
+    expect(data.connections[0]?.models.map((m) => [m.id, m.media])).toEqual([
+      ['qwen-coder', undefined],
+      ['whisper-large-v3', 'transcription'],
+    ]);
+  });
 });

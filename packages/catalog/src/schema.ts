@@ -22,6 +22,8 @@ export const CatalogModelSchema = z.object({
       checked: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     })
     .optional(),
+  /** A media model: images, speech or transcription. */
+  media: z.enum(['image', 'speech', 'transcription']).optional(),
   /** An embedding model (POST /embeddings), and its vector size. */
   embedding: z.boolean().optional(),
   dimensions: z.number().int().positive().optional(),

@@ -38,6 +38,8 @@ export interface Route extends RouteRef {
   embedding?: boolean;
   /** It fills in the middle (/v1/completions with a suffix). */
   fim?: boolean;
+  /** A media model: it makes images, speaks or transcribes, and serves nothing else. */
+  media?: 'image' | 'speech' | 'transcription';
   /** An embedding model's vector size. */
   dimensions?: number;
   /** The provider may train on inputs (doc/04: private profiles exclude these). */
@@ -64,6 +66,8 @@ export interface RouteRequest {
   embedding?: boolean;
   /** A fill-in-the-middle request: only FIM models fit it. */
   fim?: boolean;
+  /** A media request: only media models of that kind fit it. */
+  media?: 'image' | 'speech' | 'transcription';
 }
 
 export interface RoutePolicy {
@@ -84,6 +88,10 @@ export type ExclusionReason =
   | 'embedding'
   | 'not_embedding'
   | 'not_fim'
+  | 'media'
+  | 'not_image'
+  | 'not_speech'
+  | 'not_transcription'
   | 'tools'
   | 'vision'
   | 'json_schema'
@@ -121,6 +129,8 @@ function exclusionFor(
   if (request.embedding && !route.embedding) return 'not_embedding';
   if (!request.embedding && route.embedding) return 'embedding';
   if (request.fim && !route.fim) return 'not_fim';
+  if (request.media && route.media !== request.media) return `not_${request.media}`;
+  if (!request.media && route.media) return 'media';
   if (request.tools && !route.tools) return 'tools';
   if (request.vision && !route.vision) return 'vision';
   if (request.jsonSchema && !route.jsonSchema) return 'json_schema';
@@ -198,6 +208,10 @@ const GAP_WORDING: Readonly<Record<ExclusionReason, readonly [one: string, many:
   embedding: ['is an embedding model', 'are embedding models'],
   not_embedding: ['is not an embedding model', 'are not embedding models'],
   not_fim: ["can't fill in the middle", "can't fill in the middle"],
+  media: ['is a media model', 'are media models'],
+  not_image: ["doesn't make images", "don't make images"],
+  not_speech: ["doesn't speak", "don't speak"],
+  not_transcription: ["doesn't transcribe", "don't transcribe"],
   tools: ['lacks tool calling', 'lack tool calling'],
   vision: ['lacks image input', 'lack image input'],
   json_schema: ['lacks JSON-schema output', 'lack JSON-schema output'],

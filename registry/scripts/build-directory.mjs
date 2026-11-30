@@ -29,6 +29,7 @@ export function buildDirectory() {
         ...(m.auth.key_url ? { keyUrl: m.auth.key_url } : {}),
         quirks: m.quirks ?? [],
         ...(m.fim ? { fim: m.fim } : {}),
+        ...(m.media_models?.length ? { mediaModels: m.media_models } : {}),
         ...(m.data_policy?.trains_on_inputs !== undefined
           ? { trainsOnInputs: m.data_policy.trains_on_inputs }
           : {}),
@@ -53,6 +54,8 @@ export interface ProviderInfo {
   trainsOnInputs?: boolean;
   /** Fill in the middle: the style, and the models that do it (all of them when absent). */
   fim?: { style: 'suffix' | 'mistral' | 'deepseek'; models?: string[] };
+  /** Image, speech and transcription models. */
+  mediaModels?: Array<{ id: string; kind: 'image' | 'speech' | 'transcription' }>;
   status: string;
 }
 

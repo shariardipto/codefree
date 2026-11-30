@@ -16,6 +16,8 @@ export interface ProviderInfo {
   trainsOnInputs?: boolean;
   /** Fill in the middle: the style, and the models that do it (all of them when absent). */
   fim?: { style: 'suffix' | 'mistral' | 'deepseek'; models?: string[] };
+  /** Image, speech and transcription models. */
+  mediaModels?: Array<{ id: string; kind: 'image' | 'speech' | 'transcription' }>;
   status: string;
 }
 
@@ -783,6 +785,16 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     },
     "keyUrl": "https://console.groq.com/keys",
     "quirks": [],
+    "mediaModels": [
+      {
+        "id": "whisper-large-v3",
+        "kind": "transcription"
+      },
+      {
+        "id": "whisper-large-v3-turbo",
+        "kind": "transcription"
+      }
+    ],
     "status": "unverified"
   },
   {
@@ -1527,6 +1539,40 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     },
     "keyUrl": "https://platform.openai.com/api-keys",
     "quirks": [],
+    "mediaModels": [
+      {
+        "id": "gpt-image-1",
+        "kind": "image"
+      },
+      {
+        "id": "dall-e-3",
+        "kind": "image"
+      },
+      {
+        "id": "gpt-4o-mini-tts",
+        "kind": "speech"
+      },
+      {
+        "id": "tts-1",
+        "kind": "speech"
+      },
+      {
+        "id": "tts-1-hd",
+        "kind": "speech"
+      },
+      {
+        "id": "gpt-4o-transcribe",
+        "kind": "transcription"
+      },
+      {
+        "id": "gpt-4o-mini-transcribe",
+        "kind": "transcription"
+      },
+      {
+        "id": "whisper-1",
+        "kind": "transcription"
+      }
+    ],
     "status": "unverified"
   },
   {
@@ -1541,6 +1587,40 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     },
     "keyUrl": "https://platform.openai.com/api-keys",
     "quirks": [],
+    "mediaModels": [
+      {
+        "id": "gpt-image-1",
+        "kind": "image"
+      },
+      {
+        "id": "dall-e-3",
+        "kind": "image"
+      },
+      {
+        "id": "gpt-4o-mini-tts",
+        "kind": "speech"
+      },
+      {
+        "id": "tts-1",
+        "kind": "speech"
+      },
+      {
+        "id": "tts-1-hd",
+        "kind": "speech"
+      },
+      {
+        "id": "gpt-4o-transcribe",
+        "kind": "transcription"
+      },
+      {
+        "id": "gpt-4o-mini-transcribe",
+        "kind": "transcription"
+      },
+      {
+        "id": "whisper-1",
+        "kind": "transcription"
+      }
+    ],
     "status": "unverified"
   },
   {
