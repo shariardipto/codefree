@@ -288,17 +288,25 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - a fake engine that passes it
 - **Done:** the contract suite passes against the fake engine in Node and workerd.
 
-### P2-03 [ ] Workspace tools and safety (review)
+### P2-03a [x] Agent safety rules and tools (review)
 
 - **Read:** 10-security (agent damage; code and secrets sent to providers).
+- **Made** (`packages/agent`):
+  - `safety.ts`: `workspacePath` (no absolute paths, no `..` escape, no `.git`), `isSecretFile`, and `commandRisk` (safe, ask or never, decided by the riskiest part of a command)
+  - `workspace.ts`: the Workspace interface and MemoryWorkspace
+  - `tools.ts`: the six tools; the permission gate for each mode (a secret file asks every time); the undo journal; a line diff for permission requests
+  - the reference engine now uses these rules, so the contract suite pins them
+- **Done:** tests cover path escapes, secret files, command ratings, the gate and undo.
+
+### P2-03b [ ] The CLI's Workspace on disk (review)
+
+- **Read:** 10-security (agent damage).
 - **Make:**
-  - the Workspace interface: read, write, list, search and exec; the Bun implementation in `apps/cli`
-  - the tools: read, edit (exact replace), write, glob, grep and shell
-  - paths confined to the workspace root, with no escape through `..` or symlinks
-  - `isSecretFile`: never read or send `.env`, keys or credentials
-  - `commandRisk`: safe, ask or never, for every shell command
-  - the permission rules for each mode, and an undo journal that keeps every file's previous bytes
-- **Done:** tests cover path escapes, secret files, command ratings, and Undo all restoring files byte for byte.
+  - the Workspace in `apps/cli`: every path resolved against the real path of the root, so symlinks can't lead outside
+  - list that skips `.git`, `node_modules` and the ignored folders
+  - exec through the platform shell, with a timeout and cancel that stop the whole process tree
+  - the undo journal on disk, byte for byte, including binary files
+- **Done:** tests cover symlink escapes, timeouts, cancel, and undo restoring files byte for byte.
 
 ### P2-04 [ ] Agent loop
 
