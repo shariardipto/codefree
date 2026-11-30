@@ -2,15 +2,17 @@
 // Gate C from VS Code (doc/11-roadmap.md; e2e/gate-c runs these). The panel's agent drives the real CLI through
 // `codefree serve --stdio`; the CLI's gateway calls a scripted model served on this machine (the Gate C fixture,
 // added as a local custom endpoint with a pinned profile), so no live provider is involved (AGENTS.md).
+// C3 runs the AgentEngine contract through the extension's own client (startServe's RpcEngine) against that CLI,
+// with the scripted model swapped for each case.
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AgentEvent } from '@codefree/agent';
-import { type Script, scriptedModel } from '@codefree/agent/testing';
+import { agentEngineContract, type Script, scriptedModel } from '@codefree/agent/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AgentController, type AgentState, type Serve, startServe } from '../src/index.js';
 
@@ -23,8 +25,10 @@ const BUN = ['-y', 'bun@1.4.5', 'src/main.ts'];
 const home = mkdtempSync(join(tmpdir(), 'codefree-vscode-home-'));
 const repo = mkdtempSync(join(tmpdir(), 'codefree-vscode-repo-'));
 const env = { ...process.env, CODEFREE_HOME: home, CI: 'true' };
-const model = scriptedModel(script);
+/** The model behind the local provider: the Gate C fixture, then each C3 case's turns. */
+let model = scriptedModel(script);
 let provider: Server;
+const workspaces: string[] = [];
 let serve: Serve;
 
 /** `codefree <args>` from source, in the test's own home folder. Async: the scripted model answers in this process. */
@@ -93,7 +97,7 @@ afterAll(async () => {
   await serve?.stop();
   provider?.close();
   // Windows may hold the CLI's files for a moment after it exits.
-  for (const dir of [home, repo])
+  for (const dir of [home, repo, ...workspaces])
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
@@ -142,3 +146,31 @@ describe('Gate C', () => {
     expect(testsPass()).toBe(false);
   }, 60_000);
 });
+
+// C3: the contract the CLI's own tests run (apps/cli/test/agent-commands.test.ts), here through the extension's client.
+agentEngineContract(
+  'C3 VS Code: the extension’s engine over codefree serve --stdio',
+  async ({ files, turns }) => {
+    model = scriptedModel({ task: 'contract', model: script.model, turns });
+    const dir = mkdtempSync(join(tmpdir(), 'codefree-vscode-c3-'));
+    workspaces.push(dir);
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), content);
+    }
+    return {
+      engine: serve.engine,
+      workspace: dir,
+      files: async () =>
+        Object.fromEntries(
+          readdirSync(dir, { recursive: true, withFileTypes: true })
+            .filter((entry) => entry.isFile())
+            .map((entry): [string, string] => {
+              const full = join(entry.parentPath, entry.name);
+              return [full.slice(dir.length + 1).replace(/\\/g, '/'), readFileSync(full, 'utf8')];
+            })
+            .sort(([a], [b]) => (a < b ? -1 : 1)),
+        ),
+    };
+  },
+);

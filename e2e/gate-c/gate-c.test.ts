@@ -80,8 +80,26 @@ describe('Gate C', () => {
     },
     10 * MINUTES,
   );
-  it.todo(
+  it(
     'C3 the agent engine contract tests (sessions, events, permissions) pass in the CLI and in VS Code (P2-02, P2-05, P2-06)',
+    () => {
+      // The CLI: the contract through `codefree serve --stdio` in-process, over a line pipe.
+      const cli = runCheck('pnpm', [
+        '--filter',
+        '@codefree/cli',
+        'exec',
+        'vitest',
+        'run',
+        'test/agent-commands.test.ts',
+        '-t',
+        'AgentEngine',
+      ]);
+      expect(cli.code, cli.tail).toBe(0);
+      // VS Code: the contract through the extension's client, against the CLI as a separate process.
+      const vscode = vscodeGate('C3');
+      expect(vscode.code, vscode.tail).toBe(0);
+    },
+    15 * MINUTES,
   );
 
   it('harness: the sample repo starts with a failing test, and the script fixes it', () => {
