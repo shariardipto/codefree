@@ -31,7 +31,7 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   serve --stdio                  the agent for VS Code (JSON-RPC)
   bridge --stdio                 the desktop app's account calls, with this CLI's session
   acp                            the agent for Zed, JetBrains and Neovim (Agent Client Protocol, on stdio)
-  mcp list | add <name> -- <command> [args...] | approve <name> | remove <name> | token
+  mcp list | add <name> -- <command> [args...] | add <name> --from <id> | approve <name> | remove <name> | token
                                  MCP servers behind the gateway's /mcp; each machine approves what it runs
                                  agent flags: [--cwd <dir>] [--model <name>] [--mode ask|auto|plan]
 

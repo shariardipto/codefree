@@ -6,10 +6,11 @@ import Ajv2020Module from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import mcpSchema from '../schema/mcp.schema.json' with { type: 'json' };
 import providerSchema from '../schema/provider.schema.json' with { type: 'json' };
 import toolSchema from '../schema/tool.schema.json' with { type: 'json' };
 // @ts-expect-error: a plain .mjs build script without types.
-import { buildDirectory, buildTools } from '../scripts/build-directory.mjs';
+import { buildDirectory, buildMcp, buildTools } from '../scripts/build-directory.mjs';
 
 // CJS interop: both packages ship `module.exports.default`.
 const Ajv2020 = (Ajv2020Module as unknown as { default?: typeof Ajv2020Module }).default ?? Ajv2020Module;
@@ -76,6 +77,58 @@ describe('provider manifests', () => {
       expect(request.method).toBe('POST');
     });
   }
+});
+
+interface McpManifest {
+  id: string;
+  command: string;
+  args: string[];
+  env?: Array<{ name: string }>;
+}
+
+describe('MCP server manifests (P4-02)', () => {
+  const validateMcp = ajv.compile(mcpSchema);
+  const mcpDir = new URL('../mcp/', import.meta.url);
+  const servers = readdirSync(mcpDir)
+    .filter((f) => f.endsWith('.yaml'))
+    .map((file) => ({ file, data: parse(readFileSync(new URL(file, mcpDir), 'utf8')) as McpManifest }));
+
+  it('has about 10 servers with unique ids', () => {
+    expect(servers.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(servers.map((s) => s.data.id)).size).toBe(servers.length);
+  });
+
+  for (const { file, data } of servers) {
+    it(`${file} is valid, and \`codefree mcp add\` would take it`, () => {
+      expect(validateMcp(data), ajv.errorsText(validateMcp.errors)).toBe(true);
+      expect(file).toBe(`${data.id}.yaml`);
+      // The rules of apps/cli/src/mcp/config.ts: the id is a server name, and nothing names a path on one machine.
+      expect(data.id).not.toBe('codefree');
+      for (const value of data.args) expect(value, value).not.toMatch(/(^|=)(\/|~|[A-Za-z]:[\\/]|\\\\)/);
+      expect(new Set((data.env ?? []).map((e) => e.name)).size).toBe((data.env ?? []).length);
+    });
+  }
+
+  it('rejects a manifest that names a path or carries an env value', () => {
+    const bad = {
+      id: 'files',
+      name: 'Files',
+      description: 'x',
+      homepage: 'http://example.com',
+      license: 'MIT',
+      command: '/usr/bin/files',
+      args: [],
+      env: [{ name: 'TOKEN', description: 'x', value: 'secret' }],
+    };
+    expect(validateMcp(bad)).toBe(false);
+    const paths = (validateMcp.errors ?? []).map((e) => e.instancePath);
+    expect(paths).toEqual(expect.arrayContaining(['/homepage', '/command', '/env/0']));
+  });
+
+  it('matches the generated directory (run `pnpm --filter @codefree/registry build:directory`)', () => {
+    const committed = readFileSync(new URL('../generated/mcp.ts', import.meta.url), 'utf8');
+    expect(committed).toBe(buildMcp());
+  });
 });
 
 describe('schemas stay in step with the code', () => {

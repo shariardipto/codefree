@@ -571,7 +571,7 @@ A public page for the registry, plugins that are data, and chats that move betwe
   - `pnpm gate:e`
 - **Done:** `pnpm gate:e` runs, and every check is still a todo.
 
-### P4-02 [ ] MCP server manifests
+### P4-02 [x] MCP server manifests
 
 - **Read:** 04-gateway (MCP, external agents); 12-repo (registry); 14-decisions (ADR-030, ADR-038).
 - **Make:**

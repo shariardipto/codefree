@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: CC0-1.0
+# The current time and time zone conversions. Needs uv (uvx).
+id: time
+name: Time
+description: Tells the current time and converts between time zones.
+homepage: https://github.com/modelcontextprotocol/servers/tree/main/src/time
+license: MIT
+command: uvx
+args: ["mcp-server-time"]

@@ -42,6 +42,8 @@ export interface Services {
   stdio?: { lines: AsyncIterable<string>; write(text: string): void };
   /** Catalog keys to trust instead of the built-in ones. Tests only; the binary never sets it. */
   catalogKeys?: readonly string[];
+  /** MCP server manifests to use instead of the registry's. Tests only; the binary never sets it. */
+  mcpManifests?: readonly import('@codefree/registry').McpManifest[];
 }
 
 export const systemClock: Clock = {

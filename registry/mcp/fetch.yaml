@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: CC0-1.0
+# Fetches a web page as Markdown. Needs uv (uvx).
+id: fetch
+name: Fetch
+description: Fetches a web page and gives it to the model as Markdown.
+homepage: https://github.com/modelcontextprotocol/servers/tree/main/src/fetch
+license: MIT
+command: uvx
+args: ["mcp-server-fetch"]

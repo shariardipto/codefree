@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# Up-to-date library documentation for the model.
+id: context7
+name: Context7
+description: Looks up current documentation and code examples for libraries.
+homepage: https://github.com/upstash/context7
+license: MIT
+command: npx
+args: ["-y", "@upstash/context7-mcp"]
+env:
+  - name: CONTEXT7_API_KEY
+    description: An API key for higher rate limits; it works without one.
+    secret: true

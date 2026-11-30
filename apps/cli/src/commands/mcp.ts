@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // `codefree mcp` (ADR-027; doc/07-clients.md): the user's MCP servers behind the gateway's /mcp. REVIEW REQUIRED.
-//   add      a synced config; adding it on this machine approves it here
+//   add      a synced config; adding it on this machine approves it here. `--from <id>` takes the command and
+//            arguments from an MCP server manifest (registry/mcp) and asks for the env values it needs
 //   approve  lets a config synced from another machine run here (shows the exact command first)
 //   remove   deletes the config everywhere      list   configs and whether each may run here
 //   token    a tool token with only the `mcp` scope, for an MCP client
 import { clientSchema as c } from '@codefree/db/client';
 import { generateToolToken, hashToken, MCP_SCOPE } from '@codefree/gateway-core/server';
+import { MCP_SERVERS } from '@codefree/registry';
 import type { McpServerData } from '@codefree/sync';
 import { and, eq, isNull } from 'drizzle-orm';
 import { flag, flagAll, has } from '../args.js';
@@ -21,6 +23,7 @@ import { type Ctx, emit, sessionToken, syncIfSignedIn } from './common.js';
 const USAGE = `Usage:
   codefree mcp list
   codefree mcp add <name> [--env NAME=value] -- <command> [args...]   (write paths as {home}/… or {env:NAME})
+  codefree mcp add <name> --from <id> [--env NAME=value] [-- args...]  (a server from the registry)
   codefree mcp approve <name> [--yes]
   codefree mcp remove <name>
   codefree mcp token [--tool <name>]`;
@@ -59,6 +62,43 @@ async function approve(ctx: Ctx, serverId: string, data: McpServerData) {
   await db.insert(c.mcpApproval).values(row).onConflictDoUpdate({ target: c.mcpApproval.serverId, set: row });
 }
 
+/**
+ * The command and arguments from an MCP server manifest, with the user's arguments after them. Asks for each env value
+ * the manifest needs and `--env` didn't give (or says which flag to pass where it can't ask); optional ones it leaves.
+ */
+async function fromManifest(
+  ctx: Ctx,
+  name: string,
+  id: string,
+  extra: string[],
+  env: Record<string, string>,
+): Promise<[string, string[]]> {
+  const manifests = ctx.services.mcpManifests ?? MCP_SERVERS;
+  const manifest = manifests.find((m) => m.id === id);
+  if (!manifest)
+    throw new CliError(
+      `No MCP server ${id} in the registry. Known: ${manifests.map((m) => m.id).join(', ')}.`,
+      ExitCode.usage,
+      'not_found',
+    );
+  if (manifest.user_args?.required && extra.length === 0)
+    throw usageError(
+      `${manifest.name} needs more: ${manifest.user_args.description}\nAdd them after --: codefree mcp add ${name} --from ${id} -- …`,
+    );
+  for (const need of manifest.env ?? []) {
+    if (!need.required || env[need.name] !== undefined) continue;
+    const value = await ask(
+      ctx.services.io,
+      `${need.name} (${need.description}): `,
+      `pass --env ${need.name}=…`,
+      need.secret === true,
+    );
+    if (!value) throw usageError(`${manifest.name} needs ${need.name}.`);
+    env[need.name] = value;
+  }
+  return [manifest.command, [...manifest.args, ...extra]];
+}
+
 export async function mcp(ctx: Ctx, action: string | undefined, words: string[]): Promise<void> {
   const { services } = ctx;
   const db = await services.db();
@@ -77,14 +117,19 @@ export async function mcp(ctx: Ctx, action: string | undefined, words: string[])
       return;
     }
     case 'add': {
-      const [name, command, ...args] = words;
-      if (!name || !command) throw usageError(USAGE);
+      const [name, ...rest] = words;
+      if (!name) throw usageError(USAGE);
       const env: Record<string, string> = {};
       for (const pair of flagAll(ctx.args, 'env')) {
         const eq = pair.indexOf('=');
         if (eq <= 0) throw usageError(`--env takes NAME=value, not ${pair}.`);
         env[pair.slice(0, eq)] = pair.slice(eq + 1);
       }
+      const from = flag(ctx.args, 'from');
+      const [command, args] = from
+        ? await fromManifest(ctx, name, from, rest, env)
+        : [rest[0], rest.slice(1)];
+      if (!command) throw usageError(USAGE);
       const data: McpServerData = { name, command, args, ...(Object.keys(env).length ? { env } : {}) };
       const problem = checkServer(data);
       if (problem) throw usageError(problem);

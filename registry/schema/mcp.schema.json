@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:codefree:registry:mcp",
+  "title": "Codefree MCP server manifest (doc/04-gateway.md, MCP). What `codefree mcp add <name> --from <id>` fills in: a command on PATH, its arguments, and the names of the environment values the server needs, never the values. Arguments may use {home} and {env:NAME}.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "description", "homepage", "license", "command", "args"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "description": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "homepage": { "type": "string", "format": "uri", "pattern": "^https://" },
+    "license": { "type": "string", "minLength": 1, "description": "An SPDX license expression." },
+    "command": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "A command on PATH, such as npx, uvx or docker; never a path."
+    },
+    "args": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "user_args": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description"],
+      "description": "Arguments the user adds after --, such as the folders a server may use.",
+      "properties": {
+        "description": { "type": "string", "minLength": 1 },
+        "required": { "type": "boolean" }
+      }
+    },
+    "env": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "description"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+          "description": { "type": "string", "minLength": 1 },
+          "required": { "type": "boolean" },
+          "secret": { "type": "boolean", "description": "Asked for without echo, like a key." }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: CC0-1.0
+# A knowledge graph kept in a local file.
+id: memory
+name: Memory
+description: A knowledge graph the model can store facts in and recall them from, kept in a local file.
+homepage: https://github.com/modelcontextprotocol/servers/tree/main/src/memory
+license: Apache-2.0 AND MIT
+command: npx
+args: ["-y", "@modelcontextprotocol/server-memory"]
+env:
+  - name: MEMORY_FILE_PATH
+    description: Where to keep the memory file, written as {home}/…; the server picks a place when it isn't set.

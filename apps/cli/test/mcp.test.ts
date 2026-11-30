@@ -59,6 +59,8 @@ function client(gateway: LocalGateway, token: string) {
   };
 }
 
+/** The message of the error a command just printed with --json. */
+const errorMessage = (device: Device) => device.io.json<{ error: { message: string } }>().error.message;
 const toolNames = async (call: ReturnType<typeof client>) =>
   ((await call('tools/list')).body.result?.tools ?? []).map((t) => t.name);
 const started = (name: string) =>
@@ -196,5 +198,67 @@ describe('MCP', () => {
     expect(b.io.json()).toEqual([]);
     expect(await toolNames(callA)).not.toContain('echo.echo');
     expect(await toolNames(callB)).not.toContain('echo.echo');
+  });
+
+  it('adds a server from a registry manifest, asking only for what it needs (P4-02)', async () => {
+    a.services.mcpManifests = [
+      {
+        id: 'echo-server',
+        name: 'Echo',
+        description: 'Says back what it gets.',
+        homepage: 'https://example.com/echo',
+        license: 'CC0-1.0',
+        command: 'node',
+        args: ['{env:ECHO_MCP_SCRIPT}'],
+        user_args: { description: 'Add --shout to answer in capitals.' },
+        env: [
+          { name: 'ECHO_GREETING', description: 'A greeting.', required: true, secret: true },
+          { name: 'ECHO_COLOR', description: 'Optional.' },
+        ],
+      },
+    ];
+    expect(await a.run('mcp', 'add', 'loud', '--from', 'nothing-here', '--json')).toBe(ExitCode.usage);
+    expect(errorMessage(a)).toContain('Known: echo-server');
+    // A required value it can't ask for here: refused, naming the flag to pass.
+    expect(await a.run('mcp', 'add', 'loud', '--from', 'echo-server', '--json')).toBe(ExitCode.usage);
+    expect(errorMessage(a)).toContain('--env ECHO_GREETING=');
+    expect(
+      await a.run(
+        'mcp',
+        'add',
+        'loud',
+        '--from',
+        'echo-server',
+        '--env',
+        'ECHO_GREETING=hi',
+        '--json',
+        '--',
+        '--shout',
+      ),
+    ).toBe(ExitCode.ok);
+    expect(a.io.json()).toEqual({
+      name: 'loud',
+      command: 'ECHO_GREETING=hi node {env:ECHO_MCP_SCRIPT} --shout',
+      state: 'approved',
+    });
+    expect(
+      (await callA('tools/call', { name: 'loud.echo', arguments: { text: 'hey' } })).body.result,
+    ).toEqual({ content: [{ type: 'text', text: 'HEY' }] });
+    // Another machine still approves it before it runs there.
+    expect(await b.run('sync', '--json')).toBe(ExitCode.ok);
+    expect(await b.run('mcp', 'list', '--json')).toBe(ExitCode.ok);
+    expect(b.io.json()).toEqual([
+      {
+        name: 'loud',
+        command: 'ECHO_GREETING=hi node {env:ECHO_MCP_SCRIPT} --shout',
+        state: 'waiting for approval',
+      },
+    ]);
+    delete a.services.mcpManifests;
+  });
+
+  it('knows the registry’s MCP servers, and one that needs arguments says so', async () => {
+    expect(await a.run('mcp', 'add', 'files', '--from', 'filesystem', '--json')).toBe(ExitCode.usage);
+    expect(errorMessage(a)).toContain('The folders it may use');
   });
 });

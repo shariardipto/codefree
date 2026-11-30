@@ -4,7 +4,7 @@
 AGENTS.md  CLAUDE.md (imports AGENTS.md)  STATUS.md  doc/
 apps/      api (Hono, entry.worker.ts, entry.node.ts, SyncHub) · web · cli · vscode (P2) · desktop (P3)
 packages/  shared · canonical · adapters · gateway-core · catalog · crypto* · sync · auth* · db · platform · agent (P2) · sdk · ui
-registry/  providers/ · tools/ · schema/   (CC0)
+registry/  providers/ · tools/ · mcp/ · schema/   (CC0)
 ops/       endpoints.json · backup/ (the private repo's workflow) · restore/verify.ts · monitor/quota.ts   (@codefree/ops)
 deploy/    wrangler.jsonc · docker/
 specs/     design records for breaking changes

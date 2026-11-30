@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# Controls and inspects a Chrome browser.
+id: chrome-devtools
+name: Chrome DevTools
+description: Controls a Chrome browser and reads its console, network and performance traces.
+homepage: https://github.com/ChromeDevTools/chrome-devtools-mcp
+license: Apache-2.0
+command: npx
+args: ["-y", "chrome-devtools-mcp"]
+user_args:
+  description: Options such as --headless or --isolated.

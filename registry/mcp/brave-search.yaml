@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: CC0-1.0
+# Web search through the Brave Search API.
+id: brave-search
+name: Brave Search
+description: Searches the web, news, images and videos through the Brave Search API.
+homepage: https://github.com/brave/brave-search-mcp-server
+license: MIT
+command: npx
+args: ["-y", "@brave/brave-search-mcp-server"]
+env:
+  - name: BRAVE_API_KEY
+    description: Your Brave Search API key.
+    required: true
+    secret: true

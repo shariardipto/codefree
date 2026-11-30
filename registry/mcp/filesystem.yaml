@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: CC0-1.0
+# Reads, writes and searches files, only inside the folders it is given.
+id: filesystem
+name: Filesystem
+description: Reads, writes and searches files, only inside the folders you give it.
+homepage: https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem
+license: Apache-2.0 AND MIT
+command: npx
+args: ["-y", "@modelcontextprotocol/server-filesystem"]
+user_args:
+  description: The folders it may use, written as {home}/… (for example {home}/projects).
+  required: true

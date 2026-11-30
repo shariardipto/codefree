@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: CC0-1.0
+# Step-by-step reasoning the model can revise.
+id: sequential-thinking
+name: Sequential Thinking
+description: Lets the model work through a problem in steps it can revise and branch.
+homepage: https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking
+license: Apache-2.0 AND MIT
+command: npx
+args: ["-y", "@modelcontextprotocol/server-sequential-thinking"]

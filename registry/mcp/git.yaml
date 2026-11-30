@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# Reads and changes Git repositories. Needs uv (uvx).
+id: git
+name: Git
+description: Reads history, diffs and status of Git repositories, and can stage and commit.
+homepage: https://github.com/modelcontextprotocol/servers/tree/main/src/git
+license: MIT
+command: uvx
+args: ["mcp-server-git"]
+user_args:
+  description: To keep it to one repository, add --repository {home}/… .
