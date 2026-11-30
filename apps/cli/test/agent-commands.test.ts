@@ -8,7 +8,13 @@ import { dirname, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { RpcEngine } from '@codefree/agent';
-import { agentEngineContract, type Script, type ScriptedTurn, scriptedModel } from '@codefree/agent/testing';
+import {
+  AcpTestClient,
+  agentEngineContract,
+  type Script,
+  type ScriptedTurn,
+  scriptedModel,
+} from '@codefree/agent/testing';
 import { clientSchema as c } from '@codefree/db/client';
 import { afterAll, describe, expect, it } from 'vitest';
 import { openWorkspace } from '../src/agent/workspace.js';
@@ -182,4 +188,33 @@ agentEngineContract('codefree serve --stdio', async ({ files, turns }) => {
 it('serve --stdio needs --stdio', async () => {
   const { device } = await machine([]);
   expect(await device.run('serve', '--json')).toBe(ExitCode.usage);
+});
+
+describe('codefree acp', () => {
+  it('fixes the sample repo as an editor drives it, asking the editor before the edit and the test run', async () => {
+    const repo = sampleRepo();
+    const { device } = await machine(script.turns);
+    const toServer = new PassThrough();
+    const fromServer = new PassThrough();
+    pipes.push(toServer);
+    device.services.stdio = { lines: readLines(toServer), write: (text) => fromServer.write(text) };
+    void device.run('acp').finally(() => fromServer.end());
+    const editor = new AcpTestClient({
+      send: (message) => toServer.write(`${message}\n`),
+      messages: readLines(fromServer),
+    });
+    expect(await editor.request('initialize', { protocolVersion: 1, clientCapabilities: {} })).toMatchObject({
+      protocolVersion: 1,
+      agentInfo: { name: 'codefree' },
+    });
+    const { sessionId } = await editor.request<{ sessionId: string }>('session/new', {
+      cwd: repo,
+      mcpServers: [],
+    });
+    expect(
+      await editor.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: script.task }] }),
+    ).toEqual({ stopReason: 'end_turn' });
+    expect(editor.permissions.map((p) => p.toolCall.kind)).toEqual(['edit', 'execute']);
+    expect(await testsPass(repo)).toBe(true);
+  }, 120_000);
 });

@@ -180,7 +180,16 @@ One binary per OS, for x64 and arm64.
 
 ## ACP editors (P3)
 
-`codefree acp` speaks the Agent Client Protocol. Supports Zed, JetBrains and Neovim.
+`codefree acp` speaks the Agent Client Protocol (version 1) on stdin and stdout, for Zed, JetBrains IDEs and Neovim. It bridges the same engine as `serve --stdio` (`serveAcp` in `packages/agent/src/acp.ts`).
+
+- **Setup:** add a custom agent in the editor's ACP settings with the command `codefree acp`. In Zed that's an entry under `agent_servers` in settings; JetBrains IDEs with ACP support and Neovim's ACP plugins take the same command. It needs no account; models come from the CLI's providers and profiles.
+- **Sessions:** `session/new` opens an engine session in the editor's folder (`cwd`). The three modes are ACP session modes (`ask`, `auto`, `plan`); `session/set_mode` switches, and a `current_mode_update` confirms it.
+- **Prompts:** text blocks go as they are. An embedded file goes with its path, unless it holds secrets (`isSecretFile`): then a note goes instead. A linked file is named, and the agent reads it itself.
+- **Updates:** answers are `agent_message_chunk`s. Each tool call is a `tool_call` (with its kind, a title and the file's location), then a `tool_call_update` when it's done or failed.
+- **Permissions:** each one the engine asks for becomes `session/request_permission`, with the diff or the command. The options are allow once, allow for the session (edits and safe commands only, so a risky command asks every time) and deny. A cancelled request stops the run.
+- **Cancel:** `session/cancel` stops the run; the prompt answers with `stopReason: cancelled`.
+- **Not supported:** loading earlier sessions, images and audio in prompts, and the editor's file system and terminal (the agent uses the disk and its own shell).
+- **Tests:** an editor fixture (`AcpTestClient` in `@codefree/agent/testing`) drives the bridge, and `codefree acp` fixes the Gate C sample repo through it. Checking the real editors is the maintainer's part of Gate D2.
 
 ## Desktop (apps/desktop, P3)
 

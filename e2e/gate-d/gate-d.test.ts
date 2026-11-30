@@ -54,8 +54,18 @@ describe('Gate D', () => {
     },
     10 * MINUTES,
   );
-  it.todo(
+  it(
     'D2 ACP works in Zed and in one JetBrains IDE: the ACP fixture passes here, the maintainer checks the editors (P3-07)',
+    () => {
+      // The bridge against an editor fixture: modes, updates, permissions, cancel, secret files.
+      const bridge = vitest('@codefree/agent', ['test/acp.test.ts']);
+      expect(bridge.code, bridge.tail).toBe(0);
+      // `codefree acp` itself fixes the sample repo as an editor drives it.
+      const cli = vitest('@codefree/cli', ['test/agent-commands.test.ts', '-t', 'acp']);
+      expect(cli.code, cli.tail).toBe(0);
+      // The editors themselves are the maintainer's check (STATUS.md).
+    },
+    10 * MINUTES,
   );
   it.todo('D3 the desktop app runs on Windows, macOS and Linux (P3-11, P3-12, P3-13)');
   it.todo('D4 at least 30% headroom remains on every free limit (P3-15)');

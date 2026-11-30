@@ -2,7 +2,7 @@
 // The `codefree` command (doc/07-clients.md, CLI): parse, dispatch, map errors to exit codes.
 import { has, parseArgs } from './args.js';
 import { lock, login, logout, unlock, whoami } from './commands/account.js';
-import { code, run, serve } from './commands/agent.js';
+import { acp, code, run, serve } from './commands/agent.js';
 import type { Ctx } from './commands/common.js';
 import { catalogCommand, models, profiles, providers, sync, tokens, usage } from './commands/data.js';
 import { mcp } from './commands/mcp.js';
@@ -26,7 +26,8 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   tokens list | revoke <id>      sync     doctor     usage [--days 7]     catalog [--refresh]
   code [task]                    the coding agent, in this folder: asks before edits, Undo all at the end
   run "<task>" [--allow-edits] [--allow-commands safe|all]   one task, no questions (--json: events as lines)
-  serve --stdio                  the agent for editors (JSON-RPC)
+  serve --stdio                  the agent for VS Code (JSON-RPC)
+  acp                            the agent for Zed, JetBrains and Neovim (Agent Client Protocol, on stdio)
   mcp list | add <name> -- <command> [args...] | approve <name> | remove <name> | token
                                  MCP servers behind the gateway's /mcp; each machine approves what it runs
                                  agent flags: [--cwd <dir>] [--model <name>] [--mode ask|auto|plan]
@@ -93,6 +94,9 @@ export async function runCli(argv: readonly string[], services: Services): Promi
         break;
       case 'serve':
         await serve(ctx);
+        break;
+      case 'acp':
+        await acp(ctx);
         break;
       case 'mcp':
         await mcp(

@@ -463,14 +463,14 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - a setting to pick the profile, off by default; secret files never get completions (`isSecretFile`)
 - **Done:** tests drive the provider against the real `serve --stdio` and a fixture FIM model; a secret file gets nothing.
 
-### P3-07 [ ] `codefree acp` (review)
+### P3-07 [x] `codefree acp` (review)
 
 - **Read:** 07-clients (ACP editors, AgentEngine); 10-security (agent damage).
 - **Make:**
   - `codefree acp`: the Agent Client Protocol over stdio, bridging AgentEngine (sessions, prompts, updates, permission requests, cancel)
   - the editor's permission answers map to the engine's; the modes map to ACP session modes
   - setup notes for Zed and JetBrains in the docs
-- **Done:** an ACP client fixture runs the AgentEngine contract through `codefree acp`, and the sample repo's failing test passes through it (the maintainer checks Zed and one JetBrains IDE for Gate D2).
+- **Done:** an ACP editor fixture drives the bridge (sessions, modes, updates, permissions, cancel; ACP has no session listing or undo, so the rest of the AgentEngine contract stays with `serve --stdio`), and the sample repo's failing test passes through `codefree acp` (the maintainer checks Zed and one JetBrains IDE for Gate D2).
 
 ### P3-08 [ ] Gateway media endpoints
 

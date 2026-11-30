@@ -2,6 +2,7 @@
 // @codefree/agent: the AgentEngine interface and Codefree's coding agent (doc/07-clients.md; ADR-015).
 // Runtime-neutral (R6): files and commands go through a Workspace the client provides (P2-03).
 
+export { ACP_MODES, ACP_PROTOCOL_VERSION, permissionOptions, promptText, serveAcp } from './acp.js';
 export {
   CONTEXT_CHARS,
   Engine,
