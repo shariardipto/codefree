@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: CC0-1.0
 # status: unverified until a maintainer or the nightly probe confirms it against the live API.
 id: akash
-name: "Akash Chat API"
+name: "AkashML"
 protocol: openai-chat
-base_url: https://chatapi.akash.network/api/v1
-auth: { type: bearer, key_url: "https://chatapi.akash.network" }
+base_url: https://api.akashml.com/v1
+auth: { type: bearer, key_url: "https://akashml.com" }
 discovery: { type: openai-models }
 models_source: discovery
 quirks: []

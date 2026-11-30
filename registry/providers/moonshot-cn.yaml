@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: moonshot-cn
+name: "Moonshot AI (China)"
+protocol: openai-chat
+base_url: https://api.moonshot.cn/v1
+auth: { type: bearer, key_url: "https://platform.moonshot.cn/console/api-keys" }
+discovery: { type: openai-models }
+models_source: discovery
+quirks: []
+status: unverified

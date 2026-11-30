@@ -107,7 +107,8 @@ The build keeps only facts from models.dev: context size, output limit, tools, v
 **The nightly provider probe** (`probeLiveness` in `packages/catalog`, run by catalog.yml with `--probe`):
 
 - It sends no key. It asks each cloud provider for its model list, or, without one, sends an empty request (to `/embeddings` for embedding-only providers). Local servers and URLs with placeholders aren't probed.
-- **Pass:** a JSON answer with 200, 400, 401, 403, 405, 415, 422 or 429. **Fail:** 404, a server error, HTML where the API should be, or no answer within 15 s. A failure is tried once more before it counts.
+- **Pass:** 401, 403 or 429, whatever the body (the API wants a key or wants you to slow down). 400, 405, 415 or 422 with a JSON error. A JSON model list (200 on GET), or 200 to the empty request (POST). When the model list is a 404 (some APIs hide it without a key), the chat or embeddings endpoint is asked instead.
+- **Fail:** a 404 on both, a redirect (the API moved; the detail names where), a server error, HTML where the API should be, or no answer within 15 s. A failure is tried once more before it counts.
 - The result goes in the provider's `probe: {ok, checked, detail, since}`. A provider that fails is disabled in that night's catalog, and `since` keeps the night the failing began. It's enabled again the first night it passes, so a failing provider is disabled within 24 h (Gate D1.2). The build log lists the disabled ones.
 - **Clients:** the gateway skips a disabled provider's routes (from the catalog cached on the machine). The web Providers page hides disabled providers from the catalog and puts a notice on a connection to one. `codefree providers list` and `doctor` say which connections are disabled.
 

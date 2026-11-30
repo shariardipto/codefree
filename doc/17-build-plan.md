@@ -434,7 +434,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - `codefree providers list` and `doctor` say which connections are disabled
 - **Done:** tests cover each: a disabled provider is skipped, explained, and comes back when the catalog enables it.
 
-### P3-04a [ ] Catalog to 150 providers
+### P3-04a [x] Catalog to 150 providers
 
 - **Read:** 04-gateway (manifest); 15-open-questions (Q11).
 - **Make:** about 35 more manifests, each with `terms_url` checked for clauses against third-party or browser clients (Q11).

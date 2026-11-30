@@ -45,14 +45,17 @@ const probe = (t: LivenessTarget, fetchFn: typeof fetch) =>
   probeLiveness(t, fetchFn, { today, retryAfterMs: 0 });
 
 describe('the provider probe', () => {
-  it('passes an API that answers, with or without wanting a key', async () => {
-    for (const status of [200, 401, 403, 429]) {
-      const p = provider(json(status, status === 200 ? { object: 'list', data: [] } : undefined));
-      expect(await probe(target(), p.fetchFn), String(status)).toEqual({
-        ok: true,
-        checked: today,
-        detail: `HTTP ${status}`,
-      });
+  it('passes an API that answers, with or without wanting a key, whatever its error body', async () => {
+    const replies: Array<[string, () => Response]> = [
+      ['a JSON model list', () => json(200, { object: 'list', data: [] })],
+      ['a JSON 401', () => json(401)],
+      ['a plain-text 401', () => new Response('Missing API key', { status: 401 })],
+      ['an empty 403', () => new Response(null, { status: 403 })],
+      ['a 429', () => new Response('slow down', { status: 429 })],
+    ];
+    for (const [what, reply] of replies) {
+      const p = provider(reply());
+      expect(await probe(target(), p.fetchFn), what).toMatchObject({ ok: true, checked: today });
       // One GET of the model list, and never a key.
       expect(p.asked).toEqual([
         { method: 'GET', url: 'https://api.zeta.test/v1/models', body: null, key: null },
@@ -60,23 +63,45 @@ describe('the provider probe', () => {
     }
   });
 
-  it('fails a missing page, a server error, an HTML page or no answer, after trying twice', async () => {
-    const cases: Array<[Response | Error, string]> = [
-      [new Response('Not Found', { status: 404 }), 'HTTP 404 from https://api.zeta.test/v1/models'],
-      [json(503), 'HTTP 503 from https://api.zeta.test/v1/models'],
+  it('falls back to the chat endpoint when the model list needs a key', async () => {
+    const p = provider(new Response('Not Found', { status: 404 }), json(400));
+    expect(await probe(target(), p.fetchFn)).toEqual({
+      ok: true,
+      checked: today,
+      detail: 'HTTP 400 (no model list without a key)',
+    });
+    expect(p.asked.map((a) => `${a.method} ${a.url}`)).toEqual([
+      'GET https://api.zeta.test/v1/models',
+      'POST https://api.zeta.test/v1/chat/completions',
+    ]);
+  });
+
+  it('fails a missing API, a move, a server error, an HTML page or no answer, after trying twice', async () => {
+    const notFound = () => new Response('Not Found', { status: 404 });
+    const cases: Array<[Array<() => Response | Error>, string]> = [
+      [[notFound, notFound], 'HTTP 404 from https://api.zeta.test/v1/chat/completions'],
       [
-        new Response('<html>Welcome</html>', { status: 200, headers: { 'content-type': 'text/html' } }),
-        'but not JSON',
+        [() => new Response(null, { status: 301, headers: { location: 'https://new.zeta.test/' } })],
+        'HTTP 301 from https://api.zeta.test/v1/models: moved to https://new.zeta.test/',
       ],
-      [new TypeError('fetch failed'), 'unreachable'],
+      [[() => json(503)], 'HTTP 503 from https://api.zeta.test/v1/models'],
+      [
+        [
+          () =>
+            new Response('<html>Welcome</html>', { status: 200, headers: { 'content-type': 'text/html' } }),
+        ],
+        'HTTP 200 from https://api.zeta.test/v1/models, but not JSON',
+      ],
+      [[() => new Response('<html>Bad request</html>', { status: 400 })], 'but not JSON'],
+      [[() => new TypeError('fetch failed')], 'unreachable'],
     ];
-    for (const [reply, detail] of cases) {
-      const second = reply instanceof Response ? reply.clone() : reply;
-      const p = provider(reply, second);
+    for (const [attempt, detail] of cases) {
+      // The same answers on the second try.
+      const p = provider(...attempt.map((f) => f()), ...attempt.map((f) => f()));
       const result = await probe(target(), p.fetchFn);
       expect(result?.ok, detail).toBe(false);
       expect(result?.detail).toContain(detail);
-      expect(p.asked).toHaveLength(2);
+      expect(p.asked).toHaveLength(attempt.length * 2);
     }
     // A failure that passes on the second try passes.
     const flaky = provider(json(502), json(401));
@@ -90,6 +115,13 @@ describe('the provider probe', () => {
       method: 'POST',
       url: 'https://api.zeta.test/v1/chat/completions',
       body: '{}',
+    });
+    // An API that accepts the empty request, in plain text, is there too.
+    const accepting = provider(
+      new Response('OK', { status: 200, headers: { 'content-type': 'text/plain' } }),
+    );
+    expect(await probe(target({ discovery: { type: 'none' } }), accepting.fetchFn)).toMatchObject({
+      ok: true,
     });
     const embeddings = provider(json(401));
     await probe(target({ discovery: { type: 'none' }, embeddingsOnly: true }), embeddings.fetchFn);

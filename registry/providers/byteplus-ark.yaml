@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: byteplus-ark
+name: "BytePlus ModelArk"
+protocol: openai-chat
+base_url: https://ark.ap-southeast.bytepluses.com/api/v3
+auth: { type: bearer, key_url: "https://console.byteplus.com/ark" }
+discovery: { type: openai-models }
+models_source: discovery
+quirks: []
+status: unverified

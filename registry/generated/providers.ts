@@ -19,6 +19,20 @@ export interface ProviderInfo {
 
 export const PROVIDERS: readonly ProviderInfo[] = [
   {
+    "id": "302ai",
+    "name": "302.AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.302.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://302.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "ai21",
     "name": "AI21 Labs",
     "protocol": "openai-chat",
@@ -29,6 +43,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://studio.ai21.com/account/api-key",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "aihubmix",
+    "name": "AiHubMix",
+    "protocol": "openai-chat",
+    "baseUrl": "https://aihubmix.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://aihubmix.com/token",
     "quirks": [],
     "status": "unverified"
   },
@@ -48,15 +76,29 @@ export const PROVIDERS: readonly ProviderInfo[] = [
   },
   {
     "id": "akash",
-    "name": "Akash Chat API",
+    "name": "AkashML",
     "protocol": "openai-chat",
-    "baseUrl": "https://chatapi.akash.network/api/v1",
+    "baseUrl": "https://api.akashml.com/v1",
     "baseUrlParams": [],
     "local": false,
     "auth": {
       "type": "bearer"
     },
-    "keyUrl": "https://chatapi.akash.network",
+    "keyUrl": "https://akashml.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "alibaba-qwen-cn",
+    "name": "Alibaba Cloud Bailian (China)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://bailian.console.aliyun.com",
     "quirks": [],
     "status": "unverified"
   },
@@ -127,6 +169,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://www.arliai.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "atlascloud",
+    "name": "Atlas Cloud",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.atlascloud.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://www.atlascloud.ai",
     "quirks": [],
     "status": "unverified"
   },
@@ -232,6 +288,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "byteplus-ark",
+    "name": "BytePlus ModelArk",
+    "protocol": "openai-chat",
+    "baseUrl": "https://ark.ap-southeast.bytepluses.com/api/v3",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.byteplus.com/ark",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "cerebras",
     "name": "Cerebras",
     "protocol": "openai-chat",
@@ -242,6 +312,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://cloud.cerebras.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "chatanywhere",
+    "name": "ChatAnywhere",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.chatanywhere.tech/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://api.chatanywhere.org",
     "quirks": [],
     "status": "unverified"
   },
@@ -275,6 +359,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "cloudrift",
+    "name": "CloudRift",
+    "protocol": "openai-chat",
+    "baseUrl": "https://inference.cloudrift.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://www.cloudrift.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "codestral",
     "name": "Mistral Codestral",
     "protocol": "openai-chat",
@@ -302,6 +400,48 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "cometapi",
+    "name": "CometAPI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.cometapi.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://api.cometapi.com/console/token",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "core42",
+    "name": "Core42 Compass",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.core42.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://compass.core42.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "crusoe",
+    "name": "Crusoe Managed Inference",
+    "protocol": "openai-chat",
+    "baseUrl": "https://managed-inference-api-proxy.crusoecloud.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.crusoecloud.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "databricks",
     "name": "Databricks Model Serving",
     "protocol": "openai-chat",
@@ -313,6 +453,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "bearer"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "deepbricks",
+    "name": "DeepBricks",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.deepbricks.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://deepbricks.ai",
     "quirks": [],
     "status": "unverified"
   },
@@ -359,6 +513,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "dmxapi",
+    "name": "DMXAPI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://www.dmxapi.cn/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://www.dmxapi.cn",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "docker-model-runner",
     "name": "Docker Model Runner (local)",
     "protocol": "openai-chat",
@@ -372,6 +540,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "electronhub",
+    "name": "Electron Hub",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.electronhub.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://playground.electronhub.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "exo",
     "name": "exo (local)",
     "protocol": "openai-chat",
@@ -381,6 +563,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "none"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "fanar",
+    "name": "Fanar",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.fanar.qa/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://api.fanar.qa",
     "quirks": [],
     "status": "unverified"
   },
@@ -533,6 +729,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://console.groq.com/keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "helicone",
+    "name": "Helicone AI Gateway",
+    "protocol": "openai-chat",
+    "baseUrl": "https://ai-gateway.helicone.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://us.helicone.ai/settings/api-keys",
     "quirks": [],
     "status": "unverified"
   },
@@ -703,19 +913,6 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
-    "id": "kluster",
-    "name": "kluster.ai",
-    "protocol": "openai-chat",
-    "baseUrl": "https://api.kluster.ai/v1",
-    "baseUrlParams": [],
-    "local": false,
-    "auth": {
-      "type": "bearer"
-    },
-    "quirks": [],
-    "status": "unverified"
-  },
-  {
     "id": "koboldcpp",
     "name": "KoboldCpp (local)",
     "protocol": "openai-chat",
@@ -756,20 +953,6 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
-    "id": "lingyiwanwu",
-    "name": "01.AI (Lingyiwanwu)",
-    "protocol": "openai-chat",
-    "baseUrl": "https://api.lingyiwanwu.com/v1",
-    "baseUrlParams": [],
-    "local": false,
-    "auth": {
-      "type": "bearer"
-    },
-    "keyUrl": "https://platform.lingyiwanwu.com/apikeys",
-    "quirks": [],
-    "status": "unverified"
-  },
-  {
     "id": "litellm",
     "name": "LiteLLM Proxy (local)",
     "protocol": "openai-chat",
@@ -798,6 +981,32 @@ export const PROVIDERS: readonly ProviderInfo[] = [
   {
     "id": "llama-cpp",
     "name": "llama.cpp server (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:8080/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "llama-swap",
+    "name": "llama-swap (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:8080/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "llamaedge",
+    "name": "LlamaEdge (local)",
     "protocol": "openai-chat",
     "baseUrl": "http://localhost:8080/v1",
     "baseUrlParams": [],
@@ -861,6 +1070,48 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "longcat",
+    "name": "LongCat",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.longcat.chat/openai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://longcat.chat/platform",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "martian",
+    "name": "Martian",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.withmartian.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://app.withmartian.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "minimax-cn",
+    "name": "MiniMax (China)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.minimaxi.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://platform.minimaxi.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "minimax",
     "name": "MiniMax",
     "protocol": "openai-chat",
@@ -869,6 +1120,19 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "local": false,
     "auth": {
       "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "mistral-rs",
+    "name": "mistral.rs (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:1234/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
     },
     "quirks": [],
     "status": "unverified"
@@ -884,6 +1148,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://console.mistral.ai/api-keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "mixedbread",
+    "name": "Mixedbread",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.mixedbread.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://www.platform.mixedbread.com",
     "quirks": [],
     "status": "unverified"
   },
@@ -915,6 +1193,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "moonshot-cn",
+    "name": "Moonshot AI (China)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.moonshot.cn/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://platform.moonshot.cn/console/api-keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "moonshot",
     "name": "Moonshot AI (Kimi)",
     "protocol": "openai-chat",
@@ -942,6 +1234,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "morpheus",
+    "name": "Morpheus",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.mor.org/api/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://openbeta.mor.org",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "nanogpt",
     "name": "NanoGPT",
     "protocol": "openai-chat",
@@ -956,6 +1262,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "naver-hyperclova",
+    "name": "NAVER HyperCLOVA X",
+    "protocol": "openai-chat",
+    "baseUrl": "https://clovastudio.stream.ntruss.com/v1/openai",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://clovastudio.ncloud.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "nebius",
     "name": "Nebius AI Studio",
     "protocol": "openai-chat",
@@ -965,6 +1285,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "bearer"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "netmind",
+    "name": "NetMind",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.netmind.ai/inference-api/openai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://www.netmind.ai/user/apiToken",
     "quirks": [],
     "status": "unverified"
   },
@@ -1033,6 +1367,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://build.nvidia.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "ohmygpt",
+    "name": "OhMyGPT",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.ohmygpt.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://www.ohmygpt.com",
     "quirks": [],
     "status": "unverified"
   },
@@ -1215,6 +1563,19 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "ramalama",
+    "name": "RamaLama (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:8080/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "regolo",
     "name": "Regolo.ai",
     "protocol": "openai-chat",
@@ -1252,6 +1613,22 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "bearer"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "runpod",
+    "name": "RunPod Serverless",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.runpod.ai/v2/{endpoint_id}/openai/v1",
+    "baseUrlParams": [
+      "endpoint_id"
+    ],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://www.runpod.io/console/user/settings",
     "quirks": [],
     "status": "unverified"
   },
@@ -1325,11 +1702,40 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "siliconflow-cn",
+    "name": "SiliconFlow (China)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.siliconflow.cn/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://cloud.siliconflow.cn/account/ak",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "siliconflow",
     "name": "SiliconFlow",
     "protocol": "openai-chat",
     "baseUrl": "https://api.siliconflow.com/v1",
     "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "snowflake-cortex",
+    "name": "Snowflake Cortex",
+    "protocol": "openai-chat",
+    "baseUrl": "https://{account}.snowflakecomputing.com/api/v2/cortex/v1",
+    "baseUrlParams": [
+      "account"
+    ],
     "local": false,
     "auth": {
       "type": "bearer"
@@ -1366,6 +1772,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "synthetic",
+    "name": "Synthetic",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.synthetic.new/openai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://synthetic.new",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "tabbyapi",
     "name": "TabbyAPI (local)",
     "protocol": "openai-chat",
@@ -1375,20 +1795,6 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "none"
     },
-    "quirks": [],
-    "status": "unverified"
-  },
-  {
-    "id": "targon",
-    "name": "Targon",
-    "protocol": "openai-chat",
-    "baseUrl": "https://api.targon.com/v1",
-    "baseUrlParams": [],
-    "local": false,
-    "auth": {
-      "type": "bearer"
-    },
-    "keyUrl": "https://targon.com/settings",
     "quirks": [],
     "status": "unverified"
   },
@@ -1403,6 +1809,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://console.cloud.tencent.com/hunyuan/api-key",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "tencent-lkeap",
+    "name": "Tencent Cloud LKEAP",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.lkeap.cloud.tencent.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.cloud.tencent.com/lkeap",
     "quirks": [],
     "status": "unverified"
   },
@@ -1443,6 +1863,19 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://api.together.ai/settings/api-keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "trtllm-serve",
+    "name": "TensorRT-LLM serve (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:8000/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
     "quirks": [],
     "status": "unverified"
   },
@@ -1583,6 +2016,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "xiaomi-mimo",
+    "name": "Xiaomi MiMo",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.xiaomimimo.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://platform.xiaomimimo.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "xinference",
     "name": "Xinference (local)",
     "protocol": "openai-chat",
@@ -1592,6 +2039,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "none"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "yandex",
+    "name": "Yandex AI Studio",
+    "protocol": "openai-chat",
+    "baseUrl": "https://llm.api.cloud.yandex.net/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.yandex.cloud",
     "quirks": [],
     "status": "unverified"
   },

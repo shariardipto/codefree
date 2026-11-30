@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: llama-swap
+name: "llama-swap (local)"
+protocol: openai-chat
+base_url: http://localhost:8080/v1
+local: true
+auth: { type: none }
+discovery: { type: openai-models }
+models_source: discovery
+quirks: []
+status: unverified

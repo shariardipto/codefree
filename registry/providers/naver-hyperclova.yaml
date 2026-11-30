@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: naver-hyperclova
+name: "NAVER HyperCLOVA X"
+protocol: openai-chat
+base_url: https://clovastudio.stream.ntruss.com/v1/openai
+auth: { type: bearer, key_url: "https://clovastudio.ncloud.com" }
+discovery: { type: openai-models }
+models_source: discovery
+quirks: []
+status: unverified
