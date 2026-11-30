@@ -12,7 +12,7 @@ The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--por
 | `/v1/models` | OpenAI | All tools. Profiles are listed as models, e.g. `codefree/coding` |
 | `/v1/embeddings` (P2) | OpenAI | Tools that index code |
 | `/v1/completions` (P3) | OpenAI completions, fill-in-the-middle | Inline completions |
-| `/mcp` (P2) | MCP Streamable HTTP | MCP agents |
+| `/mcp` (P2) | MCP Streamable HTTP | MCP agents. Codefree's own tools plus the user's MCP servers, which must be approved on each device (ADR-027) |
 | `/local/*` | JSON | CLI control: `GET /local/status`, `POST /local/reload`, `GET /local/tokens`, `POST /local/tokens/revoke {id}`. Needs the local admin token, compared in constant time |
 
 Errors use the client's own wire format (OpenAI or Anthropic error objects).
@@ -122,6 +122,8 @@ The build keeps only facts from models.dev: context size, output limit, tools, v
 - The CLI gives new models the catalog's facts. A model the catalog doesn't know gets 128k context and tools, marked as assumed. `codefree catalog --refresh` updates those later.
 
 Never depend on a third-party catalog feed.
+
+**Tool-calling probes** (P2, ADR-028): once a week, each model gets one tool-calling request with the maintainer's free-tier keys (Actions secrets). The catalog records `verified`, `broken` or `recovered`.
 
 ## Profiles
 

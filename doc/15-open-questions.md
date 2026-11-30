@@ -10,8 +10,6 @@ Resolve each question in the phase listed. Move the answer into the doc it belon
 | Q9 | Will SignPath approve us? | Apply after the first release | 2 |
 | Q10 | Does Chrome's Local Network Access block the Playground from reaching 127.0.0.1? | Build a prototype | 3 |
 | Q11 | Do any provider terms forbid third-party or browser clients? | Check `terms_url` in each manifest | 1 |
-| Q12 | What does the gateway's `/mcp` expose: the user's synced MCP servers behind one endpoint, Codefree's own tools (profiles, usage), or both? | The maintainer decides before P2-09 | 2 |
-| Q13 | Tool-calling probes call real providers. Whose keys, and within which free tiers? | The maintainer decides before P2-10. A suggestion: maintainer-owned free-tier keys as Actions secrets, probing each model once a week | 2 |
 
 ## Risks and mitigations
 

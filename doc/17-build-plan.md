@@ -350,21 +350,22 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - catalog facts for embedding models (dimensions)
 - **Done:** fixture-replay tests through the gateway pass, and an OpenAI SDK request shape works unchanged.
 
-### P2-09 [ ] Gateway `/mcp` (decide Q12 first)
+### P2-09 [ ] Gateway `/mcp` (review)
 
-- **Read:** 04-gateway; 08-data-api (`mcp_server`); 15-open-questions (Q12).
+- **Read:** 04-gateway; 08-data-api (`mcp_server`); 14-decisions (ADR-027).
 - **Make:**
-  - MCP Streamable HTTP on the gateway, as Q12 decides
+  - MCP Streamable HTTP on the gateway: Codefree's own tools and the user's MCP servers (ADR-027)
+  - per-device approval of each MCP server, by a fingerprint of its command and arguments
   - `mcp_server` sync items: configs without machine paths
   - token scopes for MCP access
-- **Done:** an MCP client lists and calls tools in fixture tests, and a token without the scope is refused.
+- **Done:** an MCP client lists and calls tools in fixture tests. A token without the scope is refused, and an unapproved or changed server doesn't start.
 
-### P2-10 [ ] Catalog: about 120 providers, tool-calling probes and recovery (decide Q13 first)
+### P2-10 [ ] Catalog: about 120 providers, tool-calling probes and recovery
 
-- **Read:** 04-gateway (catalog); 15-open-questions (Q11, Q13).
+- **Read:** 04-gateway (catalog); 14-decisions (ADR-028); 15-open-questions (Q11).
 - **Make:**
   - about 60 more manifests
-  - a tool-calling probe per model, with the keys Q13 settles, recording `verified`, `broken` or `recovered` in the catalog
+  - a weekly tool-calling probe per model with the maintainer's free-tier keys (ADR-028), recording `verified`, `broken` or `recovered` in the catalog
   - coding profiles that prefer models with verified tool calling
 - **Done:** the catalog build includes probe results, and a fixture run marks one model broken and one recovered.
 
