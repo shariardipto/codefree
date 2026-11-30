@@ -144,6 +144,7 @@ describe('codefree CLI', () => {
       'server',
       'session',
       'catalog',
+      'providers',
       'vault',
       'secrets',
       'local data',
