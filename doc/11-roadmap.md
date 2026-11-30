@@ -88,10 +88,16 @@ There are no dates. Phase N+1 starts once gate N passes. A gate is an automated 
 
 ## Phase 4: Platform
 
-- **Community registry site:** static, served by the same Worker.
-- **Teams and shared profiles:** within the free limits, with an optional shared self-hosted gateway.
-- **Cloudflare sign-in:** needs a domain.
-- **Encrypted chat sync:** optional, if storage allows.
-- **Plugins.**
+- **Community registry site:** a page for every provider, tool and MCP server in the registry, with each provider's nightly probe result. Static files on the same Worker, so it adds no requests.
+- **Plugins, data only:** provider, tool and MCP server manifests that a user adds on their own device (`codefree registry add`), checked against the registry's schemas. Codefree runs nothing from a manifest without the user's approval on that device (ADR-038).
+- **Chat export:** Playground chats move between devices in a file encrypted with a passphrase. Chats still don't sync (ADR-013).
+- **Not in Phase 4** (ADR-038): teams and shared profiles, and Cloudflare sign-in until there's a domain (ADR-009).
+
+**Gate E**
+
+1. The registry site lists every provider, tool and MCP server, with each provider's probe result, as static files the Worker never runs for, and passes the accessibility checks.
+2. A manifest added with `codefree registry add` works: a provider in the gateway, a tool in `codefree setup`, an MCP server in `codefree mcp add`. Its commands and config files are approved on each device first. A manifest that fails its schema, or takes a catalog id, is refused with the reason.
+3. A Playground chat exported on one device imports on another with its passphrase. A wrong passphrase or a changed file imports nothing.
+4. Phase 4 adds no hosted requests: Gate D4's headroom checks still pass.
 
 What was dropped is listed in the non-goals (01-overview.md) and in 14-decisions.md.

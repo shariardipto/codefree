@@ -557,8 +557,86 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - The maintainer reviews the desktop app's security settings. (The check of ACP in Zed and a JetBrains IDE by hand is deferred: ADR-037.)
   - STATUS.md says Phase 4.
 
-## Phase 4
+## Phase 4: Platform (gate: 11-roadmap.md, Gate E)
 
-The first task of each phase is to expand that phase's scope from 11-roadmap.md into tasks here, using the same format, before building.
+A public page for the registry, plugins that are data, and chats that move between devices by file. Teams, chat sync and Cloudflare sign-in are out (ADR-038), and nothing in Phase 4 adds a hosted request.
 
-- [ ] P4-00 Expand Phase 4 tasks.
+### P4-00 [x] Expand Phase 4 tasks
+
+### P4-01 [ ] Gate E tests (failing)
+
+- **Read:** 11-roadmap (Gate E).
+- **Make:**
+  - `e2e/gate-e` with one `it.todo` per Gate E check, each naming its task
+  - `pnpm gate:e`
+- **Done:** `pnpm gate:e` runs, and every check is still a todo.
+
+### P4-02 [ ] MCP server manifests
+
+- **Read:** 04-gateway (MCP, external agents); 12-repo (registry); 14-decisions (ADR-030, ADR-038).
+- **Make:**
+  - `registry/schema/mcp.schema.json` and `registry/mcp/<id>.yaml`: name, homepage, license, the command and arguments, and the names of the env values the server needs (never the values)
+  - about 10 well-known servers to start, each with its source and license checked
+  - `registry/generated` builds them into the CLI, as it does tool manifests (the catalog doesn't change)
+  - `codefree mcp add <name> --from <id>` fills in the command and arguments and asks for the env values; the server is still approved on each device (ADR-030)
+- **Done:** the registry tests check every MCP manifest, and a test adds one with `--from`, approves it and lists its tools through `/mcp`.
+
+### P4-03 [ ] Plugins: manifests added on a device (review)
+
+- **Read:** 04-gateway (manifest, external agents, MCP); 10-security; 14-decisions (ADR-030, ADR-038).
+- **Make:**
+  - `codefree registry add <file>`, `list` and `remove <id>`: a provider, tool or MCP server manifest from a file, checked against the registry's schema and kept in the CLI's home. Codefree never fetches one from a URL
+  - a local manifest is marked local everywhere, and can't take an id the catalog or the registry has, so it can't send a catalog provider's key to another URL
+  - the gateway routes to a local provider like a catalog one; `codefree setup <id>` and `launch` take a local tool; `codefree mcp add --from <id>` takes a local MCP server
+  - approval on each device, as for MCP servers (ADR-030): before a local tool's `setup` writes its config file or `launch` runs its command, the CLI shows the path and the command and asks; the approval holds a fingerprint of them, so a changed manifest asks again
+  - a connection made from a local provider syncs as a custom connection (base URL and models, like any OpenAI-compatible URL), so the sync format doesn't change
+  - `codefree doctor` lists local manifests and any that no longer pass their schema
+- **Done:** tests add each kind and use it; a manifest that fails its schema or takes a known id is refused with the reason; a changed tool manifest asks for approval again; `doctor` reports a broken one.
+
+### P4-04 [ ] Registry site
+
+- **Read:** 09-hosting (static assets, budget); 07-clients (UX rules); 04-gateway (manifest, catalog).
+- **Make:**
+  - a build step that writes static pages from `registry/` and the signed catalog into the web build (`dist/registry/`): an index with a filter, and a page per provider, tool and MCP server
+  - a provider page: base URL, sign-up and key links, free tier, browser (CORS) support, terms, and the nightly probe's result and date. A tool page: what `codefree setup` changes. An MCP page: the command and the env names it needs
+  - each page shows the command to use it (`codefree providers add`, `codefree setup`, `codefree mcp add --from`) and links to its manifest on GitHub to propose a change
+  - with no published catalog yet, the site builds from `registry/` alone and says the probe hasn't run
+  - the web CSP; the list works without JavaScript (a small script only filters it)
+  - deploy.yml builds it with the web app; `run_worker_first` doesn't cover `/registry/*`, so the Worker never runs for it
+- **Done:** a test builds the site from fixture manifests and a fixture catalog, checks every entry has a page with working links, runs axe on the index and one page of each kind, and checks the Worker's routes leave `/registry/*` to static files.
+
+### P4-05 [ ] Contributing to the registry
+
+- **Read:** 12-repo (registry, licensing); 15-open-questions (Q11).
+- **Make:**
+  - GitHub issue forms for adding a provider, a tool or an MCP server, and for reporting a broken entry, linked from each site page
+  - a guide to writing a manifest: the schemas, CC0, checking the provider's terms (Q11), and running the registry tests
+  - a pull request template for manifest changes
+- **Done:** the forms and template validate (GitHub's issue-form schema in a test), and the guide's example manifest passes the registry tests.
+
+### P4-06 [ ] Chat export file (review)
+
+- **Read:** 06-crypto; 07-clients (Playground history); 14-decisions (ADR-013, ADR-038).
+- **Make:**
+  - a versioned file format for exported chats: a header with the KDF's salt and parameters, then the chats sealed with a key derived from a passphrase the user picks. It uses packages/crypto's existing KDF and AEAD; no new primitives
+  - `exportChats(chats, passphrase)` and `importChats(bytes, passphrase)`: a wrong passphrase, a changed byte, a cut-off file or an unknown version fails, and nothing is imported
+  - the format and its test vectors in 06-crypto
+- **Done:** round-trip, wrong passphrase, tampering, truncation and version tests pass in Node, the browser and Bun.
+
+### P4-07 [ ] Playground export and import
+
+- **Read:** 07-clients (Playground, UX rules).
+- **Make:**
+  - History gets "Export chats" (all, or the ones picked), which saves a `.codefree-chats` file, and "Import chats", which reads one
+  - the passphrase is asked twice on export, with a strength hint, and never stored
+  - import merges by chat id: a chat already here is kept unless the file's copy is newer. It says how many chats were added, updated and skipped
+  - the desktop app saves and opens the file through its own dialogs (the same web UI)
+  - accessibility checks, and still no hosted call
+- **Done:** a browser test exports two chats, imports them into another profile's vault and gets the same chats, and a wrong passphrase imports nothing and says so; the desktop test saves and opens a file.
+
+### P4-08 [ ] Gate E
+
+- **Done:**
+  - Every Gate E check passes.
+  - The maintainer reviews the local manifests and their approvals (P4-03) and the chat export format (P4-06).
+  - STATUS.md says Phase 4 is done.

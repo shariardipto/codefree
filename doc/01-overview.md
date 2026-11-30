@@ -29,6 +29,8 @@ Codefree lets users connect their own AI provider keys once and use them from an
 ## Non-goals (don't build these without a new decision)
 
 - reselling or pooling keys, paid plans
+- teams, shared profiles or a shared gateway (ADR-038)
+- plugins that run code: plugins are manifests (ADR-038)
 - a hosted gateway or proxy
 - web chat or code views, relays, cloud sandboxes
 - SSO or SAML; sign-in by email, password, one-time code, phone or passkey
