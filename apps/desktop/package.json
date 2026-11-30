@@ -15,6 +15,7 @@
   },
   "main": "dist/main.cjs",
   "devDependencies": {
+    "@codefree/db": "workspace:*",
     "@codefree/shared": "workspace:*",
     "@codefree/web": "workspace:*",
     "electron": "45.5.0",

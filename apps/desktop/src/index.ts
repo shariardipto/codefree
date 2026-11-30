@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // @codefree/desktop: the Electron app (doc/07-clients.md, desktop). The main process is src/main.ts; these are its
 // parts that run without Electron, for tests and tools.
+export { CliBridge } from './bridge.js';
 export { appHandler, securityHeaders } from './protocol.js';
 export {
   ALLOWED_PERMISSIONS,
@@ -11,4 +12,13 @@ export {
   isAppUrl,
   webPreferences,
 } from './security.js';
-export { type Cli, type CliResult, cliVersion, type DesktopStatus, findCli, runCli } from './sidecar.js';
+export {
+  type Cli,
+  type CliResult,
+  cliVersion,
+  type DesktopStatus,
+  findCli,
+  runCli,
+  type SignInStart,
+  startSignIn,
+} from './sidecar.js';

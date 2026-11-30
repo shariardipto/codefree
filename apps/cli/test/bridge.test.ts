@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: Apache-2.0
+// `codefree bridge --stdio` (doc/07-clients.md, desktop): the desktop app's account calls go through the CLI, which
+// adds its session. The token never appears in an answer; only /api/v1/* is reachable; signed out, nothing is sent.
+import { PassThrough } from 'node:stream';
+import { afterAll, describe, expect, it } from 'vitest';
+import { readLines } from '../src/io.js';
+import { createWorld, PASSPHRASE } from './harness.js';
+
+const world = createWorld();
+afterAll(() => world.close());
+
+/** Starts the bridge on a device and returns a way to ask it one line at a time. */
+function open(device: ReturnType<typeof world.device>) {
+  const toBridge = new PassThrough();
+  const fromBridge = new PassThrough();
+  device.services.stdio = { lines: readLines(toBridge), write: (text) => fromBridge.write(text) };
+  const done = device.run('bridge', '--stdio').finally(() => fromBridge.end());
+  const answers = readLines(fromBridge)[Symbol.asyncIterator]();
+  const seen: string[] = [];
+  const ask = async (request: object | string) => {
+    toBridge.write(`${typeof request === 'string' ? request : JSON.stringify(request)}\n`);
+    const { value } = await answers.next();
+    seen.push(value as string);
+    return JSON.parse(value as string) as Record<string, unknown>;
+  };
+  return { ask, seen, close: () => toBridge.end(), done };
+}
+
+describe('codefree bridge --stdio', () => {
+  it('answers signed out without asking the server', async () => {
+    const d = world.device({ interactive: false });
+    const sent: string[] = [];
+    const fetchFn = d.services.fetch;
+    d.services.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      sent.push(String(input instanceof Request ? input.url : input));
+      return fetchFn(input, init);
+    }) as typeof fetch;
+    const bridge = open(d);
+    expect(await bridge.ask({ id: 1, kind: 'session' })).toMatchObject({ id: 1, signedIn: false });
+    const answer = await bridge.ask({ id: 2, kind: 'api', method: 'GET', path: '/api/v1/bootstrap?since=0' });
+    expect(answer).toMatchObject({ id: 2, status: 401 });
+    expect(JSON.parse(answer.body as string)).toMatchObject({ error: { code: 'unauthenticated' } });
+    expect(sent).toEqual([]);
+    bridge.close();
+    expect(await bridge.done).toBe(0);
+  });
+
+  it("makes the account's calls with the CLI's session, and never shows the token", async () => {
+    const webToken = await world.seedAccount('u-bridge', 'grace@example.com');
+    await world.createAccountVault('u-bridge', webToken);
+    const d = world.device({ webToken, answers: [PASSPHRASE] });
+    expect(await d.run('login', '--json')).toBe(0);
+    const token = await d.services.secrets.get('session');
+    expect(token).toBeTruthy();
+
+    const bridge = open(d);
+    expect(await bridge.ask({ id: 'a', kind: 'session' })).toMatchObject({ id: 'a', signedIn: true });
+    const me = await bridge.ask({ id: 'b', kind: 'api', method: 'GET', path: '/api/v1/bootstrap?since=0' });
+    expect(me).toMatchObject({
+      id: 'b',
+      status: 200,
+      headers: { 'content-type': expect.stringMatching(/json/) },
+    });
+    expect(JSON.parse(me.body as string)).toMatchObject({ account: { email: 'grace@example.com' } });
+    for (const line of bridge.seen) expect(line).not.toContain(token as string);
+    bridge.close();
+    await bridge.done;
+  });
+
+  it('reaches only the account API, and refuses what is not a request', async () => {
+    const d = world.device({ interactive: false });
+    const bridge = open(d);
+    for (const path of [
+      '/api/auth/sign-out',
+      '/api/v1/../auth/sign-out',
+      'https://evil.example/api/v1/bootstrap',
+      '//evil.example/api/v1/bootstrap',
+      '/v1/bootstrap',
+    ])
+      expect(
+        (await bridge.ask({ id: path, kind: 'api', method: 'POST', path, body: '{}' })).status,
+        path,
+      ).toBe(403);
+    expect(
+      (await bridge.ask({ id: 3, kind: 'api', method: 'TRACE', path: '/api/v1/bootstrap' })).status,
+    ).toBe(400);
+    expect(
+      (await bridge.ask({ id: 4, kind: 'api', method: 'POST', path: '/api/v1/sync/push', body: {} })).status,
+    ).toBe(400);
+    expect((await bridge.ask('not json')).status).toBe(400);
+    bridge.close();
+    await bridge.done;
+  });
+
+  it('needs --stdio', async () => {
+    const d = world.device({ interactive: false });
+    expect(await d.run('bridge')).toBe(2);
+  });
+});

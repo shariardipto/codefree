@@ -5,6 +5,7 @@
 // webviews, and no permissions beyond copying text.
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, protocol, session, shell, type WebContents } from 'electron';
+import { CliBridge } from './bridge.js';
 import { appHandler, securityHeaders } from './protocol.js';
 import {
   ALLOWED_PERMISSIONS,
@@ -14,7 +15,7 @@ import {
   isAppUrl,
   webPreferences,
 } from './security.js';
-import { cliVersion, type DesktopStatus, findCli } from './sidecar.js';
+import { cliVersion, type DesktopStatus, findCli, runCli, type SignInStart, startSignIn } from './sidecar.js';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -23,6 +24,8 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 app.enableSandbox();
+// Tests keep their data out of the user's profile.
+if (process.env.CODEFREE_DESKTOP_USER_DATA) app.setPath('userData', process.env.CODEFREE_DESKTOP_USER_DATA);
 
 function guard(contents: WebContents): void {
   const stay = (event: { preventDefault(): void }, url: string) => {
@@ -40,18 +43,27 @@ function guard(contents: WebContents): void {
 }
 app.on('web-contents-created', (_event, contents) => guard(contents));
 
-/** Until sign-in through the CLI (P3-11b), the app's API answers as signed out, so the UI says so. */
-async function signedOut(): Promise<Response> {
-  return Response.json(
-    { error: { code: 'unauthenticated', message: 'Sign in with the CLI: run `codefree login`.' } },
-    { status: 401 },
-  );
-}
-
 async function start(): Promise<void> {
   await app.whenReady();
   const webDir = join(__dirname, 'web');
-  protocol.handle(APP_SCHEME, appHandler(webDir, await securityHeaders(webDir), signedOut));
+  const cli = findCli(process.env, process.resourcesPath, process.platform);
+  // The account API goes through the CLI, with its session (bridge.ts). Signing out is the CLI's `logout`, which
+  // also clears what it keeps on this computer.
+  const bridge = new CliBridge(cli);
+  app.on('will-quit', () => bridge.close());
+  const api = async (request: Request): Promise<Response> => {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/api/auth/sign-out' && request.method === 'POST') {
+      await runCli(cli, ['logout', '--json']);
+      return Response.json({ success: true });
+    }
+    if (pathname.startsWith('/api/v1/')) return bridge.api(request);
+    return Response.json(
+      { error: { code: 'not_found', message: 'Not in the desktop app: sign in with the CLI.' } },
+      { status: 404 },
+    );
+  };
+  protocol.handle(APP_SCHEME, appHandler(webDir, await securityHeaders(webDir), api));
 
   const allowed = (contents: WebContents | null, permission: string) =>
     Boolean(contents && isAppUrl(contents.getURL())) && ALLOWED_PERMISSIONS.has(permission);
@@ -60,14 +72,30 @@ async function start(): Promise<void> {
   );
   session.defaultSession.setPermissionCheckHandler((contents, permission) => allowed(contents, permission));
 
-  const cli = findCli(process.env, process.resourcesPath, process.platform);
   ipcMain.handle('codefree:status', async (event): Promise<DesktopStatus> => {
     if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
-    const version = await cliVersion(cli);
+    const [version, signedIn] = await Promise.all([cliVersion(cli), bridge.signedIn()]);
     return {
       app: app.getVersion(),
       cli: version ? { version } : { error: 'The codefree CLI was not found or did not start.' },
+      signedIn,
     };
+  });
+  let signingIn: Promise<SignInStart> | undefined;
+  ipcMain.handle('codefree:sign-in', async (event): Promise<SignInStart> => {
+    if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
+    signingIn ??= startSignIn(cli).then((started) => {
+      if ('url' in started) {
+        // The approval page opens in the user's browser (https only).
+        const external = externalUrl(started.url);
+        if (external) void shell.openExternal(external);
+      } else signingIn = undefined;
+      return started;
+    });
+    const started = await signingIn;
+    // Once the code is shown, a later click starts a fresh sign-in (this one may have expired).
+    signingIn = undefined;
+    return started;
   });
 
   const window = new BrowserWindow({

@@ -1,11 +1,13 @@
 import { defineConfig } from 'vitest/config';
 
-// app.test.ts builds the app (the web UI too) and starts Electron.
+// The app is built once (test/global-setup.ts). Test files that start Electron run one at a time.
 export default defineConfig({
   test: {
     environment: 'node',
     include: ['test/**/*.test.ts'],
-    testTimeout: 60_000,
+    globalSetup: ['test/global-setup.ts'],
+    fileParallelism: false,
+    testTimeout: 120_000,
     hookTimeout: 240_000,
   },
 });

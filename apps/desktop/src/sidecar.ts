@@ -2,7 +2,7 @@
 // The CLI as the desktop app's sidecar (doc/07-clients.md, desktop): the app ships the codefree binary and runs it
 // for what needs this machine (the gateway, the session, the keys). It runs without a shell, never prompts (CI=true),
 // and is killed if it hangs.
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -77,4 +77,45 @@ export async function cliVersion(cli: Cli): Promise<string | null> {
 export interface DesktopStatus {
   app: string;
   cli: { version: string } | { error: string };
+  /** The CLI holds a session (checked on this computer). */
+  signedIn: boolean;
+}
+
+export type SignInStart = { url: string; code: string } | { signedIn: true } | { error: string };
+
+/** What `codefree login` prints while it waits for the browser. */
+const CODE_LINE = /open (\S+)\s+and confirm the code (\S+?)\.(?:\s|$)/;
+
+/**
+ * Starts `codefree login`. Answers with the address and code as soon as the CLI prints them, and leaves it waiting
+ * for the user to approve in the browser (it stores the session itself). One sign-in runs at a time.
+ */
+export function startSignIn(cli: Cli): Promise<SignInStart> {
+  return new Promise((done) => {
+    const child = spawn(cli.command, [...cli.args, 'login', '--json'], {
+      env: { ...process.env, CI: 'true' },
+      windowsHide: true,
+      shell: false,
+    });
+    let stderr = '';
+    let answered = false;
+    const answer = (value: SignInStart) => {
+      if (answered) return;
+      answered = true;
+      done(value);
+    };
+    child.stdout.resume();
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => {
+      stderr += chunk;
+      const match = CODE_LINE.exec(stderr);
+      if (match) answer({ url: match[1] as string, code: match[2] as string });
+    });
+    child.on('error', () => answer({ error: 'The codefree CLI was not found or did not start.' }));
+    child.on('exit', (code) => {
+      if (code === 0) answer({ signedIn: true });
+      const last = stderr.trim().split(/\r?\n/).at(-1);
+      answer({ error: last || 'Sign-in did not finish. Run `codefree login` in a terminal.' });
+    });
+  });
 }

@@ -3,6 +3,7 @@
 import { has, parseArgs } from './args.js';
 import { lock, login, logout, unlock, whoami } from './commands/account.js';
 import { acp, code, run, serve } from './commands/agent.js';
+import { bridge } from './commands/bridge.js';
 import type { Ctx } from './commands/common.js';
 import { catalogCommand, models, profiles, providers, sync, tokens, usage } from './commands/data.js';
 import { mcp } from './commands/mcp.js';
@@ -28,6 +29,7 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   code [task]                    the coding agent, in this folder: asks before edits, Undo all at the end
   run "<task>" [--allow-edits] [--allow-commands safe|all]   one task, no questions (--json: events as lines)
   serve --stdio                  the agent for VS Code (JSON-RPC)
+  bridge --stdio                 the desktop app's account calls, with this CLI's session
   acp                            the agent for Zed, JetBrains and Neovim (Agent Client Protocol, on stdio)
   mcp list | add <name> -- <command> [args...] | approve <name> | remove <name> | token
                                  MCP servers behind the gateway's /mcp; each machine approves what it runs
@@ -98,6 +100,9 @@ export async function runCli(argv: readonly string[], services: Services): Promi
         break;
       case 'acp':
         await acp(ctx);
+        break;
+      case 'bridge':
+        await bridge(ctx);
         break;
       case 'mcp':
         await mcp(

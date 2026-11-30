@@ -325,6 +325,9 @@ importers:
 
   apps/desktop:
     devDependencies:
+      '@codefree/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@codefree/shared':
         specifier: workspace:*
         version: link:../../packages/shared

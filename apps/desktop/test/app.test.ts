@@ -2,9 +2,10 @@
 // The desktop app running (doc/07-clients.md, desktop; doc/10-security.md): Playwright starts the built app with
 // its window hidden, the web UI loads from app://codefree, the page reaches the CLI sidecar through the preload, and
 // the security settings hold on the live window. Linux needs a display (CI runs the tests under xvfb).
-import { execFileSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type ElectronApplication, _electron as electron, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,15 +21,12 @@ let page: Page;
 
 declare global {
   interface Window {
-    codefreeDesktop?: { status(): Promise<unknown> };
+    codefreeDesktop?: { status(): Promise<unknown>; signIn(): Promise<unknown> };
   }
 }
 
 describe.skipIf(noDisplay)('the desktop app', () => {
   beforeAll(async () => {
-    execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/build.mjs', import.meta.url))], {
-      stdio: 'inherit',
-    });
     const env = { ...process.env } as Record<string, string>;
     delete env.ELECTRON_RUN_AS_NODE;
     app = await electron.launch({
@@ -37,6 +35,7 @@ describe.skipIf(noDisplay)('the desktop app', () => {
       env: {
         ...env,
         CODEFREE_DESKTOP_HIDDEN: '1',
+        CODEFREE_DESKTOP_USER_DATA: mkdtempSync(join(tmpdir(), 'codefree-desktop-data-')),
         CODEFREE_DESKTOP_CLI: JSON.stringify([process.execPath, FAKE_CLI]),
       },
     });
@@ -56,7 +55,8 @@ describe.skipIf(noDisplay)('the desktop app', () => {
   });
 
   it('loads the web UI from app://codefree, signed out until the CLI signs in', async () => {
-    await page.getByRole('button', { name: 'Continue with GitHub' }).waitFor();
+    await page.getByRole('button', { name: 'Sign in with the CLI' }).waitFor();
+    expect(await page.getByRole('button', { name: 'Continue with GitHub' }).count()).toBe(0);
     expect(page.url()).toBe('app://codefree/');
     const csp = await page.evaluate(async () => (await fetch('/')).headers.get('content-security-policy'));
     expect(csp).toContain("default-src 'self'");
@@ -67,6 +67,7 @@ describe.skipIf(noDisplay)('the desktop app', () => {
     expect(await page.evaluate(() => window.codefreeDesktop?.status())).toEqual({
       app: '0.1.0',
       cli: { version: '9.9.9-test' },
+      signedIn: false,
     });
     expect(
       await page.evaluate(() => [
@@ -74,7 +75,7 @@ describe.skipIf(noDisplay)('the desktop app', () => {
         typeof (globalThis as { process?: unknown }).process,
         Object.keys(window.codefreeDesktop ?? {}),
       ]),
-    ).toEqual(['undefined', 'undefined', ['status']]);
+    ).toEqual(['undefined', 'undefined', ['status', 'signIn']]);
   });
 
   it('runs the window isolated and sandboxed, with no Node', async () => {

@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { Button, Card, Field, Notice, Page, Panel } from '../components/ui.js';
 import { ApiError, api } from '../lib/api.js';
+import { desktopBridge } from '../lib/desktop.js';
 
 interface Device {
   id: string;
@@ -32,6 +33,9 @@ export function DevicesPage() {
 
   return (
     <Page title="Devices">
+      {desktopBridge() && (
+        <Notice>The desktop app shows your devices. To revoke one, use the web app.</Notice>
+      )}
       <p className="text-sm">
         To sign in a new CLI, run <code>codefree login</code> and enter its code on the{' '}
         <a className="underline" href="/device">

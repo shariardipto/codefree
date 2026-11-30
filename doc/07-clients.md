@@ -84,6 +84,7 @@ One binary per OS, for x64 and arm64.
 | `setup <tool>`, `launch <tool>` | 1 |
 | `gateway start\|stop\|status` | 1 |
 | `gateway pair [--code <code>]` | 3 |
+| `bridge --stdio` (for the desktop app) | 3 |
 | `tokens list\|revoke`, `sync`, `doctor`, `usage`, `catalog` | 1 |
 | `code`, `run "<task>" --json`, `serve --stdio` | 2 |
 | `mcp list\|add\|approve\|remove\|token` | 2 |
@@ -197,9 +198,12 @@ One binary per OS, for x64 and arm64.
 ## Desktop (apps/desktop, P3)
 
 - **What it is:** an Electron app with the web UI and the CLI built in (`apps/desktop`).
-- **The window** shows the built web UI from `app://codefree`, served by the main process from the app's files (`src/protocol.ts`) with the web build's `_headers`, so it sends the same CSP as the web. Pages that aren't files get `index.html`; paths can't leave the web folder. `/api/*` goes to the main process: signed out for now, the CLI's session in P3-11b.
+- **The window** shows the built web UI from `app://codefree`, served by the main process from the app's files (`src/protocol.ts`) with the web build's `_headers`, so it sends the same CSP as the web. Pages that aren't files get `index.html`; paths can't leave the web folder. `/api/v1/*` goes through the CLI (below); `POST /api/auth/sign-out` runs `codefree logout`; anything else under `/api` is a 404.
 - **The CLI** runs as a sidecar (`src/sidecar.ts`): the binary in the app's `resources/bin`, else `codefree` on PATH (`CODEFREE_DESKTOP_CLI`, a JSON array, overrides it for development and tests). No shell, `CI=true` so it never prompts, killed after 30 s.
-- **The preload** gives the page `window.codefreeDesktop.status()` (the app's and the CLI's versions) and nothing else.
+- **The account API** goes through `codefree bridge --stdio` (`apps/cli/src/commands/bridge.ts`, `apps/desktop/src/bridge.ts`), one process for the app's life. The CLI adds its session, so neither the page nor the app's process holds a token. It reaches only `/api/v1/*` on the CLI's server, and answers 401 without a request when the CLI is signed out.
+- **Sign-in** reuses the CLI's (05-accounts-sync): "Sign in with the CLI" runs `codefree login`, shows its code, and opens the approval page in the user's browser. The page asks the app every 1.5 s (a local check, never the server) and reloads once the CLI holds a session. Signing the CLI out signs the app out.
+- **What a CLI session can't do:** read the account summary, rotate the vault key, delete the account or revoke devices. Settings and Devices say so and point to the web app.
+- **The preload** gives the page `window.codefreeDesktop.status()` (the app's and the CLI's versions, and whether the CLI is signed in) and `signIn()`, nothing else.
 - **Build and run:** `pnpm --filter @codefree/desktop build` (main, preload and the web UI into `dist/`), then `pnpm --filter @codefree/desktop exec electron .`.
 - **Tray:** gateway, status, and a Playground that routes through the local gateway.
 - **Signing:** Windows builds are signed through SignPath. macOS builds are unsigned.

@@ -18,7 +18,7 @@
 | Web | OAuth. Cookie is HttpOnly, Secure, SameSite=Lax, same origin | Browser |
 | CLI | RFC 8628 device grant (Better Auth plugin) | OS keychain, or a 0600 file as fallback |
 | VS Code | PKCE connect, shared with the local CLI | SecretStorage |
-| ACP, desktop (P3) | Reuse the CLI session | None of their own |
+| ACP, desktop (P3) | Reuse the CLI session. The desktop's account calls go through `codefree bridge --stdio`, so the token stays in the CLI | None of their own |
 
 - **Checked every request:** each session is an opaque token checked against D1, so revoking is instant and no refresh calls are needed.
 - **Expiry:** sessions expire after 60 days without use. Renewal happens at most once a day (`updateAge`).

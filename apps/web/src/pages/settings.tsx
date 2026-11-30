@@ -6,6 +6,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { useApp } from '../app/state.js';
 import { Button, Field, Notice, Page, Panel } from '../components/ui.js';
 import { api } from '../lib/api.js';
+import { desktopBridge } from '../lib/desktop.js';
 import { rotateVaultKey } from '../lib/rotation.js';
 import { measure, type Strength } from '../lib/strength.js';
 import { setTheme, storedTheme, type Theme } from '../lib/theme.js';
@@ -252,7 +253,9 @@ function DeletePanel({ email }: { email: string }) {
 export function SettingsPage() {
   const app = useApp();
   const account = app.boot?.account;
-  const me = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/api/v1/me') });
+  // The desktop app uses the CLI's session, which can't read or change the account (doc/05, device sessions).
+  const desktop = desktopBridge() !== null;
+  const me = useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/api/v1/me'), enabled: !desktop });
   const [theme, chooseTheme] = useState<Theme>(storedTheme);
   if (!account) return null;
   const inputs = [account.email, account.email.split('@')[0] ?? '', account.name];
@@ -263,7 +266,14 @@ export function SettingsPage() {
         <p>
           {account.name} · {account.email}
         </p>
-        <p className="text-sm">Signs in with: {me.data?.providers.join(', ') || '…'}</p>
+        {desktop ? (
+          <p className="text-sm">
+            Signed in through the codefree CLI on this computer. Rotating the vault key, deleting the account
+            and revoking devices need the web app.
+          </p>
+        ) : (
+          <p className="text-sm">Signs in with: {me.data?.providers.join(', ') || '…'}</p>
+        )}
         {me.data && (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Synced items: {me.data.quota.items.used} of {me.data.quota.items.limit} · devices:{' '}
@@ -273,7 +283,7 @@ export function SettingsPage() {
       </Panel>
       <PassphrasePanel userId={account.id} inputs={inputs} />
       <RecoveryPanel userId={account.id} />
-      <RotatePanel />
+      {!desktop && <RotatePanel />}
       <Panel title="This browser">
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-col gap-1">
@@ -313,7 +323,7 @@ export function SettingsPage() {
           </Button>
         </div>
       </Panel>
-      <DeletePanel email={account.email} />
+      {!desktop && <DeletePanel email={account.email} />}
     </Page>
   );
 }

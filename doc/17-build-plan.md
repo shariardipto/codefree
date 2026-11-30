@@ -513,11 +513,11 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - context isolation on, Node integration off, a sandboxed renderer, no remote content, the web CSP, and a preload that exposes only what the UI needs
 - **Done:** tests start the app headless, load the UI, and talk to the sidecar; the security settings are checked by a test.
 
-### P3-11b [ ] Desktop sign-in through the CLI (review: session code)
+### P3-11b [x] Desktop sign-in through the CLI (review: session code)
 
 - **Read:** 05-accounts-sync (device sessions; ACP and desktop reuse the CLI session); 07-clients (desktop).
 - **Make:**
-  - the main process forwards `/api/*` to the server with the CLI's session, so the page never holds a token
+  - the account API goes through `codefree bridge --stdio`, which adds the CLI's session, so neither the page nor the app's process holds a token
   - signed out: the UI offers "Sign in with the CLI", which runs `codefree login` through the sidecar
   - the account pages say what a CLI session can't do (manage devices and the account: on the web)
 - **Done:** a test signs the CLI in against a test server, the desktop UI loads the account through it, and signing out the CLI signs the app out.

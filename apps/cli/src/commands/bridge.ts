@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: Apache-2.0
+// `codefree bridge --stdio`: the desktop app's account API calls, made with this CLI's session (doc/07-clients.md,
+// desktop; doc/05-accounts-sync.md: ACP and the desktop reuse the CLI session). REVIEW REQUIRED (session code).
+// The token never leaves this process: the app sends a request and gets the answer. Only the account API
+// (/api/v1/*) is reachable, on this CLI's server. Signed out, the answer is 401 without asking the server.
+// One JSON object per line each way:
+//   {"id":1,"kind":"session"}                                   → {"id":1,"signedIn":true,"server":"https://…"}
+//   {"id":2,"kind":"api","method":"GET","path":"/api/v1/bootstrap?since=0"}
+//                                                               → {"id":2,"status":200,"headers":{…},"body":"…"}
+import { resolveServer } from '../api.js';
+import { has } from '../args.js';
+import { CliError, ExitCode, usageError } from '../errors.js';
+import { type Ctx, sessionToken } from './common.js';
+
+const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+const API_PATH = /^\/api\/v1\/[A-Za-z0-9/_.~-]*(\?[^#\s]*)?$/;
+/** Larger than any sync push the server takes. */
+const MAX_BODY = 16 * 1024 * 1024;
+/** The answer headers the page may need. */
+const PASSED = ['content-type', 'retry-after'];
+
+type Id = string | number | null;
+
+export interface BridgeAnswer {
+  id: Id;
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+}
+
+const refuse = (id: Id, status: number, code: string, message: string): BridgeAnswer => ({
+  id,
+  status,
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ error: { code, message } }),
+});
+
+export async function bridge(ctx: Ctx): Promise<void> {
+  if (!has(ctx.args, 'stdio')) throw usageError('Usage: codefree bridge --stdio');
+  const stdio = ctx.services.stdio;
+  if (!stdio) throw new CliError('This build cannot serve over stdio.', ExitCode.error, 'unsupported');
+  const { services } = ctx;
+  const server = await resolveServer(services, ctx.args);
+  const userAgent = `codefree-cli/${services.version} (${services.platform}; desktop)`;
+
+  const handle = async (line: string): Promise<object> => {
+    let request: Record<string, unknown>;
+    try {
+      request = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      return refuse(null, 400, 'bad_request', 'Not JSON.');
+    }
+    const id = typeof request.id === 'string' || typeof request.id === 'number' ? request.id : null;
+    if (request.kind === 'session') return { id, signedIn: Boolean(await sessionToken(services)), server };
+    const { method, path, body } = request;
+    if (
+      request.kind !== 'api' ||
+      typeof method !== 'string' ||
+      !METHODS.has(method) ||
+      typeof path !== 'string'
+    )
+      return refuse(id, 400, 'bad_request', 'Not a bridge request.');
+    const url = API_PATH.test(path) && !path.includes('..') ? new URL(path, `${server}/`) : null;
+    if (!url || url.origin !== new URL(server).origin)
+      return refuse(id, 403, 'not_allowed', 'The desktop app may call only the account API.');
+    if (body !== undefined && (typeof body !== 'string' || body.length > MAX_BODY))
+      return refuse(id, 400, 'bad_request', 'The body must be JSON text, up to 16 MB.');
+    const token = await sessionToken(services);
+    if (!token) return refuse(id, 401, 'unauthenticated', 'Sign in with the CLI: run `codefree login`.');
+    let res: Response;
+    try {
+      res = await services.fetch(url.toString(), {
+        method,
+        headers: {
+          'user-agent': userAgent,
+          authorization: `Bearer ${token}`,
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body }),
+      });
+    } catch {
+      return refuse(id, 502, 'network', `Can't reach ${server}.`);
+    }
+    const headers: Record<string, string> = {};
+    for (const name of PASSED) {
+      const value = res.headers.get(name);
+      if (value) headers[name] = value;
+    }
+    return { id, status: res.status, headers, body: await res.text() } satisfies BridgeAnswer;
+  };
+
+  // Requests are answered as they finish, not in order; the id pairs them.
+  const running = new Set<Promise<void>>();
+  for await (const line of stdio.lines) {
+    if (!line.trim()) continue;
+    const task = handle(line).then((answer) => stdio.write(`${JSON.stringify(answer)}\n`));
+    running.add(task);
+    void task.finally(() => running.delete(task));
+  }
+  await Promise.all(running);
+}
