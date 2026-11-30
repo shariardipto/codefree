@@ -408,7 +408,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
 
 ### P3-00 [x] Expand Phase 3 tasks
 
-### P3-01 [ ] Gate D tests (failing)
+### P3-01 [x] Gate D tests (failing)
 
 - **Read:** 11-roadmap (Gate D); 09-hosting (budget).
 - **Make:**

@@ -9,7 +9,8 @@
     "test": "vitest run gate-a -t harness && vitest run gate-b -t harness && vitest run gate-c -t harness",
     "gate:a": "vitest run gate-a",
     "gate:b": "vitest run gate-b",
-    "gate:c": "vitest run gate-c"
+    "gate:c": "vitest run gate-c",
+    "gate:d": "vitest run gate-d"
   },
   "devDependencies": {
     "@codefree/adapters": "workspace:*",
