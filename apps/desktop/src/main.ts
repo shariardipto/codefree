@@ -24,6 +24,7 @@ import {
   ALLOWED_PERMISSIONS,
   APP_ORIGIN,
   APP_SCHEME,
+  appSettings,
   externalUrl,
   isAppUrl,
   webPreferences,
@@ -46,6 +47,8 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 app.enableSandbox();
+// The app's own settings; an installed app ignores the ones for development and tests (security.ts).
+const settings = appSettings(process.env, app.isPackaged);
 // `--smoke-test=<file>` (scripts/smoke.mjs; release.yml runs it on each system's packaged app): start hidden with a
 // profile of its own, check that the UI renders and the CLI answers, write the result to <file>, and exit.
 const smokeOut = process.argv.find((arg) => arg.startsWith('--smoke-test='))?.slice('--smoke-test='.length);
@@ -54,7 +57,7 @@ if (smokeOut) {
   app.setPath('userData', mkdtempSync(join(tmpdir(), 'codefree-smoke-')));
 }
 // Tests keep their data out of the user's profile.
-if (process.env.CODEFREE_DESKTOP_USER_DATA) app.setPath('userData', process.env.CODEFREE_DESKTOP_USER_DATA);
+if (settings.CODEFREE_DESKTOP_USER_DATA) app.setPath('userData', settings.CODEFREE_DESKTOP_USER_DATA);
 
 function guard(contents: WebContents): void {
   const stay = (event: { preventDefault(): void }, url: string) => {
@@ -75,7 +78,7 @@ app.on('web-contents-created', (_event, contents) => guard(contents));
 async function start(): Promise<void> {
   await app.whenReady();
   const webDir = join(__dirname, 'web');
-  const cli = findCli(process.env, process.resourcesPath, process.platform);
+  const cli = findCli(settings, process.resourcesPath, process.platform);
   // The account API goes through the CLI, with its session (bridge.ts). Signing out is the CLI's `logout`, which
   // also clears what it keeps on this computer.
   const bridge = new CliBridge(cli);

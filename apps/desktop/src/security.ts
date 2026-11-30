@@ -36,6 +36,23 @@ export function webPreferences(preload: string) {
   } as const;
 }
 
+/**
+ * Settings for development and tests only: the CLI to run and the profile folder. An installed app ignores them, so
+ * nothing in its environment can swap the CLI it runs (which holds the user's keys and session) or move its profile.
+ */
+export const DEVELOPMENT_SETTINGS = ['CODEFREE_DESKTOP_CLI', 'CODEFREE_DESKTOP_USER_DATA'] as const;
+
+/** The environment the app reads its own settings from: without the development ones once it is installed. */
+export function appSettings(
+  env: Readonly<Record<string, string | undefined>>,
+  packaged: boolean,
+): Readonly<Record<string, string | undefined>> {
+  if (!packaged) return env;
+  const kept = { ...env };
+  for (const name of DEVELOPMENT_SETTINGS) delete kept[name];
+  return kept;
+}
+
 /** A page of the app itself. */
 export function isAppUrl(url: string | undefined | null): boolean {
   if (!url) return false;

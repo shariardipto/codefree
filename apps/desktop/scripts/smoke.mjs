@@ -59,7 +59,16 @@ const wrongFuses = Object.keys(FUSES).filter((name) => fuses[name] !== FUSES[nam
 
 const work = mkdtempSync(join(tmpdir(), 'codefree-smoke-'));
 const out = join(work, 'result.json');
-const env = { ...process.env, CI: 'true', CODEFREE_HOME: join(work, 'home') };
+// The development settings point at a CLI that doesn't exist and a profile of their own: the installed app must
+// ignore both (security.ts), or the CLI check fails and the profile appears.
+const otherProfile = join(work, 'other-profile');
+const env = {
+  ...process.env,
+  CI: 'true',
+  CODEFREE_HOME: join(work, 'home'),
+  CODEFREE_DESKTOP_CLI: JSON.stringify(['codefree-not-installed']),
+  CODEFREE_DESKTOP_USER_DATA: otherProfile,
+};
 delete env.ELECTRON_RUN_AS_NODE;
 const exit = await new Promise((done) => {
   execFile(exe, [`--smoke-test=${out}`], { env, timeout: 120_000 }, (error, stdout, stderr) => {
@@ -69,15 +78,18 @@ const exit = await new Promise((done) => {
   });
 });
 const result = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null;
+const usedOtherProfile = existsSync(otherProfile);
 rmSync(work, { recursive: true, force: true });
 console.log(JSON.stringify({ exe, exit, result, fuses }));
 const version = option('version');
 if (wrongFuses.length)
   console.error(`Fuses not as electron-builder.yml sets them: ${wrongFuses.join(', ')}.`);
+if (usedOtherProfile) console.error('The installed app used CODEFREE_DESKTOP_USER_DATA.');
 if (
   exit !== 0 ||
   !result?.ok ||
   wrongFuses.length > 0 ||
+  usedOtherProfile ||
   (version && (result.app !== version || result.cli !== version))
 ) {
   console.error('The packaged app failed its smoke test.');

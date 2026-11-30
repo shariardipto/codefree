@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import {
   ALLOWED_PERMISSIONS,
   appHandler,
+  appSettings,
   cliVersion,
   externalUrl,
   findCli,
@@ -113,6 +114,18 @@ describe('security settings', () => {
       'https://u:p@example.com/',
     ])
       expect(externalUrl(url)).toBeNull();
+  });
+});
+
+describe('the settings for development and tests', () => {
+  it('are ignored once the app is installed', () => {
+    const env = {
+      CODEFREE_DESKTOP_CLI: '["node","other-cli.mjs"]',
+      CODEFREE_DESKTOP_USER_DATA: join(root, 'other-profile'),
+      CODEFREE_HOME: join(root, 'home'),
+    };
+    expect(appSettings(env, false)).toEqual(env);
+    expect(appSettings(env, true)).toEqual({ CODEFREE_HOME: join(root, 'home') });
   });
 });
 

@@ -8,6 +8,8 @@ export {
   APP_HOST,
   APP_ORIGIN,
   APP_SCHEME,
+  appSettings,
+  DEVELOPMENT_SETTINGS,
   externalUrl,
   isAppUrl,
   webPreferences,
