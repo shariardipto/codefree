@@ -47,7 +47,8 @@ Generate the Better Auth tables with its CLI, and keep them in the Drizzle schem
 | profile, profile_model | Name, mode, strategy, filters. Ordered models with weights | profile |
 | model_alias | Name → profile or model | alias |
 | setting | Routing, agent and client preferences | routing, agent_settings, preference |
-| mcp_server | MCP configs without machine paths | mcp_server |
+| mcp_server | MCP configs without machine paths: name, command, args, env (`{home}` and `{env:NAME}` placeholders) | mcp_server |
+| mcp_approval | server_id, fingerprint, approved_at: which MCP configs may run on this device (ADR-027) | Not synced |
 | outbox | item_id, seq: pending local changes, oldest first. Deleting a record clears its entry | Not synced |
 | local_token | cfk hash, tool, profile, scopes, created, expires, last_used, revoked | Not synced |
 | router_state | Snapshot of penalties, cooldowns and quotas | Not synced |

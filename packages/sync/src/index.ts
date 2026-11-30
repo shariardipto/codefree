@@ -35,6 +35,7 @@ export {
   type ItemKeys,
   type ItemKind,
   keyHint,
+  type McpServerData,
   type ModelEntry,
   type ProfileData,
 } from './items.js';

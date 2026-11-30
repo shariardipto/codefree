@@ -25,6 +25,7 @@ import {
 } from '@codefree/canonical';
 import { cleanErrorMessage } from '@codefree/shared';
 import { type HealthStore, routeKey } from '../health.js';
+import { handleMcp, type McpHub } from '../mcp.js';
 import {
   type AttemptLog,
   type Classified,
@@ -40,7 +41,7 @@ import type { Random } from '../strategy.js';
 import { recoverToolCalls } from '../tool-text.js';
 import { errorResponse, GatewayError } from './errors.js';
 import { checkOrigin, hostAllowed, loopbackHosts } from './guards.js';
-import { checkToolToken, sameSecret, type TokenStore, type ToolToken } from './tokens.js';
+import { checkToolToken, MCP_SCOPE, sameSecret, type TokenStore, type ToolToken } from './tokens.js';
 import { assertUrlAllowed, type ResolveHost, UrlBlockedError } from './url-guard.js';
 
 export interface Upstream {
@@ -100,6 +101,8 @@ export interface GatewayOptions {
   /** Browser origins allowed after pairing (P3). Empty by default: no browser may call the gateway. */
   allowedOrigins?: readonly string[];
   resolveHost?: ResolveHost;
+  /** /mcp (ADR-027): the tools this device may serve. Without it, /mcp answers 404. */
+  mcp?: { hub: McpHub; version: string };
   /** Provider calls; tests pass a fixture fetch. */
   fetch?: typeof fetch;
   now?: () => number;
@@ -495,6 +498,30 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
       let response: Response;
       if (path.startsWith('/local/')) {
         response = await handleLocal(request, path);
+      } else if (path === '/mcp') {
+        if (!options.mcp) throw new GatewayError('not_found', 'MCP is not enabled on this gateway.');
+        const auth = await checkToolToken(request.headers, options.tokens, now(), MCP_SCOPE);
+        if (!auth.ok)
+          throw new GatewayError(auth.status === 401 ? 'authentication' : 'permission', auth.message);
+        void Promise.resolve(options.tokens.touch?.(auth.hash, now())).catch(() => {});
+        if (request.method !== 'POST') {
+          // No server-sent stream and no sessions: every reply comes with its POST.
+          response = new Response(null, { status: 405, headers: { allow: 'POST' } });
+        } else {
+          let body: unknown;
+          try {
+            body = await request.json();
+          } catch {
+            body = undefined;
+          }
+          response =
+            body === undefined
+              ? Response.json(
+                  { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body must be JSON.' } },
+                  { status: 400 },
+                )
+              : await handleMcp(body, options.mcp.hub, { version: options.mcp.version }, request.signal);
+        }
       } else {
         const auth = await checkToolToken(request.headers, options.tokens, now());
         if (!auth.ok)

@@ -20,6 +20,7 @@ export {
   GATEWAY_SCOPE,
   generateToolToken,
   hashToken,
+  MCP_SCOPE,
   sameSecret,
   TOKEN_PREFIX,
   type TokenCheck,

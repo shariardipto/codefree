@@ -124,6 +124,13 @@ export const mcpServer = sqliteTable('mcp_server', {
   updatedAt: integer('updated_at').notNull(),
 });
 
+/** This device's approval of an MCP server (ADR-027): the fingerprint of the config it approved. Local only. */
+export const mcpApproval = sqliteTable('mcp_approval', {
+  serverId: text('server_id').primaryKey(),
+  fingerprint: text('fingerprint').notNull(),
+  approvedAt: integer('approved_at').notNull(),
+});
+
 /** Tokens for local tools (`cfk_…`). Only the hash is stored. Local only. */
 export const localToken = sqliteTable('local_token', {
   hash: text('hash').primaryKey(),

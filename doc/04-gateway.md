@@ -12,7 +12,7 @@ The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--por
 | `/v1/models` | OpenAI | All tools. Profiles are listed as models, e.g. `codefree/coding` |
 | `/v1/embeddings` | OpenAI | Tools that index code. Embedding models only (see Embeddings) |
 | `/v1/completions` (P3) | OpenAI completions, fill-in-the-middle | Inline completions |
-| `/mcp` (P2) | MCP Streamable HTTP | MCP agents. Codefree's own tools plus the user's MCP servers, which must be approved on each device (ADR-027) |
+| `/mcp` | MCP Streamable HTTP | MCP agents. Codefree's own tools plus the user's MCP servers, which must be approved on each device (see MCP) |
 | `/local/*` | JSON | CLI control: `GET /local/status`, `POST /local/reload`, `GET /local/tokens`, `POST /local/tokens/revoke {id}`. Needs the local admin token, compared in constant time |
 
 Errors use the client's own wire format (OpenAI or Anthropic error objects).
@@ -195,6 +195,18 @@ Never depend on a third-party catalog feed.
 - **Providers:** the OpenAI protocols serve `POST {base}/embeddings` (`embed` in `packages/adapters`). Anthropic has no embeddings API.
 - **Routing:** by profile, alias or `provider/model`, like chat. An embeddings request fits only embedding models, and a chat request never goes to one. When nothing fits, the error says so ("1 is not an embedding model").
 - **Facts:** the catalog marks embedding models with `embedding` and `dimensions`. A connection's model entries carry them (ADR-029). `codefree providers add <id> --embedding <model>` marks a model the catalog doesn't know, such as one on a local server.
+
+## MCP (ADR-027, ADR-030)
+
+- **Endpoint:** `POST /mcp`, MCP Streamable HTTP. Each request gets one JSON reply; notifications get 202. There's no server-sent stream (GET answers 405) and no session id. Protocol versions 2025-11-25, 2025-06-18 and 2025-03-26.
+- **Access:** the same Host and Origin checks as every route, then a tool token with the `mcp` scope (`codefree mcp token`). A token with only `gateway` can't use `/mcp`, and an `mcp` token can't call models.
+- **Tools** are named `<server>.<tool>`:
+  - `codefree.profiles`, `codefree.models` and `codefree.usage`: read only, from this machine's data. No keys or prompts.
+  - The user's servers (`mcp_server` items): `codefree mcp add <name> [--env NAME=value] -- <command> [args...]`.
+- **No machine paths in synced configs:** the command must be on PATH. Paths in arguments and env values are written as `{home}` or `{env:NAME}`, filled in on each machine at start. `add` refuses absolute paths.
+- **Approval per device:** a server runs only on a device that approved its config. Approval stores a SHA-256 fingerprint of the command, the arguments and the env exactly as synced. Adding a server approves it on that machine; others run `codefree mcp approve <name>`, which shows the command first. A changed config is stopped and waits for approval again.
+- **Running:** a server starts on first use, over stdio, in the home folder, with this machine's environment minus `CODEFREE_*` plus the config's env. It restarts if it exits, and stops with the gateway or when its config changes or goes away. On Windows a `.cmd` launcher (npx) runs through cmd.exe, so arguments with cmd.exe syntax are refused.
+- **Errors:** a tool that fails returns `isError` with the reason, so the model sees it. An unknown tool is a protocol error.
 
 ## Tool-calling quality
 

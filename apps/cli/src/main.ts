@@ -200,6 +200,7 @@ const gatewayHost: GatewayHost = {
       clearInterval(timer);
       live?.stop();
       await gateway.saveHealth();
+      gateway.close();
       server.stop();
       rmSync(pidFile, { force: true });
       process.exit(0);

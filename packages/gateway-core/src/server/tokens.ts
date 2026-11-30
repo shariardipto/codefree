@@ -22,6 +22,13 @@ export interface TokenStore {
 
 /** The scope every model request needs. */
 export const GATEWAY_SCOPE = 'gateway';
+/** The scope /mcp needs (ADR-027). A token may hold either or both. */
+export const MCP_SCOPE = 'mcp';
+
+const SCOPE_REFUSAL: Readonly<Record<string, string>> = {
+  [GATEWAY_SCOPE]: 'This Codefree token may not call models.',
+  [MCP_SCOPE]: 'This Codefree token may not use MCP. Make one with `codefree mcp token`.',
+};
 
 function base64url(bytes: Uint8Array): string {
   let binary = '';
@@ -58,7 +65,12 @@ export type TokenCheck =
   | { ok: true; token: ToolToken; hash: string }
   | { ok: false; status: 401 | 403; message: string };
 
-export async function checkToolToken(headers: Headers, store: TokenStore, now: number): Promise<TokenCheck> {
+export async function checkToolToken(
+  headers: Headers,
+  store: TokenStore,
+  now: number,
+  scope: string = GATEWAY_SCOPE,
+): Promise<TokenCheck> {
   const raw = tokenFromHeaders(headers);
   if (!raw)
     return {
@@ -71,8 +83,12 @@ export async function checkToolToken(headers: Headers, store: TokenStore, now: n
   if (!token || token.revokedAt || (token.expiresAt != null && token.expiresAt <= now)) {
     return { ok: false, status: 401, message: 'This Codefree token is unknown, revoked or expired.' };
   }
-  if (!token.scopes.includes(GATEWAY_SCOPE)) {
-    return { ok: false, status: 403, message: 'This Codefree token may not call models.' };
+  if (!token.scopes.includes(scope)) {
+    return {
+      ok: false,
+      status: 403,
+      message: SCOPE_REFUSAL[scope] ?? `This Codefree token lacks the ${scope} scope.`,
+    };
   }
   return { ok: true, token, hash };
 }

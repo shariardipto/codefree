@@ -358,7 +358,7 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - catalog facts for embedding models (dimensions)
 - **Done:** fixture-replay tests through the gateway pass, and an OpenAI SDK request shape works unchanged.
 
-### P2-09 [ ] Gateway `/mcp` (review)
+### P2-09 [x] Gateway `/mcp` (review)
 
 - **Read:** 04-gateway; 08-data-api (`mcp_server`); 14-decisions (ADR-027).
 - **Make:**

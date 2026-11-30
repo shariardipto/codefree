@@ -16,6 +16,17 @@ export {
   type Usage,
 } from './health.js';
 export {
+  handleMcp,
+  MCP_PROTOCOL_VERSIONS,
+  type McpCallResult,
+  McpClient,
+  McpClientError,
+  type McpHub,
+  type McpPipe,
+  type McpSource,
+  type McpTool,
+} from './mcp.js';
+export {
   type Alias,
   type Connection,
   createResolver,

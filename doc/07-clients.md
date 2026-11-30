@@ -82,6 +82,7 @@ One binary per OS, for x64 and arm64.
 | `gateway start\|stop\|status` | 1 |
 | `tokens list\|revoke`, `sync`, `doctor`, `usage`, `catalog` | 1 |
 | `code`, `run "<task>" --json`, `serve --stdio` | 2 |
+| `mcp list\|add\|approve\|remove\|token` | 2 |
 | `acp` | 3 |
 
 **Conventions:**

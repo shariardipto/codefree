@@ -12,6 +12,7 @@ import {
   encryptItemData,
   type ItemDataByKind,
   type ItemKind,
+  type McpServerData,
   type ProfileData,
   SqliteSyncStore,
 } from '@codefree/sync';
@@ -26,6 +27,7 @@ export {
   type ItemDataByKind,
   type ItemKind,
   keyHint,
+  type McpServerData,
   type ModelEntry,
   type ProfileData,
 } from '@codefree/sync';
@@ -86,6 +88,7 @@ async function unproject(db: ClientDb, itemId: string): Promise<void> {
   await db.delete(c.connection).where(eq(c.connection.id, itemId));
   await db.delete(c.credential).where(eq(c.credential.id, itemId));
   await db.delete(c.profile).where(eq(c.profile.id, itemId));
+  await db.delete(c.mcpServer).where(eq(c.mcpServer.id, itemId));
 }
 
 async function project(
@@ -147,6 +150,11 @@ async function project(
     const d = data as AliasData;
     const row = { name: d.name, targetKind: d.target_kind, target: d.target, updatedAt: now };
     await db.insert(c.modelAlias).values(row).onConflictDoUpdate({ target: c.modelAlias.name, set: row });
+  } else if (kind === 'mcp_server') {
+    // Only the config: whether it may run here is this device's approval (mcp_approval), never synced.
+    const d = data as McpServerData;
+    const row = { id: itemId, name: d.name, config: d, updatedAt: now };
+    await db.insert(c.mcpServer).values(row).onConflictDoUpdate({ target: c.mcpServer.id, set: row });
   }
 }
 
@@ -164,6 +172,7 @@ export async function rebuildProjection(
   await db.delete(c.profileModel);
   await db.delete(c.profile);
   await db.delete(c.modelAlias);
+  await db.delete(c.mcpServer);
   const decoded: Array<{
     itemId: string;
     kind: ItemKind;

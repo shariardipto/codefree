@@ -45,14 +45,28 @@ export interface AliasData {
   target: string;
 }
 
+/**
+ * One of the user's MCP servers (ADR-027), started by the gateway on a device only once approved there. No machine
+ * paths: `{home}` and `{env:NAME}` stand for this machine's home folder and environment, filled in at start.
+ */
+export interface McpServerData {
+  /** The tool prefix: `<name>.<tool>`. */
+  name: string;
+  /** A command on PATH (`npx`, `uvx`, `docker`…). */
+  command: string;
+  args: string[];
+  env?: Record<string, string>;
+}
+
 export interface ItemDataByKind {
   connection: ConnectionData;
   credential: CredentialData;
   profile: ProfileData;
   alias: AliasData;
+  mcp_server: McpServerData;
 }
 export type ItemKind = keyof ItemDataByKind;
-export const ITEM_KINDS: readonly ItemKind[] = ['connection', 'credential', 'profile', 'alias'];
+export const ITEM_KINDS: readonly ItemKind[] = ['connection', 'credential', 'profile', 'alias', 'mcp_server'];
 
 /** The key and the context bound into each item's AAD. */
 export interface ItemKeys {

@@ -11,6 +11,7 @@ import {
 } from '@codefree/gateway-core';
 import { createGateway, type LocalControl, type TokenStore } from '@codefree/gateway-core/server';
 import { eq, like } from 'drizzle-orm';
+import { CliMcpHub } from './mcp/hub.js';
 import { loadResolverData } from './resolver-data.js';
 import type { Services } from './services.js';
 import { loadItemKeys } from './vault.js';
@@ -35,6 +36,8 @@ export interface LocalGateway {
   saveHealth(): Promise<void>;
   /** Reads connections, keys and profiles again (after a sync brought changes). */
   reload(): Promise<void>;
+  /** Stops the MCP servers it started. */
+  close(): void;
 }
 
 export async function createLocalGateway(
@@ -108,10 +111,13 @@ export async function createLocalGateway(
       ).length === 1,
   };
 
+  // /mcp: Codefree's own tools, and the MCP servers this device approved (ADR-027).
+  const mcp = new CliMcpHub(services);
   const handler = createGateway({
     port,
     adminToken,
     tokens,
+    mcp: { hub: mcp, version: services.version },
     resolver: createResolver(() => data),
     health,
     local,
@@ -132,5 +138,5 @@ export async function createLocalGateway(
       },
     },
   });
-  return { handler, adminToken, port, saveHealth, reload };
+  return { handler, adminToken, port, saveHealth, reload, close: () => mcp.close() };
 }

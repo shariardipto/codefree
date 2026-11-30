@@ -5,6 +5,7 @@ import { lock, login, logout, unlock, whoami } from './commands/account.js';
 import { code, run, serve } from './commands/agent.js';
 import type { Ctx } from './commands/common.js';
 import { catalogCommand, models, profiles, providers, sync, tokens, usage } from './commands/data.js';
+import { mcp } from './commands/mcp.js';
 import { chat, doctor, gateway } from './commands/run.js';
 import { CliError, ExitCode } from './errors.js';
 import type { Services } from './services.js';
@@ -26,6 +27,8 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   code [task]                    the coding agent, in this folder: asks before edits, Undo all at the end
   run "<task>" [--allow-edits] [--allow-commands safe|all]   one task, no questions (--json: events as lines)
   serve --stdio                  the agent for editors (JSON-RPC)
+  mcp list | add <name> -- <command> [args...] | approve <name> | remove <name> | token
+                                 MCP servers behind the gateway's /mcp; each machine approves what it runs
                                  agent flags: [--cwd <dir>] [--model <name>] [--mode ask|auto|plan]
 
 Without an account, keys stay on this machine (local mode). Every command takes --json and --server <url>. Exit codes: 0 ok, 1 error, 2 usage, 3 sign-in or unlock needed,
@@ -90,6 +93,13 @@ export async function runCli(argv: readonly string[], services: Services): Promi
         break;
       case 'serve':
         await serve(ctx);
+        break;
+      case 'mcp':
+        await mcp(
+          ctx,
+          action,
+          [target, ...rest].filter((w): w is string => w !== undefined),
+        );
         break;
       case 'gateway':
         if (action === 'autostart') await autostart(ctx);
