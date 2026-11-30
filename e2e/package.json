@@ -6,8 +6,12 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run gate-a -t harness && vitest run gate-b -t harness",
+    "test": "vitest run gate-a -t harness && vitest run gate-b -t harness && vitest run gate-c -t harness",
     "gate:a": "vitest run gate-a",
-    "gate:b": "vitest run gate-b"
+    "gate:b": "vitest run gate-b",
+    "gate:c": "vitest run gate-c"
+  },
+  "devDependencies": {
+    "@codefree/adapters": "workspace:*"
   }
 }

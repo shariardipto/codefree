@@ -1,0 +1,29 @@
+{
+  "task": "Make the failing test in test/cart.test.js pass.",
+  "model": "scripted-coder",
+  "turns": [
+    {
+      "tool_calls": [{ "id": "call_1", "name": "read_file", "arguments": { "path": "src/cart.js" } }]
+    },
+    {
+      "content": "The discount is subtracted as cents. It should be a percentage of the sum.",
+      "tool_calls": [
+        {
+          "id": "call_2",
+          "name": "edit_file",
+          "arguments": {
+            "path": "src/cart.js",
+            "old_text": "  return Math.round(sum - discountPercent);",
+            "new_text": "  return Math.round(sum * (1 - discountPercent / 100));"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [{ "id": "call_3", "name": "run_command", "arguments": { "command": "node --test" } }]
+    },
+    {
+      "content": "Fixed: the discount now applies as a percentage of the sum. Both tests pass."
+    }
+  ]
+}

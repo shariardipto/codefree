@@ -409,7 +409,11 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.10)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
-  e2e: {}
+  e2e:
+    devDependencies:
+      '@codefree/adapters':
+        specifier: workspace:*
+        version: link:../packages/adapters
 
   ops:
     dependencies:

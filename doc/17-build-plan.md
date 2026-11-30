@@ -270,7 +270,7 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
 
 ### P2-00 [x] Expand Phase 2 tasks
 
-### P2-01 [ ] Gate C tests (failing)
+### P2-01 [x] Gate C tests (failing)
 
 - **Read:** 11-roadmap (Gate C); 07-clients (CLI, VS Code, AgentEngine).
 - **Make:**
