@@ -22,6 +22,7 @@ The web app is the account hub and the Playground, nothing more. The API Worker 
   - `/device` and `/connect/vscode` need a session, not the vault. `/connect/vscode?state=&challenge=[&editor=vscode-insiders]` calls `POST /api/v1/connect/start` and shows the code with an "Open the editor" link to `vscode://codefree.codefree/connect?code=&state=` (the P2 extension's id). The browser asks before opening it.
   - Settings has the passphrase change and a new recovery key (both unwrap with the current passphrase and upload new wraps), Lock, the theme (system, light or dark), and account deletion (type the email). English is the only language so far. Rotating the vault key isn't built yet.
   - Privacy and Terms are public and describe what the code does. The maintainer reviews the wording.
+  - **Ctrl+K** (Cmd+K) opens a palette, a native `<dialog>`, to jump to a page or to sync, lock or sign out.
 - **Tests:** Playwright drives every page under the production CSP, with an axe check on each (WCAG 2.2 AA; no serious or critical findings).
 - **Sync:** `IndexedDbSyncStore` plus `HttpSyncTransport` with the session cookie. It pulls on load, on focus at most once every 5 min, and when the browser comes back online, and pushes the outbox after a 2 s pause. A banner shows when the browser is offline or sync is paused, and says the changes are saved.
 

@@ -34,6 +34,8 @@ export interface Services {
   spawn?: (command: string, args: string[], env: Record<string, string>) => Promise<number>;
   /** Runs a short system command (`gateway autostart`). */
   exec?: Exec;
+  /** Opens the live-sync WebSocket with these headers (a running gateway; src/live.ts). */
+  openSocket?: (url: string, headers: Record<string, string>) => import('@codefree/sync').LiveSocket;
   /** Catalog keys to trust instead of the built-in ones. Tests only; the binary never sets it. */
   catalogKeys?: readonly string[];
 }

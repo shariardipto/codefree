@@ -93,6 +93,16 @@ async function testCatalog() {
           discovery: { type: 'openai-models' },
           status: 'unverified',
         },
+        {
+          id: 'google-gemini',
+          name: 'Google Gemini',
+          protocol: 'openai-chat',
+          base_url: 'https://generativelanguage.googleapis.com/v1beta/openai',
+          auth: { type: 'bearer' },
+          discovery: { type: 'openai-models' },
+          browser: { cors: false, verified: '2026-11-29' },
+          status: 'unverified',
+        },
       ],
       modelsDev: {
         groq: {

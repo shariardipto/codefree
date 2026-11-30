@@ -180,7 +180,8 @@ function YourConnections({ catalog }: { catalog: CatalogProvider[] }) {
             <div>
               <p className="font-medium">{conn.data.label}</p>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                {conn.data.models.length} models · {key ? `key ${key.data.hint}` : 'no key'}
+                {conn.data.models.length} model{conn.data.models.length === 1 ? '' : 's'} ·{' '}
+                {key ? `key ${key.data.hint}` : 'no key'}
               </p>
               {results[conn.itemId] && (
                 <p role="status" className="text-sm">

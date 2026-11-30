@@ -33,6 +33,8 @@ export interface LocalGateway {
   port: number;
   /** Writes route health to the database (on shutdown and every few minutes). */
   saveHealth(): Promise<void>;
+  /** Reads connections, keys and profiles again (after a sync brought changes). */
+  reload(): Promise<void>;
 }
 
 export async function createLocalGateway(
@@ -130,5 +132,5 @@ export async function createLocalGateway(
       },
     },
   });
-  return { handler, adminToken, port, saveHealth };
+  return { handler, adminToken, port, saveHealth, reload };
 }

@@ -4,7 +4,8 @@
 // (SQLite, IndexedDB, memory) behaves the same. Encryption happens above it: records hold ciphertext only.
 //
 //   sync()          pull every new page, then push the outbox; concurrent calls share one run
-//   localChanged()  push after a 2 s debounce
+//   localChanged()  push after a 2 s debounce, without pulling first (R9: one request per push; the server's
+//                   newest-wins rule settles conflicts and answers `stale` with its copy)
 //   live(message)   another device pushed: pull now
 // Failures pause sync: Retry-After when the server gives one, otherwise backoff from 2 s to 10 min with jitter.
 import { newerThan } from '../conflict.js';
@@ -102,6 +103,8 @@ export class SyncEngine {
   private readonly onStatus: (status: SyncStatus) => void;
   private running: Promise<void> | undefined;
   private again = false;
+  /** A pull is owed: set by sync() and live pings, cleared once a pull completes. Pushes alone don't need one. */
+  private wantPull = true;
   private failures = 0;
   private timer: unknown;
   private pausedUntil = 0;
@@ -117,6 +120,12 @@ export class SyncEngine {
 
   /** Pull, then push. A call during a run makes the run go round once more. Never rejects. */
   sync(): Promise<void> {
+    this.wantPull = true;
+    return this.run();
+  }
+
+  /** One run: a pull if one is owed, then the outbox. */
+  private run(): Promise<void> {
     if (this.stopped) return Promise.resolve();
     if (this.running) {
       this.again = true;
@@ -142,7 +151,10 @@ export class SyncEngine {
       return;
     }
     const result = LiveMessage.safeParse(parsed);
-    if (result.success && result.data.rev > (await this.store.lastRev())) this.schedule(0);
+    if (result.success && result.data.rev > (await this.store.lastRev())) {
+      this.wantPull = true;
+      this.schedule(0);
+    }
   }
 
   /** Stops timers and future runs (sign-out, or a session the server no longer accepts). */
@@ -159,7 +171,7 @@ export class SyncEngine {
     if (this.timer !== undefined) this.timers.clearTimeout(this.timer);
     this.timer = this.timers.setTimeout(() => {
       this.timer = undefined;
-      void this.sync();
+      void this.run();
     }, at - this.timers.now());
   }
 
@@ -169,7 +181,16 @@ export class SyncEngine {
       if (this.timers.now() < this.pausedUntil) return this.schedule(0);
       this.onStatus({ state: 'syncing' });
       try {
-        await this.pullAll();
+        if (this.wantPull) {
+          // Cleared first, so a sync() or ping during this pull asks for another; restored if the pull fails.
+          this.wantPull = false;
+          try {
+            await this.pullAll();
+          } catch (error) {
+            this.wantPull = true;
+            throw error;
+          }
+        }
         await this.pushAll();
         this.failures = 0;
         this.pausedUntil = 0;

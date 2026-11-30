@@ -4,6 +4,7 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useApp } from '../app/state.js';
+import { Palette } from './palette.js';
 import { Button } from './ui.js';
 
 /** The same words in every client (UX rule 4): Providers → Keys → Profiles → Tools → Devices. */
@@ -80,6 +81,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <SyncBanner />
+      <Palette />
       <main className="flex-1 px-4 pb-12">{children}</main>
       <footer className="flex gap-4 px-4 py-4 text-sm text-zinc-600 dark:text-zinc-400">
         <Link to="/privacy">Privacy</Link>

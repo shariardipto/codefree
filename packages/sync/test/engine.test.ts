@@ -209,6 +209,28 @@ describe('SyncEngine', () => {
     expect(second.timers.nextAt()).toBeUndefined();
   });
 
+  it('pushes local changes without pulling first, once it has pulled (R9: one request per push)', async () => {
+    const { store, transport, timers, engine } = setup();
+    await engine.sync();
+    expect(transport.pulls).toHaveLength(1);
+    await store.put(
+      { item_id: 'x', updated_at: 1, deleted: false, ciphertext: 'AQID', device_id: 'd' },
+      true,
+    );
+    engine.localChanged();
+    await timers.advance(2_000);
+    expect(transport.pushes).toHaveLength(1);
+    expect(transport.pulls).toHaveLength(1);
+    // A sync() or a ping in between still brings the pull back.
+    await store.put(
+      { item_id: 'y', updated_at: 2, deleted: false, ciphertext: 'AQID', device_id: 'd' },
+      true,
+    );
+    engine.localChanged();
+    await engine.sync();
+    expect(transport.pulls).toHaveLength(2);
+  });
+
   it('debounces local changes for 2 s, and pulls at once on a newer live revision', async () => {
     const { store, transport, timers, engine } = setup();
     engine.localChanged();

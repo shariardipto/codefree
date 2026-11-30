@@ -12,7 +12,8 @@
       "!**/test/fixtures",
       "!**/*.md",
       "!**/test/golden",
-      "!**/generated"
+      "!**/generated",
+      "!.vscode"
     ]
   },
   "formatter": {

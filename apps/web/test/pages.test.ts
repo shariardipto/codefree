@@ -126,7 +126,7 @@ describe('the account pages', () => {
     await nav('Providers');
     const catalog = page.getByRole('list', { name: 'Catalog' });
     await catalog.getByRole('heading', { name: 'Groq' }).waitFor();
-    expect(await catalog.getByRole('listitem').count()).toBe(4);
+    expect(await catalog.getByRole('listitem').count()).toBe(5);
     await page.getByLabel('Works in the browser').check();
     expect(await catalog.getByRole('listitem').count()).toBe(3);
     await page.getByLabel('Works in the browser').uncheck();
@@ -144,6 +144,15 @@ describe('the account pages', () => {
     await mine.getByText('2 models · key …mnop').waitFor();
     await mine.getByRole('button', { name: 'Test' }).click();
     await mine.getByText('Works: 2 models.').waitFor();
+
+    // Gemini doesn't allow calls from a web page: its key is saved here and tested through the CLI (Gate B1.1).
+    await page.getByRole('button', { name: 'Connect Google Gemini' }).click();
+    await page.getByLabel('API key').fill('gemini-test-key-wxyz');
+    await page.getByLabel('Models').fill('gemini-flash');
+    await page.getByRole('button', { name: 'Save connection' }).click();
+    const gemini = mine.getByRole('listitem').filter({ hasText: 'Google Gemini' });
+    await gemini.getByText('1 model · key …wxyz').waitFor();
+    await gemini.getByText('codefree providers test').waitFor();
   });
 
   it('replaces a key, shown only as a hint', async () => {
@@ -151,7 +160,11 @@ describe('the account pages', () => {
     const keys = page.getByRole('list', { name: 'Your keys' });
     await keys.getByText('…mnop').waitFor();
     await expectAccessible('keys');
-    await keys.getByRole('button', { name: 'Replace' }).click();
+    await keys
+      .getByRole('listitem')
+      .filter({ hasText: '…mnop' })
+      .getByRole('button', { name: 'Replace' })
+      .click();
     await page.getByLabel('New key for Groq').fill('gsk_rotated_key_zzzz9876');
     await page.getByRole('button', { name: 'Save key' }).click();
     await keys.getByText('…9876').waitFor();
@@ -186,7 +199,7 @@ describe('the account pages', () => {
           timeout: 15_000,
         },
       )
-      .toBe(3);
+      .toBe(5);
     const rows = (await world.deps.db.select().from(serverSchema.syncItem)).filter((r) => r.ciphertext);
     for (const r of rows)
       expect(Buffer.from(r.ciphertext as Uint8Array).toString('latin1')).not.toContain('gsk_');
@@ -198,9 +211,10 @@ describe('the account pages', () => {
       mode: 'pinned',
       models: [{ model: 'llama-3.3-70b' }, { model: 'qwen-coder' }],
     });
-    expect(opened.find((i) => i.kind === 'credential')?.data).toMatchObject({
-      secret: 'gsk_rotated_key_zzzz9876',
-    });
+    const secrets = opened
+      .filter((i) => i.kind === 'credential')
+      .map((i) => (i.data as { secret: string }).secret);
+    expect(secrets.sort()).toEqual(['gemini-test-key-wxyz', 'gsk_rotated_key_zzzz9876']);
 
     // A connection made elsewhere (the CLI uses the same format) arrives on the next pull.
     const itemId = crypto.randomUUID();
@@ -285,6 +299,19 @@ describe('the account pages', () => {
     expect(((await exchange.json()) as { token?: string }).token).toBeTruthy();
   });
 
+  it('opens the Ctrl+K palette to jump to a page', async () => {
+    await nav('Tools', 'Set up your tools'); // the palette lives in the signed-in frame
+    await page.keyboard.press('Control+K');
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await palette.waitFor();
+    await expectAccessible('palette');
+    await page.keyboard.type('prof');
+    expect(await palette.getByRole('option').allTextContents()).toEqual(['ProfilesPage']);
+    await page.keyboard.press('Enter');
+    await heading('Profiles').waitFor();
+    expect(await palette.isVisible()).toBe(false);
+  });
+
   it('shows the tool setup commands', async () => {
     await nav('Tools', 'Set up your tools');
     await page.getByText('codefree setup claude-code').waitFor();
@@ -314,10 +341,12 @@ describe('the account pages', () => {
 
     // Unlocking returns to the page you were on.
     await page.getByRole('button', { name: 'Lock now' }).click();
+    await heading('Unlock your vault').waitFor();
     await page.getByLabel('Passphrase').fill(NEW_PASSPHRASE);
     await page.getByRole('button', { name: 'Unlock' }).click();
     await heading('Settings').waitFor();
     await page.getByRole('button', { name: 'Lock', exact: true }).click();
+    await heading('Unlock your vault').waitFor();
     await page.getByRole('button', { name: 'Use the recovery key instead' }).click();
     await page.getByLabel('Recovery key').fill(recovery);
     await page.getByRole('button', { name: 'Unlock' }).click();

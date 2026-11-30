@@ -40,7 +40,7 @@ These come from Cloudflare's docs (November 2026). They reset at 00:00 UTC. Over
 
 - at most 15 Worker requests
 - at most 5 DO requests
-- at most 20 D1 rows read
+- at most 100 D1 rows read (ADR-026)
 
 At these targets the free plan covers about 6,600 daily users.
 
@@ -62,7 +62,15 @@ At these targets the free plan covers about 6,600 daily users.
 - **Static paths:** static files and the catalog never go through Worker routes (`run_worker_first: ["/api/*"]`).
 - **Start:** an app start makes one bootstrap call.
 - **No polling:** no timers.
-- **Pushes:** batched.
+- **Pushes:** batched, and they don't pull first. The engine pulls only on a start, a focus pull, a ping or a `sync`, and the server's newest-wins rule settles conflicts.
+- **Web start:** the bootstrap call's page of changes answers the first pull (`primeFirstPull` in packages/sync).
+- **Measured** (`apps/api/test/budget.workerd.test.ts`, a simulated day running the real client sync code against the Worker in workerd), per user per day:
+
+  | Day | Worker requests | DO requests | D1 rows read |
+  | --- | --- | --- | --- |
+  | Web only (two visits, focus pulls, edits) | 12 | 4 | 82 |
+  | CLI plus web | 10 | 3 | 70 |
+  | CLI plus VS Code | 8 | 4 | 71 |
 - **Sockets:** one per device, with protocol pings only.
 - **Errors:** back off and honor Retry-After.
 - **New hosted calls:** every one must be added to the table above and to `apps/api/test/budget.workerd.test.ts`. That test simulates a day for three user types (web only, CLI plus web, CLI plus VS Code) and fails if any target is exceeded.
@@ -147,7 +155,7 @@ At these targets the free plan covers about 6,600 daily users.
    - npm, with provenance
    - the Homebrew tap, the Scoop bucket and winget
 4. Publishes the VSIX to the Marketplace and Open VSX.
-5. Pushes the Docker image to GHCR.
+5. Pushes the Docker image to GHCR (`ghcr.io/<owner>/codefree-server`).
 
 There are also `install.sh` and `install.ps1` scripts. macOS builds are not notarized.
 

@@ -20,6 +20,7 @@ export { HttpSyncTransport, type HttpSyncTransportOptions } from './client/http.
 export { IndexedDbSyncStore } from './client/idb-store.js';
 export { LiveClient, type LiveClientOptions, type LiveSocket } from './client/live.js';
 export { MemorySyncStore } from './client/memory-store.js';
+export { PRIMED_MAX_AGE_MS, type PrimedPull, primeFirstPull } from './client/primed.js';
 export { SqliteSyncStore } from './client/sqlite-store.js';
 export { newerThan, type Versioned } from './conflict.js';
 export {

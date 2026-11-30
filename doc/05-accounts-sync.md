@@ -85,6 +85,7 @@
 - The CLI, desktop app and VS Code keep one socket open while running.
 - They send protocol pings every 30 s (not billed), and never app-level heartbeats.
 - After a push, the Worker notifies SyncHub, which sends `{"t":"rev","rev":N}` to the other sockets. Those devices then pull.
+- **The CLI's gateway** holds the socket while it runs (`apps/cli/src/live.ts`). On a ping it pulls, rebuilds the readable tables and reloads its routes, so a key added elsewhere works within seconds (Gate B2).
 - The web app has no socket. It pulls on load, on focus (at most once per 5 min), and after its own pushes.
 
 **Failures:**

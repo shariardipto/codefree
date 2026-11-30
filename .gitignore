@@ -16,3 +16,5 @@ playwright-report/
 THIRD_PARTY_NOTICES.md
 STATUS.md
 AGENTS.md
+# Editor settings are personal.
+.vscode/

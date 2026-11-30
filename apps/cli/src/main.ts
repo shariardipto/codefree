@@ -9,10 +9,13 @@ import type { ClientDb } from '@codefree/db/client';
 import { clientSchema } from '@codefree/db/client';
 import { clientMigrationsDir } from '@codefree/db/node';
 import packageJson from '../package.json' with { type: 'json' };
+import { resolveServer } from './api.js';
+import { parseArgs } from './args.js';
 import { runCli } from './cli.js';
 import { createLocalGateway } from './gateway-runtime.js';
 import { MIGRATION_FILES, MIGRATION_JOURNAL } from './generated/migrations.js';
 import type { CliIo } from './io.js';
+import { startLiveSync } from './live.js';
 import { chooseSecretStore, type Exec } from './secrets.js';
 import { type GatewayHost, type Services, systemClock } from './services.js';
 
@@ -152,6 +155,8 @@ const services: Services = {
   // From source: bun + this script. Compiled: the binary itself.
   selfCommand: process.argv[1]?.endsWith('.ts') ? [process.execPath, process.argv[1]] : [process.execPath],
   exec,
+  // Bun's WebSocket takes headers, which carry the session to the live hub.
+  openSocket: (url, headers) => new WebSocket(url, { headers } as never) as never,
   spawn: (command, args, env) =>
     new Promise((resolve) => {
       // Tools installed through npm are .cmd shims on Windows, which need a shell to start.
@@ -181,8 +186,11 @@ const gatewayHost: GatewayHost = {
     const server = Bun.serve({ hostname: '127.0.0.1', port, fetch: gateway.handler });
     writeFileSync(pidFile, String(process.pid));
     const timer = setInterval(() => void gateway.saveHealth(), 5 * 60_000);
+    // Signed in: keys added on other devices reach this gateway within seconds.
+    const live = await startLiveSync(services, await resolveServer(services, parseArgs([])), gateway.reload);
     const shutdown = async () => {
       clearInterval(timer);
+      live?.stop();
       await gateway.saveHealth();
       server.stop();
       rmSync(pidFile, { force: true });
