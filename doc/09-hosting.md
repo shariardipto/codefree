@@ -74,6 +74,8 @@ At these targets the Worker request limit allows at most about 6,600 daily users
   | CLI plus desktop (the app on the CLI's session) | 10 | 3 | 82 | 11 |
   | CLI plus VS Code | 8 | 4 | 79 | 12 |
 
+  Phase 4 adds no hosted request: the registry site is static files, and manifests added with `codefree registry add` stay on the device (Gate E4).
+
   Each item change writes 3 rows: the row and two index entries. A day may write up to 25; more fails the test, so a new write gets planned for. ACP and pairing make no hosted call at all (`apps/cli/test/agent-commands.test.ts` and `pair.test.ts`, signed in).
 - **Sockets:** one per device, with protocol pings only.
 - **Errors:** back off and honor Retry-After.

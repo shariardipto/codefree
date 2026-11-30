@@ -614,7 +614,7 @@ A public page for the registry, plugins that are data, and chats that move betwe
   - a pull request template for manifest changes
 - **Done:** the forms and template validate (GitHub's issue-form schema in a test), and the guide's example manifest passes the registry tests.
 
-### P4-06 [ ] Chat export file (review)
+### P4-06 [ ] Chat export file (review; deferred, ADR-039)
 
 - **Read:** 06-crypto; 07-clients (Playground history); 14-decisions (ADR-013, ADR-038).
 - **Make:**
@@ -623,7 +623,7 @@ A public page for the registry, plugins that are data, and chats that move betwe
   - the format and its test vectors in 06-crypto
 - **Done:** round-trip, wrong passphrase, tampering, truncation and version tests pass in Node, the browser and Bun.
 
-### P4-07 [ ] Playground export and import
+### P4-07 [ ] Playground export and import (deferred, ADR-039)
 
 - **Read:** 07-clients (Playground, UX rules).
 - **Make:**
@@ -637,6 +637,6 @@ A public page for the registry, plugins that are data, and chats that move betwe
 ### P4-08 [ ] Gate E
 
 - **Done:**
-  - Every Gate E check passes.
-  - The maintainer reviews the local manifests and their approvals (P4-03) and the chat export format (P4-06).
+  - Every Gate E check passes, but E3, deferred with P4-06 and P4-07 (ADR-039).
+  - The maintainer reviews the local manifests and their approvals (P4-03); the chat export format (P4-06) waits with it.
   - STATUS.md says Phase 4 is done.

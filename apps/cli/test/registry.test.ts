@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { clientSchema as c } from '@codefree/db/client';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ExitCode } from '../src/index.js';
-import { createWorld } from './harness.js';
+import { API, createWorld, PASSPHRASE } from './harness.js';
 
 const world = createWorld();
 const folder = mkdtempSync(join(tmpdir(), 'codefree-manifests-'));
@@ -205,5 +205,29 @@ describe('codefree registry', () => {
     expect(manifests?.ok).toBe(false);
     expect(manifests?.detail).toContain('stale (tool)');
     expect(await d.run('setup', 'stale', '--json')).toBe(ExitCode.usage);
+  });
+
+  it('makes no call to the API, even signed in: manifests stay on this device (Gate E4)', async () => {
+    const webToken = await world.seedAccount('u-manifests', 'manifests@example.com');
+    await world.createAccountVault('u-manifests', webToken);
+    const d = world.device({ webToken, answers: [PASSPHRASE] });
+    expect(await d.run('login', '--json')).toBe(ExitCode.ok);
+    const hosted: string[] = [];
+    const fetchFn = d.services.fetch;
+    d.services.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      if (request.url.startsWith(API)) hosted.push(`${request.method} ${new URL(request.url).pathname}`);
+      return fetchFn(request);
+    }) as typeof fetch;
+    for (const [name, text] of [
+      ['hosted-llm.yaml', PROVIDER],
+      ['hosted-tool.yaml', TOOL('~/.my-tool/config.json')],
+      ['hosted-mcp.yaml', MCP],
+    ] as const)
+      expect(await d.run('registry', 'add', file(name, text), '--json'), name).toBe(ExitCode.ok);
+    expect(await d.run('registry', 'list', '--json')).toBe(ExitCode.ok);
+    expect(d.io.json<unknown[]>()).toHaveLength(3);
+    expect(await d.run('registry', 'remove', 'my-tool', '--json')).toBe(ExitCode.ok);
+    expect(hosted).toEqual([]);
   });
 });
