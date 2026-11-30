@@ -53,6 +53,10 @@ export const CatalogProviderSchema = z.object({
   local: z.boolean().optional(),
   auth: z.object({ type: z.string(), name: z.string().optional(), key_url: z.string().optional() }),
   discovery: z.object({ type: z.string() }),
+  /** Fill in the middle: the style, and the models that do it (all of them when absent). */
+  fim: z
+    .object({ style: z.enum(['suffix', 'mistral', 'deepseek']), models: z.array(z.string()).optional() })
+    .optional(),
   /** The nightly probe's last result: a provider that failed it is disabled until it passes (doc/04, catalog). */
   probe: z
     .object({

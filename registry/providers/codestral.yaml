@@ -8,5 +8,6 @@ auth: { type: bearer }
 discovery: { type: openai-models }
 models_source: models.dev
 models_dev_id: mistral
+fim: { style: mistral }
 quirks: []
 status: unverified

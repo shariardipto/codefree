@@ -118,4 +118,25 @@ describe('the catalog on a machine', () => {
       Object.assign(world.catalog, await signedCatalog());
     }
   });
+
+  it('marks models that fill in the middle, from the provider directory the CLI carries', async () => {
+    const d = world.device({
+      interactive: false,
+      stdin: `${GROQ_KEY}
+`,
+    });
+    expect(await d.run('providers', 'add', 'groq', '--key-stdin')).toBe(ExitCode.ok);
+    expect(await d.run('providers', 'add', 'ollama', '--model', 'qwen2.5-coder', '--no-test')).toBe(
+      ExitCode.ok,
+    );
+    const data = await loadResolverData(d.db, await loadItemKeys(d.services));
+    const fim = Object.fromEntries(
+      data.connections.map((c) => [
+        c.provider,
+        { style: c.fimStyle, fim: c.models.map((m) => [m.id, m.fim ?? false]) },
+      ]),
+    );
+    expect(fim.ollama).toEqual({ style: 'suffix', fim: [['qwen2.5-coder', true]] });
+    expect(fim.groq?.style).toBeUndefined();
+  });
 });

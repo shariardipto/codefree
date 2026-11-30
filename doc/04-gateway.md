@@ -11,7 +11,7 @@ The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--por
 | `/v1/chat/completions` | OpenAI Chat | Most tools |
 | `/v1/models` | OpenAI | All tools. Profiles are listed as models, e.g. `codefree/coding` |
 | `/v1/embeddings` | OpenAI | Tools that index code. Embedding models only (see Embeddings) |
-| `/v1/completions` (P3) | OpenAI completions, fill-in-the-middle | Inline completions |
+| `/v1/completions` | OpenAI completions, fill-in-the-middle | Inline completions. Models that fill in the middle only (see Fill in the middle) |
 | `/mcp` | MCP Streamable HTTP | MCP agents. Codefree's own tools plus the user's MCP servers, which must be approved on each device (see MCP) |
 | `/local/*` | JSON | CLI control: `GET /local/status`, `POST /local/reload`, `GET /local/tokens`, `POST /local/tokens/revoke {id}`. Needs the local admin token, compared in constant time |
 
@@ -84,6 +84,7 @@ terms_url: https://example.ai/terms
 browser: { cors: true, extra_headers: {}, verified: 2026-11-01 } # Playground eligibility
 quirks: [no_parallel_tool_calls]
 embedding_models: [{ id: example-embed, dimensions: 1024, context_window: 8192 }]
+fim: { style: mistral, models: [example-code] } # suffix | mistral | deepseek; no models: all of them
 ```
 
 `models_dev_id` names the provider at models.dev when its id there differs from ours. `embedding_models` lists the provider's embedding models with their vector size, because models.dev doesn't (ADR-029). Each manifest stays `status: unverified` until a maintainer or a probe confirms it against the live API.
@@ -203,6 +204,16 @@ Never depend on a third-party catalog feed.
 - **Providers:** the OpenAI protocols serve `POST {base}/embeddings` (`embed` in `packages/adapters`). Anthropic has no embeddings API.
 - **Routing:** by profile, alias or `provider/model`, like chat. An embeddings request fits only embedding models, and a chat request never goes to one. When nothing fits, the error says so ("1 is not an embedding model").
 - **Facts:** the catalog marks embedding models with `embedding` and `dimensions`. A connection's model entries carry them (ADR-029). `codefree providers add <id> --embedding <model>` marks a model the catalog doesn't know, such as one on a local server.
+
+## Fill in the middle
+
+- **Request and reply:** OpenAI's completions shape: `prompt` (one string) and `suffix`, with `max_tokens`, `temperature`, `top_p` and `stop`. A client that sets `stream` gets the whole answer as one event, then `[DONE]`: FIM answers are short.
+- **Provider styles** (the manifest's `fim.style`; `fillInMiddle` in `packages/adapters`):
+  - `suffix`: `POST {base}/completions` with `suffix` (Ollama).
+  - `mistral`: `POST {base}/fim/completions`, answered like a chat completion (Codestral).
+  - `deepseek`: `POST {origin}/beta/completions` with `suffix`.
+- **Which models:** `fim.models` in the manifest, or every model of the provider when it's absent. The CLI takes them from the provider directory it carries, so this works offline. Custom endpoints don't fill in the middle yet.
+- **Routing:** a completions request fits only those models. When none fits, the error says so ("1 can't fill in the middle").
 
 ## MCP (ADR-027, ADR-030)
 

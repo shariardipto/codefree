@@ -43,6 +43,10 @@ const factsOf = (m: ModelEntry, probed?: ToolCallingStatus): ModelFacts => ({
   ...(m.dimensions !== undefined ? { dimensions: m.dimensions } : {}),
 });
 
+/** A model that fills in the middle: every model of a FIM provider, or the ones its manifest names. */
+const withFim = (fim: { models?: string[] } | undefined, facts: ModelFacts): ModelFacts =>
+  fim && (!fim.models || fim.models.includes(facts.id)) ? { ...facts, fim: true } : facts;
+
 export async function loadResolverData(
   db: ClientDb,
   keys: ItemKeys | undefined,
@@ -73,15 +77,19 @@ export async function loadResolverData(
       provider: conn.providerId && info ? conn.providerId : conn.label,
       endpoint,
       ...(info?.trainsOnInputs !== undefined ? { trainsOnInputs: info.trainsOnInputs } : {}),
+      ...(info?.fim ? { fimStyle: info.fim.style } : {}),
       // The catalog's nightly probe: a provider that failed it is skipped until it passes.
       ...(isDisabled(catalogProvider(catalog, conn.providerId ?? '') ?? {}) ? { disabled: true } : {}),
       // Registry providers are trusted URLs; custom and local ones go through the URL guard.
       ...(!info || local ? { custom: { allowPrivate: local } } : {}),
       models: (discovery.models ?? []).map((m) =>
-        factsOf(
-          m,
-          catalogProvider(catalog, conn.providerId ?? '')?.models.find((known) => known.id === m.id)
-            ?.tool_calling?.status,
+        withFim(
+          info?.fim,
+          factsOf(
+            m,
+            catalogProvider(catalog, conn.providerId ?? '')?.models.find((known) => known.id === m.id)
+              ?.tool_calling?.status,
+          ),
         ),
       ),
       keys: keySet,

@@ -446,13 +446,13 @@ More providers that stay working, more places to use them: ACP editors, inline c
 - **Made:** 10 more manifests (160 in all), each probed live before it went in: 124 cloud providers pass (local servers and URLs with placeholders aren't probed, so they don't count). Gate D1.1 now reads the published catalog's probe results.
 - **Done:** a live run of the probe counts 124 passing cloud providers. D1.1 passes once catalog.yml publishes a catalog with probe results (it needs `CATALOG_SIGNING_KEY`).
 
-### P3-05 [ ] Gateway `/v1/completions` (fill-in-the-middle)
+### P3-05 [x] Gateway `/v1/completions` (fill-in-the-middle)
 
 - **Read:** 04-gateway (endpoints, adapters).
 - **Make:**
   - OpenAI completions in and out, with `prompt` and `suffix`
   - adapters for the providers that do fill-in-the-middle: OpenAI-compatible `suffix`, and the dedicated FIM endpoints some providers have (Codestral, DeepSeek)
-  - catalog facts for FIM models (`fim: true`), and routing to them only
+  - FIM facts in the manifests (`fim: {style, models}`), carried by the catalog and the CLI's provider directory, and routing to those models only
 - **Done:** fixture-replay tests through the gateway pass for each adapter, and a model without FIM is refused with the gap named.
 
 ### P3-06 [ ] VS Code inline completions

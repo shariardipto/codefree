@@ -14,6 +14,8 @@ export interface ProviderInfo {
   keyUrl?: string;
   quirks: string[];
   trainsOnInputs?: boolean;
+  /** Fill in the middle: the style, and the models that do it (all of them when absent). */
+  fim?: { style: 'suffix' | 'mistral' | 'deepseek'; models?: string[] };
   status: string;
 }
 
@@ -411,6 +413,9 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "quirks": [],
+    "fim": {
+      "style": "mistral"
+    },
     "status": "unverified"
   },
   {
@@ -524,6 +529,12 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     },
     "keyUrl": "https://platform.deepseek.com/api_keys",
     "quirks": [],
+    "fim": {
+      "style": "deepseek",
+      "models": [
+        "deepseek-chat"
+      ]
+    },
     "status": "unverified"
   },
   {
@@ -1233,6 +1244,12 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     },
     "keyUrl": "https://console.mistral.ai/api-keys",
     "quirks": [],
+    "fim": {
+      "style": "mistral",
+      "models": [
+        "codestral-latest"
+      ]
+    },
     "status": "unverified"
   },
   {
@@ -1493,6 +1510,9 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "none"
     },
     "quirks": [],
+    "fim": {
+      "style": "suffix"
+    },
     "status": "unverified"
   },
   {

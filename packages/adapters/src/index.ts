@@ -33,4 +33,15 @@ export {
   providerErrorFromResponse,
   retryAfterFrom,
 } from './errors.js';
+export {
+  buildFimResponse,
+  buildFimStream,
+  estimateFimTokens,
+  FIM_STYLES,
+  type FimRequest,
+  type FimResponse,
+  type FimStyle,
+  fillInMiddle,
+  parseFimRequest,
+} from './fim.js';
 export { applyQuirks, isQuirk, QUIRK_NAMES, QUIRKS, type Quirk } from './quirks.js';

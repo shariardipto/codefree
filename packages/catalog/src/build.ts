@@ -38,6 +38,8 @@ export interface ProviderManifest {
   terms_url?: string;
   browser?: BrowserSupport;
   quirks?: string[];
+  /** Fill in the middle: the style, and the models that do it (all of them when absent). */
+  fim?: { style: 'suffix' | 'mistral' | 'deepseek'; models?: string[] };
   /** Embedding models with their vector size: models.dev doesn't list them. */
   embedding_models?: Array<{ id: string; dimensions: number; context_window?: number }>;
   status?: 'unverified' | 'verified';
@@ -99,6 +101,7 @@ export function buildCatalog(input: BuildInput): Catalog {
         data_policy: m.data_policy,
         terms_url: m.terms_url,
         browser: input.probes?.[m.id] ?? m.browser,
+        fim: m.fim,
         probe,
         quirks: m.quirks ?? [],
         status: m.status ?? 'unverified',

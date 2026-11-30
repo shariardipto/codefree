@@ -7,5 +7,6 @@ base_url: https://api.deepseek.com/v1
 auth: { type: bearer, key_url: https://platform.deepseek.com/api_keys }
 discovery: { type: openai-models }
 models_source: models.dev
+fim: { style: deepseek, models: [deepseek-chat] }
 quirks: []
 status: unverified

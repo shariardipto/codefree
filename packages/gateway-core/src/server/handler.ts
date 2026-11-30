@@ -5,12 +5,19 @@
 // servers (R1).
 import {
   buildEmbeddingResponse,
+  buildFimResponse,
+  buildFimStream,
   complete,
   type EmbeddingResponse,
   embed,
   estimateEmbeddingTokens,
+  estimateFimTokens,
+  type FimResponse,
+  type FimStyle,
+  fillInMiddle,
   type ProviderEndpoint,
   parseEmbeddingRequest,
+  parseFimRequest,
   stream,
 } from '@codefree/adapters';
 import {
@@ -51,6 +58,8 @@ export interface Upstream {
   apiKey(): Promise<string | undefined>;
   /** Custom and local endpoints go through the URL guard before every call. */
   custom?: { allowPrivate: boolean };
+  /** How this provider fills in the middle, when it does. */
+  fimStyle?: FimStyle;
 }
 
 export interface Resolution {
@@ -328,6 +337,75 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
     });
   }
 
+  /** POST /v1/completions: OpenAI's completions shape, routed to models that fill in the middle. */
+  async function completions(request: Request, token: ToolToken): Promise<Response> {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      throw new GatewayError('invalid_request', 'The body must be JSON.');
+    }
+    let req: ReturnType<typeof parseFimRequest>;
+    try {
+      req = parseFimRequest(body);
+    } catch (error) {
+      throw new GatewayError('invalid_request', error instanceof Error ? error.message : 'Invalid request.');
+    }
+    const requested = req.model || token.profile;
+    if (!requested) throw new GatewayError('invalid_request', 'model: required.');
+    const { upstreams, policy } = await options.resolver.resolve(requested, token);
+    const byKey = new Map(upstreams.map((u) => [routeKey(u.route), u]));
+    const abort = new AbortController();
+    request.signal?.addEventListener('abort', () => abort.abort(), { once: true });
+    const outcome = await routeRequest<FimResponse>(
+      upstreams.map((u) => u.route),
+      { inputTokens: estimateFimTokens(req), maxOutputTokens: req.maxTokens ?? 256, fim: true },
+      policy,
+      {
+        health: options.health,
+        now,
+        classify,
+        signal: abort.signal,
+        ...(options.random ? { random: options.random } : {}),
+        attempt: async (route) => {
+          const { upstream, call } = await prepare(byKey, route, abort.signal);
+          if (!upstream.fimStyle)
+            throw new GatewayError('invalid_request', `${route.model} can't fill in the middle.`);
+          const value = await fillInMiddle(
+            upstream.endpoint,
+            upstream.fimStyle,
+            { ...req, model: route.model },
+            call,
+          );
+          return { value, outputTokens: value.usage.outputTokens };
+        },
+      },
+    );
+    recordFailures(token, outcome.attempts);
+    recordUsage({
+      at: now(),
+      tool: token.tool,
+      provider: outcome.route.provider,
+      model: outcome.route.model,
+      latencyMs: outcome.attempts.at(-1)?.ms ?? 0,
+      inputTokens: outcome.value.usage.inputTokens,
+      outputTokens: outcome.value.usage.outputTokens,
+    });
+    const id = `cmpl-${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
+    const created = Math.floor(now() / 1000);
+    const headers = { [ROUTE_HEADER]: routeHeader(outcome.attempts) };
+    // A client that asks to stream gets the whole answer as one event: FIM answers are short.
+    if (req.stream)
+      return new Response(buildFimStream(outcome.value, outcome.route.model, id, created), {
+        headers: {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache',
+          ...headers,
+        },
+      });
+    return Response.json(buildFimResponse(outcome.value, outcome.route.model, id, created), { headers });
+  }
+
   async function parse(request: Request, format: FormatId): Promise<CanonicalRequest> {
     let body: unknown;
     try {
@@ -538,6 +616,8 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
           response = Response.json({
             input_tokens: estimateInputTokens(await parse(request, 'anthropic-messages')),
           });
+        } else if (request.method === 'POST' && path === '/v1/completions') {
+          response = await completions(request, auth.token);
         } else if (request.method === 'POST' && path === '/v1/embeddings') {
           response = await embeddings(request, auth.token);
         } else if (request.method === 'POST' && target) {

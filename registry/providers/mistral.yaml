@@ -9,5 +9,6 @@ discovery: { type: openai-models }
 models_source: models.dev
 embedding_models:
   - { id: mistral-embed, dimensions: 1024, context_window: 8192 }
+fim: { style: mistral, models: [codestral-latest] }
 quirks: []
 status: unverified

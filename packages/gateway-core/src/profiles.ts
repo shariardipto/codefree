@@ -4,7 +4,7 @@
 //
 // A requested name resolves, in order, as: `codefree/<profile>` or a profile name; an alias (exact name, then the most
 // specific `*` pattern); a model enabled on any connection. Anything else is an error that lists what exists.
-import type { ProviderEndpoint } from '@codefree/adapters';
+import type { FimStyle, ProviderEndpoint } from '@codefree/adapters';
 import type { Route, RoutePolicy } from './router.js';
 import { GatewayError } from './server/errors.js';
 import type { Resolution, RouteResolver, Upstream } from './server/handler.js';
@@ -22,6 +22,8 @@ export interface ModelFacts {
   jsonSchema?: boolean;
   /** An embedding model, and its vector size. */
   embedding?: boolean;
+  /** It fills in the middle, in the connection's FIM style. */
+  fim?: boolean;
   dimensions?: number;
   quality?: number;
   toolSkill?: number;
@@ -39,6 +41,8 @@ export interface Connection {
   trainsOnInputs?: boolean;
   /** The provider failed the catalog's nightly probe: its routes are skipped until it passes. */
   disabled?: boolean;
+  /** How the provider fills in the middle (the manifest's `fim.style`), for its models marked `fim`. */
+  fimStyle?: FimStyle;
   /** Custom and local endpoints: checked by the URL guard; `allowPrivate` for ones the user added as local. */
   custom?: { allowPrivate: boolean };
   models: ModelFacts[];
@@ -103,6 +107,7 @@ function routeFor(connection: Connection, model: ModelFacts, keyId: string): Rou
     ...(model.vision !== undefined ? { vision: model.vision } : {}),
     ...(model.jsonSchema !== undefined ? { jsonSchema: model.jsonSchema } : {}),
     ...(model.embedding ? { embedding: true } : {}),
+    ...(model.fim && connection.fimStyle ? { fim: true } : {}),
     ...(model.dimensions !== undefined ? { dimensions: model.dimensions } : {}),
     ...(connection.trainsOnInputs !== undefined ? { trainsOnInputs: connection.trainsOnInputs } : {}),
     ...(connection.disabled ? { disabled: true } : {}),
@@ -127,6 +132,7 @@ function upstreamsFor(data: ResolverData, modelId: string, connectionId?: string
         endpoint: connection.endpoint,
         apiKey: key.secret,
         ...(connection.custom ? { custom: connection.custom } : {}),
+        ...(connection.fimStyle ? { fimStyle: connection.fimStyle } : {}),
       });
     }
   }

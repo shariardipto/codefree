@@ -8,5 +8,6 @@ local: true
 auth: { type: none }
 discovery: { type: openai-models }
 models_source: discovery
+fim: { style: suffix }
 quirks: []
 status: unverified

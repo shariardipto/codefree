@@ -36,6 +36,8 @@ export interface Route extends RouteRef {
   disabled?: boolean;
   /** An embedding model: it serves /v1/embeddings and nothing else. */
   embedding?: boolean;
+  /** It fills in the middle (/v1/completions with a suffix). */
+  fim?: boolean;
   /** An embedding model's vector size. */
   dimensions?: number;
   /** The provider may train on inputs (doc/04: private profiles exclude these). */
@@ -60,6 +62,8 @@ export interface RouteRequest {
   jsonSchema?: boolean;
   /** An embeddings request: only embedding models fit it, and they fit nothing else. */
   embedding?: boolean;
+  /** A fill-in-the-middle request: only FIM models fit it. */
+  fim?: boolean;
 }
 
 export interface RoutePolicy {
@@ -79,6 +83,7 @@ export type ExclusionReason =
   | 'disabled'
   | 'embedding'
   | 'not_embedding'
+  | 'not_fim'
   | 'tools'
   | 'vision'
   | 'json_schema'
@@ -115,6 +120,7 @@ function exclusionFor(
   if (route.disabled) return 'disabled';
   if (request.embedding && !route.embedding) return 'not_embedding';
   if (!request.embedding && route.embedding) return 'embedding';
+  if (request.fim && !route.fim) return 'not_fim';
   if (request.tools && !route.tools) return 'tools';
   if (request.vision && !route.vision) return 'vision';
   if (request.jsonSchema && !route.jsonSchema) return 'json_schema';
@@ -191,6 +197,7 @@ const GAP_WORDING: Readonly<Record<ExclusionReason, readonly [one: string, many:
   disabled: ['is disabled by the nightly probe', 'are disabled by the nightly probe'],
   embedding: ['is an embedding model', 'are embedding models'],
   not_embedding: ['is not an embedding model', 'are not embedding models'],
+  not_fim: ["can't fill in the middle", "can't fill in the middle"],
   tools: ['lacks tool calling', 'lack tool calling'],
   vision: ['lacks image input', 'lack image input'],
   json_schema: ['lacks JSON-schema output', 'lack JSON-schema output'],

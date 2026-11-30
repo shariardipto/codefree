@@ -88,6 +88,16 @@
         "verified": { "type": "string", "format": "date" }
       }
     },
+    "fim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["style"],
+      "description": "How the provider fills in the middle (/v1/completions): suffix (POST /completions with suffix), mistral (POST /fim/completions) or deepseek (POST /beta/completions). Without models, every model does.",
+      "properties": {
+        "style": { "enum": ["suffix", "mistral", "deepseek"] },
+        "models": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+      }
+    },
     "embedding_models": {
       "type": "array",
       "description": "The provider's embedding models (POST /embeddings), with their vector size. Read by the catalog build.",
