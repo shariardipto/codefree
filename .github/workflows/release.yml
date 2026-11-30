@@ -8,6 +8,9 @@ name: release
 #   system's CLI inside, each smoke-tested as packaged: Gate D3).
 # Publishing uses, when set: NPM_TOKEN, HOMEBREW_TAP_TOKEN, SCOOP_BUCKET_TOKEN, WINGET_TOKEN, and for the extension
 # VSCE_PAT (the Visual Studio Marketplace) and OVSX_PAT (Open VSX).
+# Windows signing (doc/09-hosting.md, signing; Q9) uses SignPath once the project is approved: the secret
+# SIGNPATH_API_TOKEN and the variable SIGNPATH_ORGANIZATION_ID (optional: SIGNPATH_PROJECT, SIGNPATH_RELEASE_POLICY,
+# SIGNPATH_TEST_POLICY). Until they are set, signing is skipped with a warning. Dry runs use the test-signing policy.
 on:
   push:
     tags: ["v*"]
@@ -34,6 +37,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read # SignPath reads the unsigned artifact
       id-token: write # Sigstore
       attestations: write
     outputs:
@@ -64,6 +68,46 @@ jobs:
 
       - name: Build the binaries
         run: pnpm --filter @codefree/cli build:binaries --all --out "$RUNNER_TEMP/bin"
+
+      # The Windows binaries are signed before the smoke test, the packages, the checksums and the attestations, so all
+      # of them cover the signed files.
+      - name: Signing configured?
+        id: signpath
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          if [ -n "$TOKEN" ] && [ -n "$ORG" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::SignPath isn't set up yet (Q9): the Windows CLI binaries ship unsigned."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upload the Windows binaries for signing
+        if: steps.signpath.outputs.enabled == 'true'
+        id: unsigned-cli
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-windows-cli
+          path: ${{ runner.temp }}/bin/codefree-windows-*.exe
+          if-no-files-found: error
+      - name: Sign the Windows binaries (SignPath)
+        if: steps.signpath.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT || 'codefree' }}
+          signing-policy-slug: ${{ env.PUBLISH == 'true' && (vars.SIGNPATH_RELEASE_POLICY || 'release-signing') || (vars.SIGNPATH_TEST_POLICY || 'test-signing') }}
+          artifact-configuration-slug: cli-windows
+          github-artifact-id: ${{ steps.unsigned-cli.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/signed-cli
+      - name: Use the signed Windows binaries
+        if: steps.signpath.outputs.enabled == 'true'
+        run: cp "$RUNNER_TEMP"/signed-cli/codefree-windows-*.exe "$RUNNER_TEMP/bin/"
 
       - name: Smoke-test the Linux binary
         run: |
@@ -170,9 +214,10 @@ jobs:
           - os: ubuntu-latest
             arch: x64
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 90
     permissions:
       contents: read
+      actions: read # SignPath reads the unsigned artifacts
       id-token: write # Sigstore
       attestations: write
     env:
@@ -201,8 +246,80 @@ jobs:
       - name: Package
         shell: bash
         run: |
+          # Windows: the app first; its installer is made after codefree.exe is signed.
+          if [ "$RUNNER_OS" = Windows ]; then stage=--dir-only; fi
           node apps/desktop/scripts/package.mjs --version "$VERSION" --bin release/files \
-            --arch "${{ matrix.arch }}" $CATALOG_ARGS --out "$RUNNER_TEMP/desktop"
+            --arch "${{ matrix.arch }}" $CATALOG_ARGS $stage --out "$RUNNER_TEMP/desktop"
+      - name: Signing configured?
+        id: signpath
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          if [ -n "$TOKEN" ] && [ -n "$ORG" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::SignPath isn't set up yet (Q9): the desktop app and its installer ship unsigned."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upload codefree.exe for signing
+        if: steps.signpath.outputs.enabled == 'true'
+        id: unsigned-app
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-desktop-app
+          path: ${{ runner.temp }}/desktop/win-unpacked/codefree.exe
+          if-no-files-found: error
+      - name: Sign codefree.exe (SignPath)
+        if: steps.signpath.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT || 'codefree' }}
+          signing-policy-slug: ${{ env.PUBLISH == 'true' && (vars.SIGNPATH_RELEASE_POLICY || 'release-signing') || (vars.SIGNPATH_TEST_POLICY || 'test-signing') }}
+          artifact-configuration-slug: desktop-app
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/signed-app
+      - name: Use the signed codefree.exe
+        if: steps.signpath.outputs.enabled == 'true'
+        shell: pwsh
+        run: Copy-Item "$env:RUNNER_TEMP\signed-app\codefree.exe" "$env:RUNNER_TEMP\desktop\win-unpacked\codefree.exe" -Force
+      - name: The Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          node apps/desktop/scripts/package.mjs --version "$VERSION" \
+            --prepackaged "$RUNNER_TEMP/desktop/win-unpacked" --out "$RUNNER_TEMP/desktop"
+      - name: Upload the installer for signing
+        if: steps.signpath.outputs.enabled == 'true'
+        id: unsigned-installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-desktop-installer
+          path: ${{ runner.temp }}/desktop/codefree-desktop-*.exe
+          if-no-files-found: error
+      - name: Sign the installer (SignPath)
+        if: steps.signpath.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT || 'codefree' }}
+          signing-policy-slug: ${{ env.PUBLISH == 'true' && (vars.SIGNPATH_RELEASE_POLICY || 'release-signing') || (vars.SIGNPATH_TEST_POLICY || 'test-signing') }}
+          artifact-configuration-slug: desktop-installer
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/signed-installer
+      - name: Use the signed installer
+        if: steps.signpath.outputs.enabled == 'true'
+        shell: pwsh
+        run: Copy-Item "$env:RUNNER_TEMP\signed-installer\codefree-desktop-*.exe" "$env:RUNNER_TEMP\desktop\" -Force
       - name: Smoke-test the packaged app
         if: runner.os != 'Linux'
         shell: bash

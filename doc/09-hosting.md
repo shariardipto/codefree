@@ -159,7 +159,7 @@ At these targets the free plan covers about 6,600 daily users.
 5. Pushes the Docker image to GHCR (`ghcr.io/<owner>/codefree-server`).
 6. Builds the desktop app's installers on Windows, macOS and Linux, smoke-tests each packaged app, and attaches them to the GitHub release.
 
-There are also `install.sh` and `install.ps1` scripts. macOS builds are not notarized.
+There are also `install.sh` and `install.ps1` scripts. Windows binaries are signed through SignPath once it approves the project (see Windows signing below). macOS builds are not notarized.
 
 **How it's built:**
 
@@ -189,6 +189,23 @@ There are also `install.sh` and `install.ps1` scripts. macOS builds are not nota
   - `VSCE_PAT` for the Visual Studio Marketplace (publisher `codefree`), and `OVSX_PAT` for Open VSX (namespace `codefree`). The VSIX is attached to the GitHub release either way
 
   Each step without its token is skipped with a warning.
+
+**Windows signing (SignPath; Q9):**
+
+- **What's signed:** `codefree-windows-x64.exe` and `-arm64.exe`, the desktop app's `codefree.exe`, and its installer `codefree-desktop-<version>-windows-x64.exe`. The CLI binaries are signed right after they're built, so the smoke test, the npm packages, the manifests, `SHA256SUMS` and the attestations all cover the signed files. The desktop app is packaged unpacked first (`package.mjs --dir-only`), its `codefree.exe` is signed, the installer is built from that folder (`--prepackaged`), and then the installer is signed.
+- **How:** `signpath/github-action-submit-signing-request@v3` signs a workflow artifact and returns it. Tagged releases use the release-signing policy; dry runs use test-signing, so every run exercises the steps.
+- **Until SignPath approves the project,** each signing step is skipped with a warning ("SignPath isn't set up yet"), and the files ship unsigned.
+- **Setting it up (once, after approval):**
+  1. In SignPath: the project `codefree`, linked to the predefined trusted build system "GitHub.com", with the policies `release-signing` and `test-signing`, and three artifact configurations (each artifact arrives as a ZIP):
+     - `cli-windows`: `<zip-file><pe-file path="codefree-windows-x64.exe"><authenticode-sign/></pe-file><pe-file path="codefree-windows-arm64.exe"><authenticode-sign/></pe-file></zip-file>`
+     - `desktop-app`: `<zip-file><pe-file path="codefree.exe"><authenticode-sign/></pe-file></zip-file>`
+     - `desktop-installer`: `<zip-file><pe-file path="codefree-desktop-*.exe"><authenticode-sign/></pe-file></zip-file>`
+  2. In GitHub: the secret `SIGNPATH_API_TOKEN` and the variable `SIGNPATH_ORGANIZATION_ID`. `SIGNPATH_PROJECT`, `SIGNPATH_RELEASE_POLICY` and `SIGNPATH_TEST_POLICY` are optional variables, for other slugs.
+- **Verifying a signature** on Windows:
+  - PowerShell: `Get-AuthenticodeSignature .\codefree-windows-x64.exe | Format-List Status, SignerCertificate`. `Status` must be `Valid`, and the signer is the certificate SignPath issued for Codefree.
+  - Or right-click the file, Properties, Digital Signatures. With the Windows SDK: `signtool verify /pa /v <file>`.
+  - The checksum and the attestation still apply: `SHA256SUMS` and `gh attestation verify <file> --repo shariardipto/codefree` are computed on the signed file.
+
 
 ## Self-hosting (Docker)
 

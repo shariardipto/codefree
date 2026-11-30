@@ -209,7 +209,7 @@ One binary per OS, for x64 and arm64.
 - **The Playground through the gateway:** the page pairs like a web page (04-gateway, Pairing), from `app://codefree`, and the app approves its own request: `codefree gateway pair --code <code> --origin app://codefree`, so a code from any other origin pairs nothing. The port comes from the app; no terminal step.
 - **Packaging** (`electron-builder.yml`, `scripts/package.mjs`; doc/09, release.yml): an NSIS installer for Windows, a DMG per architecture for macOS, and an AppImage and a tarball for Linux, at the CLI's version, with that system's CLI in `resources/bin` and the signed catalog with the web UI. The packaged binary's Electron fuses are flipped: it can't run as Node, takes no `NODE_OPTIONS` or inspector flags, and loads only its own archive, checked for integrity (doc/10).
 - **Smoke test:** `--smoke-test=<file>` starts hidden with a profile of its own, checks that the UI renders with the web CSP and the CLI answers, writes the result, and exits. `scripts/smoke.mjs` runs it on a packaged app and reads the fuses.
-- **Signing:** Windows builds are signed through SignPath (P3-14). macOS builds are ad-hoc signed, which Apple silicon needs, and not notarized: the first start needs right-click, Open.
+- **Signing:** Windows builds, the app and its installer, are signed through SignPath once it approves the project (doc/09, Windows signing); until then they ship unsigned and SmartScreen warns. macOS builds are ad-hoc signed, which Apple silicon needs, and not notarized: the first start needs right-click, Open.
 
 ## UX rules
 

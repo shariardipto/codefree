@@ -536,7 +536,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - a smoke test in CI on each OS: the packaged app starts and answers
 - **Done:** a dry-run release produces the three installers, and the smoke test passes on all three (Gate D3).
 
-### P3-14 [ ] SignPath signing (review: release signing)
+### P3-14 [x] SignPath signing (review: release signing)
 
 - **Read:** 09-hosting (release.yml); 15-open-questions (Q9).
 - **Make:** Windows binaries (the CLI and the desktop app) signed through SignPath in release.yml, skipped with a warning until the project is approved.
