@@ -60,6 +60,14 @@ The recovery key works anywhere the passphrase is asked for.
 - **Both lost and no device unlocked:** "Reset vault" deletes all items and creates a new vault. Devices can push their local data again.
 - **Suspected compromise:**
   1. Choose "Rotate vault key". It creates a new key, re-encrypts all items, increments `key_version` and issues a new recovery key.
+     - **Order** (`apps/web/src/lib/rotation.ts`):
+       1. Check the passphrase, which stays the same, and that this browser can read every item.
+       2. Re-encrypt every item in memory.
+       3. Keep the current key in IndexedDB as "previous".
+       4. Upload the new wraps. The server refuses if another device rotated first.
+       5. Write the re-encrypted records to the outbox, switch keys and drop "previous".
+     - **Interrupted rotation:** if the page stops between steps 4 and 5, the next unlock re-encrypts whatever "previous" still opens.
+     - **Other devices** unlock again: the web asks, and the CLI shows unreadable items until `codefree unlock`.
   2. Revoke the other devices.
   3. Rotate the provider keys themselves.
 

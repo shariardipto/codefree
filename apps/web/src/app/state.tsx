@@ -5,6 +5,7 @@ import type { ItemKeys, SyncStatus } from '@codefree/sync';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { readItems } from '../lib/items.js';
+import { resumeRotation } from '../lib/rotation.js';
 import { type Bootstrap, signOut as endSession, fetchBootstrap } from '../lib/session.js';
 import { clearEverything, forgetVaultKey, loadVaultKey } from '../lib/store.js';
 import { type PrimedPull, startSync, syncedRev, type WebSync } from '../lib/sync.js';
@@ -148,8 +149,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ? vaultKey
             ? 'loading' // just created; waiting for the account to show it
             : 'no-vault'
-          : !keyChecked
-            ? 'loading'
+          : !keyChecked && !vaultKey
+            ? 'loading' // re-checks while a key is unlocked (after a rotation) keep the page up
             : vaultKey
               ? 'ready'
               : 'locked';
@@ -170,6 +171,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void queryClient.invalidateQueries({ queryKey: ['items'] });
   }, [webSync, queryClient]);
 
+  // A vault key rotation that stopped halfway is finished on the next unlock (lib/rotation.ts).
+  const deviceId = boot.data?.device?.id ?? 'web';
+  useEffect(() => {
+    if (!keys) return;
+    void resumeRotation(keys, deviceId)
+      .then((fixed) => {
+        if (fixed > 0) void queryClient.invalidateQueries({ queryKey: ['items'] });
+      })
+      .catch(() => {});
+  }, [keys, deviceId, queryClient]);
+
   const value = useMemo<AppState>(
     () => ({
       phase,
@@ -177,7 +189,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       boot: boot.data ?? null,
       vaultKey,
       keys,
-      deviceId: boot.data?.device?.id ?? 'web',
+      deviceId,
       sync,
       online,
       unlocked: setVaultKey,

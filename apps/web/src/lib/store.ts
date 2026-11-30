@@ -38,6 +38,23 @@ export async function saveVaultKey(raw: Uint8Array, userId: string, keyVersion: 
   return key;
 }
 
+const PREVIOUS_KEY = 'vault_key_previous';
+
+/** Keeps the current key while a rotation is under way (lib/rotation.ts). */
+export async function keepPreviousKey(keys: UnlockedKey): Promise<void> {
+  const value: UnlockedKey = { userId: keys.userId, keyVersion: keys.keyVersion, key: keys.key };
+  await (await clientIdb()).put('meta', { key: PREVIOUS_KEY, value });
+}
+
+export async function loadPreviousKey(userId: string): Promise<UnlockedKey | null> {
+  const value = (await (await clientIdb()).get('meta', PREVIOUS_KEY))?.value as UnlockedKey | undefined;
+  return value && value.userId === userId && value.key instanceof CryptoKey ? value : null;
+}
+
+export async function forgetPreviousKey(): Promise<void> {
+  await (await clientIdb()).delete('meta', PREVIOUS_KEY);
+}
+
 export async function forgetVaultKey(): Promise<void> {
   await (await clientIdb()).delete('meta', VAULT_KEY);
 }

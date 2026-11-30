@@ -6,6 +6,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { useApp } from '../app/state.js';
 import { Button, Field, Notice, Page, Panel } from '../components/ui.js';
 import { api } from '../lib/api.js';
+import { rotateVaultKey } from '../lib/rotation.js';
 import { measure, type Strength } from '../lib/strength.js';
 import { setTheme, storedTheme, type Theme } from '../lib/theme.js';
 import { changeVaultPassphrase, replaceRecoveryKey } from '../lib/vault.js';
@@ -146,6 +147,70 @@ function RecoveryPanel({ userId }: { userId: string }) {
   );
 }
 
+function RotatePanel() {
+  const app = useApp();
+  const [passphrase, setPassphrase] = useState('');
+  const [done, setDone] = useState<{ recoveryKey: string; items: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!app.keys) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const rotated = await rotateVaultKey(app.keys, passphrase, app.deviceId);
+      setPassphrase('');
+      setDone({ recoveryKey: rotated.recoveryKey, items: rotated.items });
+      await app.vaultCreated(rotated.key); // the account's vault moved to the new version
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel title="Rotate vault key">
+      {done ? (
+        <>
+          <Notice tone="warning">
+            Re-encrypted {done.items} items under a new key. Save the new recovery key now: the old one no
+            longer works. Your other devices ask for the passphrase again (`codefree unlock` on the CLI).
+          </Notice>
+          <output
+            aria-label="Recovery key after rotation"
+            className="block rounded-md bg-zinc-100 p-3 font-mono text-sm break-all dark:bg-zinc-800"
+          >
+            {done.recoveryKey}
+          </output>
+          <Button variant="secondary" className="self-start" onClick={() => setDone(null)}>
+            I've saved the new recovery key
+          </Button>
+        </>
+      ) : (
+        <form className="flex flex-col gap-4" onSubmit={submit}>
+          <p className="text-sm">
+            If a device that was unlocked is lost or stolen: make a new vault key and re-encrypt everything
+            with it. Revoke the device first, and change the provider keys it could have read.
+          </p>
+          <Field
+            label="Passphrase for rotation"
+            type="password"
+            autoComplete="current-password"
+            value={passphrase}
+            onChange={(e) => setPassphrase(e.target.value)}
+            hint="It stays the same; the recovery key changes."
+          />
+          {error && <Notice tone="error">{error}</Notice>}
+          <Button type="submit" variant="danger" className="self-start" disabled={busy || !passphrase}>
+            {busy ? 'Rotating…' : 'Rotate vault key'}
+          </Button>
+        </form>
+      )}
+    </Panel>
+  );
+}
+
 function DeletePanel({ email }: { email: string }) {
   const app = useApp();
   const [typed, setTyped] = useState('');
@@ -208,6 +273,7 @@ export function SettingsPage() {
       </Panel>
       <PassphrasePanel userId={account.id} inputs={inputs} />
       <RecoveryPanel userId={account.id} />
+      <RotatePanel />
       <Panel title="This browser">
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-col gap-1">

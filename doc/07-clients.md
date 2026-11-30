@@ -20,7 +20,7 @@ The web app is the account hub and the Playground, nothing more. The API Worker 
   - Providers lists the signed catalog from this origin (no mirror, because of the CSP). A connection made here gets the catalog's model facts. Test calls the provider from the browser only when the catalog marks it browser-enabled; otherwise the page says to use `codefree providers test`.
   - Profiles reorder with Up and Down buttons, so the keyboard works.
   - `/device` and `/connect/vscode` need a session, not the vault. `/connect/vscode?state=&challenge=[&editor=vscode-insiders]` calls `POST /api/v1/connect/start` and shows the code with an "Open the editor" link to `vscode://codefree.codefree/connect?code=&state=` (the P2 extension's id). The browser asks before opening it.
-  - Settings has the passphrase change and a new recovery key (both unwrap with the current passphrase and upload new wraps), Lock, the theme (system, light or dark), and account deletion (type the email). English is the only language so far. Rotating the vault key isn't built yet.
+  - Settings has the passphrase change and a new recovery key (both unwrap with the current passphrase and upload new wraps), Lock, the theme (system, light or dark), and account deletion (type the email). English is the only language so far. **Rotate vault key** asks for the passphrase and shows the new recovery key (doc/06, change and recovery).
   - Privacy and Terms are public and describe what the code does. The maintainer reviews the wording.
   - **Ctrl+K** (Cmd+K) opens a palette, a native `<dialog>`, to jump to a page or to sync, lock or sign out.
 - **Tests:** Playwright drives every page under the production CSP, with an axe check on each (WCAG 2.2 AA; no serious or critical findings).

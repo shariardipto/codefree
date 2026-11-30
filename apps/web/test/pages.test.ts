@@ -353,6 +353,46 @@ describe('the account pages', () => {
     await heading('Settings').waitFor();
   });
 
+  it('rotates the vault key: every item re-encrypted, a new recovery key, the old key useless', async () => {
+    await nav('Settings');
+    const before = await itemKeys(NEW_PASSPHRASE);
+    await page.getByLabel('Passphrase for rotation').fill(NEW_PASSPHRASE);
+    await page.getByRole('button', { name: 'Rotate vault key' }).click();
+    const recovery = (await page.getByLabel('Recovery key after rotation').textContent()) ?? '';
+    expect(recovery).toMatch(/^([A-Z2-7]{4}-){12}[A-Z2-7]{4}$/);
+    await page.getByRole('button', { name: "I've saved the new recovery key" }).click();
+
+    const after = await itemKeys(NEW_PASSPHRASE);
+    expect(after.keyVersion).toBe(before.keyVersion + 1);
+    // Once the outbox is pushed, every item on the server opens with the new key and none with the old one.
+    const opens = async (keys: ItemKeys) => {
+      const rows = (await world.deps.db.select().from(serverSchema.syncItem)).filter((r) => r.ciphertext);
+      const results = await Promise.all(
+        rows.map((r) =>
+          decryptItemData(keys, r.itemId, toBase64Url(r.ciphertext as Uint8Array)).then(
+            () => true,
+            () => false,
+          ),
+        ),
+      );
+      return { total: rows.length, open: results.filter(Boolean).length };
+    };
+    await expect
+      .poll(async () => (await opens(after)).open, { timeout: 15_000 })
+      .toBe((await opens(after)).total);
+    expect((await opens(before)).open).toBe(0);
+
+    // This browser carries on with the new key, and the new recovery key unlocks it.
+    await nav('Keys');
+    await page.getByRole('list', { name: 'Your keys' }).getByText('…9876').waitFor();
+    await page.getByRole('button', { name: 'Lock', exact: true }).click();
+    await heading('Unlock your vault').waitFor();
+    await page.getByRole('button', { name: 'Use the recovery key instead' }).click();
+    await page.getByLabel('Recovery key').fill(recovery);
+    await page.getByRole('button', { name: 'Unlock' }).click();
+    await heading('Keys').waitFor();
+  });
+
   it('deletes the account', async () => {
     await nav('Settings');
     const remove = page.getByRole('button', { name: 'Delete my account' });
