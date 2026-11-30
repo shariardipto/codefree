@@ -16,6 +16,7 @@ import {
   type AgentEvent,
   type AgentMode,
   type DoneReason,
+  type FileChange,
   type PermissionDecision,
   type PermissionRequest,
   type SessionInfo,
@@ -92,6 +93,10 @@ interface Outcome {
   changed?: { path: string; change: 'created' | 'modified' };
   cancelled?: boolean;
 }
+
+const decoder = new TextDecoder();
+const sameBytes = (a: Uint8Array, b: Uint8Array) =>
+  a.length === b.length && a.every((byte, i) => byte === b[i]);
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -242,9 +247,43 @@ export class Engine implements AgentEngine {
     for (const resolve of s.pending.values()) resolve('cancel');
   }
 
-  async undoAll(sessionId: string): Promise<{ restored: string[] }> {
+  /** A session that isn't running a prompt: its files may be undone or kept. */
+  private idle(sessionId: string): Session {
     const s = this.session(sessionId);
+    if (s.info.state === 'running' || s.info.state === 'waiting')
+      throw new AgentError('busy', 'Wait for the prompt to finish, or cancel it, first.');
+    return s;
+  }
+
+  async undoAll(sessionId: string): Promise<{ restored: string[] }> {
+    const s = this.idle(sessionId);
     return { restored: await s.journal.undoAll(s.workspace) };
+  }
+
+  async undoFiles(sessionId: string, paths: string[]): Promise<{ restored: string[] }> {
+    const s = this.idle(sessionId);
+    return { restored: await s.journal.undo(s.workspace, paths) };
+  }
+
+  async keepFiles(sessionId: string, paths: string[]): Promise<{ kept: string[] }> {
+    return { kept: this.idle(sessionId).journal.keep(paths) };
+  }
+
+  async changes(sessionId: string): Promise<FileChange[]> {
+    const s = this.session(sessionId);
+    const out: FileChange[] = [];
+    for (const path of s.journal.paths()) {
+      const original = s.journal.original(path);
+      const now = await s.workspace.readBytes(path);
+      if (!original || now === undefined) continue;
+      if (original.existed && original.bytes && sameBytes(original.bytes, now)) continue;
+      out.push(
+        original.existed
+          ? { path, change: 'modified', before: decoder.decode(original.bytes) }
+          : { path, change: 'created' },
+      );
+    }
+    return out;
   }
 
   /** One model call: the next reply's text and tool calls. Switches the session to text actions if it must. */

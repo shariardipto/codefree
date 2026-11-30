@@ -5,7 +5,9 @@
 //   - Trusted Types with no policies, so no HTML can be injected from a string: the script builds the DOM with
 //     createElement and textContent only.
 //   - No inline styles or event handlers, no eval, no forms, no frames.
-// The page talks to the extension only by postMessage (PanelMessage, PanelStatus).
+// The page and the extension talk only by postMessage. The extension acts only on messages parsePanelMessage accepts.
+import type { AgentEvent, AgentMode, PermissionDecision, PermissionRequest } from '@codefree/agent/types';
+import type { AgentState } from './agent.js';
 
 export interface PanelStatus {
   account?: { email: string };
@@ -15,21 +17,93 @@ export interface PanelStatus {
   engine: { state: 'stopped' | 'starting' | 'running' | 'error'; detail?: string };
 }
 
+/** What the extension sends the page. */
+export type ToPanel =
+  | { type: 'status'; status: PanelStatus }
+  | { type: 'event'; event: AgentEvent }
+  | { type: 'agent'; state: AgentState };
+
 /** What the page sends the extension. */
 export type PanelMessage =
   | { type: 'ready' }
   | { type: 'signIn' }
   | { type: 'enterCode' }
   | { type: 'signOut' }
-  | { type: 'startAgent' };
+  | { type: 'startAgent' }
+  | { type: 'send'; text: string }
+  | { type: 'setMode'; mode: AgentMode }
+  | { type: 'stop' }
+  | { type: 'respond'; permissionId: string; decision: PermissionDecision }
+  | { type: 'diff'; path: string }
+  | { type: 'keep'; paths: string[] }
+  | { type: 'undo'; paths: string[] }
+  | { type: 'keepAll' }
+  | { type: 'undoAll' }
+  | { type: 'newSession' };
 
-export const PANEL_MESSAGES = new Set<PanelMessage['type']>([
+export const MODES: ReadonlyArray<{ mode: AgentMode; label: string }> = [
+  { mode: 'ask', label: 'Ask before edits' },
+  { mode: 'auto', label: 'Edit automatically' },
+  { mode: 'plan', label: 'Plan' },
+];
+
+const DECISIONS = new Set<PermissionDecision>(['allow', 'allow_session', 'deny']);
+const BARE = new Set([
   'ready',
   'signIn',
   'enterCode',
   'signOut',
   'startAgent',
+  'stop',
+  'keepAll',
+  'undoAll',
+  'newSession',
 ]);
+const MAX_TEXT = 100_000;
+
+const isText = (v: unknown, max = 4096): v is string =>
+  typeof v === 'string' && v.length > 0 && v.length <= max;
+
+/** The page's message, if it is one the extension knows, with every field checked; otherwise undefined. */
+export function parsePanelMessage(raw: unknown): PanelMessage | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const m = raw as Record<string, unknown>;
+  if (typeof m.type !== 'string') return undefined;
+  if (BARE.has(m.type)) return { type: m.type } as PanelMessage;
+  switch (m.type) {
+    case 'send':
+      return isText(m.text, MAX_TEXT) ? { type: 'send', text: m.text } : undefined;
+    case 'setMode':
+      return MODES.some((x) => x.mode === m.mode)
+        ? { type: 'setMode', mode: m.mode as AgentMode }
+        : undefined;
+    case 'respond':
+      return isText(m.permissionId, 200) && DECISIONS.has(m.decision as PermissionDecision)
+        ? { type: 'respond', permissionId: m.permissionId, decision: m.decision as PermissionDecision }
+        : undefined;
+    case 'diff':
+      return isText(m.path) ? { type: 'diff', path: m.path } : undefined;
+    case 'keep':
+    case 'undo':
+      return Array.isArray(m.paths) && m.paths.length <= 1000 && m.paths.every((p) => isText(p))
+        ? { type: m.type, paths: m.paths as string[] }
+        : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/** The answers a permission offers. A risky command is allowed once at a time: it always asks again. */
+export function permissionChoices(request: PermissionRequest): PermissionDecision[] {
+  if (request.kind === 'command' && request.risk !== 'safe') return ['allow', 'deny'];
+  return ['allow', 'allow_session', 'deny'];
+}
+
+export function decisionLabel(request: PermissionRequest, decision: PermissionDecision): string {
+  if (decision === 'deny') return 'Deny';
+  if (decision === 'allow') return request.kind === 'edit' ? 'Allow this edit' : 'Run it';
+  return request.kind === 'edit' ? 'Allow edits for this session' : 'Allow safe commands for this session';
+}
 
 /** A nonce for one render: 18 random bytes, base64. */
 export function newNonce(): string {

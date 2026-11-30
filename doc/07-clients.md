@@ -110,7 +110,7 @@ One binary per OS, for x64 and arm64.
   - With `--json`, it writes one JSON object per line: a `session` line, then every AgentEvent, with an `answer` line after each permission.
   - Exit codes: 0 when the task completes, 4 when it stops on a rate limit or quota, otherwise 1.
 - **`serve --stdio`:** JSON-RPC 2.0, one message per line (`packages/agent/src/rpc.ts`).
-  - The methods are the AgentEngine methods by name, with named params.
+  - The methods are the AgentEngine methods by name, with named params (`changes`, `keepFiles` and `undoFiles` included).
   - While `prompt` runs, each event arrives as an `event` notification. The reply follows the `done` event.
   - AgentError comes back as error -32000, with its code in `data.code`.
   - `RpcEngine` is the client side, for editors.
@@ -126,6 +126,7 @@ One binary per OS, for x64 and arm64.
   - `auto`: edits apply without asking. Commands rated `ask` still ask, and `never` commands are refused.
   - `plan`: no edits or commands.
 - **Undo all** puts back every file as it was before the session first touched it. Files the session created are removed.
+- **Review:** `changes` lists the files that still differ from before, with their text from before. `keepFiles` accepts files, so undo leaves them alone; `undoFiles` puts back just those files. Undo and keep wait until no prompt is running.
 - **Model calls** go only to the local gateway (`gatewayModel` in `packages/agent/src/model.ts`): OpenAI Chat with tools, a local tool token, and loopback addresses only.
   - If the gateway has no route with tool calling for the model, the session switches to text actions. The system prompt describes the tools, and calls to them are recovered from the model's text (`recoverToolCalls`, declared tools only).
   - Plan mode offers only the read tools.
@@ -162,7 +163,13 @@ One binary per OS, for x64 and arm64.
   - It uses the `codefree.cliPath` setting, else `codefree` on PATH (`.exe` or an npm `.cmd` on Windows), else a copy downloaded earlier.
   - If there's none, it asks before downloading the release asset for this machine (musl builds on musl Linux), the same version as the extension. The download is checked against the release's `SHA256SUMS`, and a mismatch installs nothing.
   - "Start the agent" runs `codefree serve --stdio` in the first workspace folder, with an `RpcEngine` on its pipes. Untrusted and virtual workspaces aren't supported.
-- **Panel:** a webview view in the activity bar that shows the account, the CLI and the engine. Its CSP is in 10-security.
+- **Panel:** a webview view in the activity bar. Its CSP is in 10-security, and it acts only on messages `parsePanelMessage` accepts.
+  - It shows the account and, until the agent runs, the CLI and the engine.
+  - Chat: a mode menu (Ask before edits, Edit automatically, Plan), the conversation, Send and Stop, and New session. Sending starts the agent if it isn't running. Text shows as plain text.
+  - Permissions are cards with the diff or the command. Edits and safe commands offer "for this session"; a command that isn't rated safe offers only Run it or Deny, so it asks every time.
+  - Review: after each run, the changed files are listed. Each opens a diff against its text from before (`codefree-original:` documents) and can be kept or undone; Keep all and Undo all (which confirms first) do the rest.
+- **The agent** (`agent.ts`): `AgentController` runs one session at a time over the engine and keeps the review list. Gate C1.2 and C2 drive it against the real `serve --stdio`.
+- **From the editor** (`prompts.ts`): "Ask about this" (editor context menu, with a selection) asks a question about the selection. "Fix with Codefree" is a quick fix on errors and warnings, with the lines around the problem. Neither sends a secret file (`isSecretFile`), and selections are cut at 20,000 characters.
 
 ## ACP editors (P3)
 

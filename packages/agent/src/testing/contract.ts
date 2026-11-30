@@ -51,7 +51,11 @@ const types = (events: AgentEvent[]) => events.filter((e) => e.type !== 'usage')
 
 export function agentEngineContract(name: string, makeWorld: MakeWorld): void {
   describe(`AgentEngine contract: ${name}`, () => {
-    async function start(turns: ScriptedTurn[], mode: AgentMode = 'ask', files = { 'src/cart.js': CART }) {
+    async function start(
+      turns: ScriptedTurn[],
+      mode: AgentMode = 'ask',
+      files: Record<string, string> = { 'src/cart.js': CART },
+    ) {
       const world = await makeWorld({ files, turns });
       const session = await world.engine.createSession({
         workspace: world.workspace,
@@ -181,6 +185,53 @@ export function agentEngineContract(name: string, makeWorld: MakeWorld): void {
       ).toEqual([true, false, true]);
       expect(await world.engine.undoAll(session.id)).toEqual({ restored: ['src/cart.js', 'src/new.js'] });
       expect(await world.files()).toEqual({ 'src/cart.js': CART });
+    });
+
+    it('reviews each file: lists changes with their text from before, keeps some and undoes others', async () => {
+      const create: ScriptedTurn = {
+        tool_calls: [{ id: 'w1', name: 'write_file', arguments: { path: 'src/new.js', content: 'new\n' } }],
+      };
+      const read: ScriptedTurn = {
+        tool_calls: [{ id: 'r1', name: 'read_file', arguments: { path: 'README.md' } }],
+      };
+      const { world, session } = await start([read, edit('e1'), create, finish], 'auto', {
+        'src/cart.js': CART,
+        'README.md': 'readme\n',
+      });
+      await runPrompt(world, session.id, 'fix it');
+      expect(await world.engine.changes(session.id)).toEqual([
+        { path: 'src/cart.js', change: 'modified', before: CART },
+        { path: 'src/new.js', change: 'created' },
+      ]);
+      expect(await world.engine.keepFiles(session.id, ['src/new.js', 'README.md'])).toEqual({
+        kept: ['src/new.js'],
+      });
+      expect(await world.engine.undoFiles(session.id, ['src/cart.js'])).toEqual({
+        restored: ['src/cart.js'],
+      });
+      expect(await world.engine.changes(session.id)).toEqual([]);
+      expect(await world.engine.undoAll(session.id)).toEqual({ restored: [] });
+      expect(await world.files()).toEqual({
+        'README.md': 'readme\n',
+        'src/cart.js': CART,
+        'src/new.js': 'new\n',
+      });
+    });
+
+    it('refuses to undo or keep files while a prompt runs', async () => {
+      const { world, session } = await start([edit('e1'), finish]);
+      const events: AgentEvent[] = [];
+      for await (const event of world.engine.prompt(session.id, 'fix it')) {
+        events.push(event);
+        if (event.type !== 'permission') continue;
+        await expect(world.engine.undoAll(session.id)).rejects.toMatchObject({ code: 'busy' });
+        await expect(world.engine.keepFiles(session.id, ['src/cart.js'])).rejects.toMatchObject({
+          code: 'busy',
+        });
+        await world.engine.respond(session.id, event.id, 'allow');
+      }
+      expect(events.at(-1)).toEqual({ type: 'done', reason: 'completed' });
+      expect(await world.engine.undoAll(session.id)).toEqual({ restored: ['src/cart.js'] });
     });
 
     it('switches modes within a session', async () => {

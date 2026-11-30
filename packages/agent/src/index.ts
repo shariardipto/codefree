@@ -43,6 +43,7 @@ export {
   type AgentMode,
   type CommandRisk,
   type DoneReason,
+  type FileChange,
   type PermissionDecision,
   type PermissionRequest,
   type SessionInfo,

@@ -1,28 +1,102 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* The panel follows the editor's theme through VS Code's CSS variables. */
+html,
 body {
+  height: 100%;
+}
+body {
+  margin: 0;
   font-family: var(--vscode-font-family);
   font-size: var(--vscode-font-size);
   color: var(--vscode-foreground);
-  padding: 0 12px 12px;
+}
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+section {
+  padding: 0 12px;
 }
 h2 {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  margin: 16px 0 8px;
+  margin: 12px 0 6px;
 }
 p {
-  margin: 0 0 8px;
+  margin: 8px 0;
   color: var(--vscode-descriptionForeground);
+}
+pre {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  overflow-x: auto;
+  white-space: pre;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+  background: var(--vscode-textCodeBlock-background);
+  border-radius: 3px;
+}
+
+/* Buttons */
+button {
+  padding: 4px 10px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+button.secondary {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+}
+button.small {
+  padding: 1px 6px;
+  font-size: 12px;
+}
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+}
+button.link:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+.status > button:not(.link) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+
+/* Status */
+.status {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--vscode-panel-border, transparent);
 }
 .row {
   display: flex;
-  justify-content: space-between;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 4px 8px;
-  margin-bottom: 6px;
+  margin: 2px 0;
 }
 .label {
   color: var(--vscode-descriptionForeground);
@@ -33,26 +107,127 @@ p {
   color: var(--vscode-errorForeground);
   overflow-wrap: anywhere;
 }
-button {
-  display: block;
-  width: 100%;
-  margin: 8px 0 0;
-  padding: 4px 8px;
-  border: 1px solid var(--vscode-button-border, transparent);
-  border-radius: 2px;
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-  font: inherit;
+
+/* The conversation */
+.log {
+  flex: 1;
+  overflow-y: auto;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.msg {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.msg.user {
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+}
+.msg.notice {
+  color: var(--vscode-errorForeground);
+}
+.tool,
+.file {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+.tool-name {
+  font-family: var(--vscode-editor-font-family);
+  margin-right: 6px;
+}
+.tool-detail {
+  overflow-wrap: anywhere;
+}
+.tool.failed .tool-name {
+  color: var(--vscode-errorForeground);
+}
+details summary {
   cursor: pointer;
 }
-button:hover {
-  background: var(--vscode-button-hoverBackground);
+.permission {
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: 4px;
 }
-button.secondary {
-  background: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
+.permission .title {
+  font-weight: 600;
 }
-button:focus-visible {
+.warning {
+  margin-top: 4px;
+  color: var(--vscode-editorWarning-foreground);
+}
+.answer {
+  color: var(--vscode-descriptionForeground);
+}
+.diff .add {
+  color: var(--vscode-gitDecoration-addedResourceForeground);
+}
+.diff .del {
+  color: var(--vscode-gitDecoration-deletedResourceForeground);
+}
+
+/* Review */
+.review ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.review li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0;
+}
+.review .path {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.badge {
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* Writing */
+.composer {
+  padding-top: 8px;
+  padding-bottom: 12px;
+  border-top: 1px solid var(--vscode-panel-border, transparent);
+}
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: 6px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
+}
+select {
+  flex: 1;
+  min-width: 0;
+  padding: 3px;
+  font: inherit;
+  color: var(--vscode-dropdown-foreground);
+  background: var(--vscode-dropdown-background);
+  border: 1px solid var(--vscode-dropdown-border, transparent);
+}
+textarea:focus,
+select:focus {
   outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: 2px;
+}
+.actions,
+.choices {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
 }

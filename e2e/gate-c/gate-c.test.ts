@@ -12,6 +12,18 @@ import { runCheck } from '../lib/run.js';
 import { type Script, scriptedModel } from '../lib/scripted-model.js';
 
 const MINUTES = 60_000;
+/** The extension's Gate C file: its agent drives the real CLI through `serve --stdio`. */
+const vscodeGate = (pattern: string) =>
+  runCheck('pnpm', [
+    '--filter',
+    '@codefree/vscode',
+    'exec',
+    'vitest',
+    'run',
+    'test/gate-c.test.ts',
+    '-t',
+    pattern,
+  ]);
 /** The CLI's end-to-end Gate C file, limited to some of its checks. */
 const cliGate = (pattern: string) =>
   runCheck('pnpm', [
@@ -51,8 +63,23 @@ describe('Gate C', () => {
     },
     5 * MINUTES,
   );
-  it.todo('C1.2 VS Code: the same task succeeds from the extension (P2-06, P2-07)');
-  it.todo('C2 VS Code shows the diff, and Undo all restores the files (P2-07)');
+  it(
+    'C1.2 VS Code: the same task succeeds from the extension (P2-06, P2-07)',
+    () => {
+      const r = vscodeGate('C1\\.2');
+      expect(r.code, r.tail).toBe(0);
+    },
+    10 * MINUTES,
+  );
+  it(
+    'C2 VS Code shows the diff, and Undo all restores the files (P2-07)',
+    () => {
+      // C2 reviews what C1.2 changed, so both run.
+      const r = vscodeGate('C1?\\.?2\\b');
+      expect(r.code, r.tail).toBe(0);
+    },
+    10 * MINUTES,
+  );
   it.todo(
     'C3 the agent engine contract tests (sessions, events, permissions) pass in the CLI and in VS Code (P2-02, P2-05, P2-06)',
   );

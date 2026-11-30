@@ -150,16 +150,35 @@ export class UndoJournal {
     return [...this.before.keys()].sort();
   }
 
-  /** Puts every file back; files that didn't exist are removed. Returns the paths, sorted. */
-  async undoAll(ws: Workspace): Promise<string[]> {
-    const restored = this.paths();
+  /** The file's bytes before the session first changed it: `existed: false` if it didn't exist then. */
+  original(path: string): { existed: boolean; bytes?: Uint8Array } | undefined {
+    if (!this.before.has(path)) return undefined;
+    const bytes = this.before.get(path);
+    return bytes === undefined ? { existed: false } : { existed: true, bytes };
+  }
+
+  /** Puts these files back (all of them when `paths` is absent); files that didn't exist are removed. */
+  async undo(ws: Workspace, paths?: readonly string[]): Promise<string[]> {
+    const restored = (paths ?? this.paths()).filter((p) => this.before.has(p)).sort();
     for (const path of restored) {
       const bytes = this.before.get(path);
       if (bytes === undefined) await ws.remove(path);
       else await ws.writeBytes(path, bytes);
+      this.before.delete(path);
     }
-    this.before.clear();
     return restored;
+  }
+
+  /** Puts every file back. Returns the paths, sorted. */
+  undoAll(ws: Workspace): Promise<string[]> {
+    return this.undo(ws);
+  }
+
+  /** Keeps these files as they are now: undo leaves them alone from here on. */
+  keep(paths: readonly string[]): string[] {
+    const kept = paths.filter((p) => this.before.has(p)).sort();
+    for (const path of kept) this.before.delete(path);
+    return kept;
   }
 }
 

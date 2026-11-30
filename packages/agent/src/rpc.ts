@@ -6,12 +6,14 @@
 //   prompt({sessionId, text}) → {reason}: while it runs, each event comes as an `event` notification
 //     ({sessionId, event}); the reply follows the `done` event.
 //   respond({sessionId, permissionId, decision})       cancel({sessionId})        undoAll({sessionId}) → {restored}
+//   changes({sessionId}) → FileChange[]   keepFiles({sessionId, paths}) → {kept}   undoFiles({sessionId, paths}) → {restored}
 // AgentError travels as error code -32000 with `data.code` set to its code, and comes back as an AgentError.
 import {
   type AgentEngine,
   AgentError,
   type AgentEvent,
   type AgentMode,
+  type FileChange,
   type PermissionDecision,
   type SessionInfo,
   type SessionOptions,
@@ -51,6 +53,13 @@ function str(params: Record<string, unknown>, key: string): string {
   return value;
 }
 
+function paths(params: Record<string, unknown>): string[] {
+  const value = params.paths;
+  if (!Array.isArray(value) || !value.every((p) => typeof p === 'string'))
+    throw new AgentError('invalid', 'paths must be a list of strings.');
+  return value;
+}
+
 /** Serves `engine` on `pipe` until the other side closes it. */
 export async function serveEngine(engine: AgentEngine, pipe: MessagePipe): Promise<void> {
   const send = (message: object) => pipe.send(JSON.stringify({ jsonrpc: '2.0', ...message }));
@@ -80,6 +89,12 @@ export async function serveEngine(engine: AgentEngine, pipe: MessagePipe): Promi
         return null;
       case 'undoAll':
         return engine.undoAll(str(params, 'sessionId'));
+      case 'changes':
+        return engine.changes(str(params, 'sessionId'));
+      case 'keepFiles':
+        return engine.keepFiles(str(params, 'sessionId'), paths(params));
+      case 'undoFiles':
+        return engine.undoFiles(str(params, 'sessionId'), paths(params));
       case 'prompt': {
         const sessionId = str(params, 'sessionId');
         let reason: string | undefined;
@@ -304,6 +319,15 @@ export class RpcEngine implements AgentEngine {
   }
   undoAll(sessionId: string): Promise<{ restored: string[] }> {
     return this.request('undoAll', { sessionId });
+  }
+  changes(sessionId: string): Promise<FileChange[]> {
+    return this.request('changes', { sessionId });
+  }
+  keepFiles(sessionId: string, paths: string[]): Promise<{ kept: string[] }> {
+    return this.request('keepFiles', { sessionId, paths });
+  }
+  undoFiles(sessionId: string, paths: string[]): Promise<{ restored: string[] }> {
+    return this.request('undoFiles', { sessionId, paths });
   }
 
   async *prompt(sessionId: string, text: string): AsyncIterable<AgentEvent> {

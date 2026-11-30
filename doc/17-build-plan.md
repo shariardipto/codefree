@@ -339,7 +339,7 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - starting `codefree serve --stdio`
 - **Done:** tests sign the extension in against the in-process API and talk to `serve --stdio`.
 
-### P2-07 [ ] VS Code agent experience
+### P2-07 [x] VS Code agent experience
 
 - **Read:** 07-clients (VS Code features and modes).
 - **Make:**

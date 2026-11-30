@@ -1,17 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 // The extension's entry (doc/07-clients.md, VS Code). Only this file imports the vscode module. What it wires up is
-// plain code with its own tests: sign-in (connect.ts), the CLI and `serve --stdio` (cli.ts), the panel page and its
-// CSP (panel.ts) and the API address (server.ts).
+// plain code with its own tests: sign-in (connect.ts), the CLI and `serve --stdio` (cli.ts), the agent and its review
+// (agent.ts), the prompts for "Ask about this" and "Fix with Codefree" (prompts.ts), the panel page and its CSP
+// (panel.ts) and the API address (server.ts).
 import * as vscode from 'vscode';
+import { AgentController } from './agent.js';
 import { cliTarget, downloadCli, downloadedCli, findCli, type Serve, startServe } from './cli.js';
 import { Connect } from './connect.js';
-import { newNonce, PANEL_MESSAGES, type PanelMessage, type PanelStatus, panelHtml } from './panel.js';
+import {
+  newNonce,
+  type PanelMessage,
+  type PanelStatus,
+  panelHtml,
+  parsePanelMessage,
+  type ToPanel,
+} from './panel.js';
+import { askAboutPrompt, fixPrompt } from './prompts.js';
 import { resolveServer } from './server.js';
 
 const OS: string =
   { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[process.platform as string] ?? process.platform;
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const lastLine = (text: string) => text.trim().split('\n').at(-1) ?? '';
+/** The text before the agent changed a file, for the diff view: codefree-original:/<path>. */
+const ORIGINAL = 'codefree-original';
 
 let current: Serve | undefined;
 
@@ -26,12 +38,19 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   const status: PanelStatus = { signingIn: false, cli: { state: 'unknown' }, engine: { state: 'stopped' } };
   let view: vscode.WebviewView | undefined;
+  let agent: AgentController | undefined;
+  let starting: Promise<AgentController | undefined> | undefined;
 
-  const publish = () => void view?.webview.postMessage({ type: 'status', status });
+  const toPanel = (message: ToPanel) => void view?.webview.postMessage(message);
+  const publish = () => toPanel({ type: 'status', status });
   const fail = (error: unknown) => {
     log.error(messageOf(error));
     void vscode.window.showErrorMessage(messageOf(error));
   };
+  const folder = () => vscode.workspace.workspaceFolders?.[0];
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Signing in.
 
   async function refreshAccount() {
     try {
@@ -68,6 +87,9 @@ export function activate(context: vscode.ExtensionContext): void {
     await refreshAccount();
   }
 
+  // ---------------------------------------------------------------------------------------------------------------
+  // The CLI and the agent.
+
   /** The CLI: found, or downloaded after the user agrees. */
   async function ensureCli(): Promise<string | undefined> {
     const downloaded = downloadedCli(context.globalStorageUri.fsPath, version);
@@ -102,19 +124,32 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   }
 
-  async function startAgent() {
-    if (current) return;
+  async function start(): Promise<AgentController | undefined> {
+    if (agent) return agent;
+    const root = folder();
+    if (!root) throw new Error('Open a folder first: the agent works in it.');
     if (!vscode.workspace.isTrusted)
       throw new Error('Trust this workspace first: the agent edits files and runs commands in it.');
     const cli = await ensureCli();
-    if (!cli) return publish();
+    if (!cli) {
+      publish();
+      return undefined;
+    }
     status.engine = { state: 'starting' };
     publish();
-    const serve = startServe(cli, { cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath });
+    const serve = startServe(cli, { cwd: root.uri.fsPath });
     current = serve;
+    const controller = new AgentController(serve.engine, {
+      workspace: root.uri.fsPath,
+      view: {
+        event: (event) => toPanel({ type: 'event', event }),
+        state: (state) => toPanel({ type: 'agent', state }),
+      },
+    });
     void serve.exited.then((code) => {
       if (current !== serve) return;
       current = undefined;
+      agent = undefined;
       status.engine =
         code === 0
           ? { state: 'stopped' }
@@ -124,31 +159,182 @@ export function activate(context: vscode.ExtensionContext): void {
     });
     try {
       await serve.engine.listSessions();
-      status.engine = { state: 'running' };
-      log.info(`The agent is running (${cli}).`);
     } catch (error) {
       status.engine = { state: 'error', detail: lastLine(serve.stderr()) || messageOf(error) };
+      publish();
+      await serve.stop();
+      return undefined;
     }
+    status.engine = { state: 'running' };
+    log.info(`The agent is running (${cli}).`);
     publish();
+    agent = controller;
+    return controller;
   }
 
-  const commands: Record<string, () => Promise<void>> = {
+  function startOnce(): Promise<AgentController | undefined> {
+    starting ??= start().finally(() => {
+      starting = undefined;
+    });
+    return starting;
+  }
+
+  /** Runs a prompt in the panel, starting the agent if it isn't running. */
+  async function ask(text: string) {
+    await vscode.commands.executeCommand('codefree.panel.focus');
+    const controller = await startOnce();
+    if (!controller) return;
+    const reason = await controller.send(text);
+    const changed = controller.state().changes.length;
+    if (reason === 'completed' && changed > 0)
+      log.info(
+        `The agent changed ${changed} file${changed === 1 ? '' : 's'}; they're in the panel to review.`,
+      );
+  }
+
+  async function showDiff(path: string) {
+    const root = folder();
+    if (!root || agent?.original(path) === undefined) return;
+    const before = vscode.Uri.from({ scheme: ORIGINAL, path: `/${path}` });
+    const now = vscode.Uri.joinPath(root.uri, ...path.split('/'));
+    await vscode.commands.executeCommand('vscode.diff', before, now, `${path} (before the agent ↔ now)`);
+  }
+
+  async function onPanel(message: PanelMessage) {
+    switch (message.type) {
+      case 'ready':
+        await refreshAccount();
+        if (agent) toPanel({ type: 'agent', state: agent.state() });
+        return;
+      case 'signIn':
+        return signIn();
+      case 'enterCode':
+        return enterCode();
+      case 'signOut':
+        return signOut();
+      case 'startAgent':
+        await startOnce();
+        return;
+      case 'send':
+        return ask(message.text);
+      case 'setMode':
+        return (await startOnce())?.setMode(message.mode);
+      case 'stop':
+        return agent?.stop();
+      case 'respond':
+        return agent?.respond(message.permissionId, message.decision);
+      case 'diff':
+        return showDiff(message.path);
+      case 'keep':
+        await agent?.keep(message.paths);
+        return;
+      case 'undo':
+        await agent?.undo(message.paths);
+        return;
+      case 'keepAll':
+        await agent?.keepAll();
+        return;
+      case 'undoAll': {
+        const answer = await vscode.window.showWarningMessage(
+          'Undo all of the agent’s changes in this session?',
+          { modal: true },
+          'Undo all',
+        );
+        if (answer === 'Undo all') await agent?.undoAll();
+        return;
+      }
+      case 'newSession':
+        agent?.newSession();
+        return;
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // "Ask about this" and "Fix with Codefree".
+
+  async function askAboutThis() {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor || editor.selection.isEmpty) throw new Error('Select some code first.');
+    const question = await vscode.window.showInputBox({
+      title: 'Ask Codefree about this',
+      prompt: 'Your question (empty: explain the code)',
+      ignoreFocusOut: true,
+    });
+    if (question === undefined) return;
+    const { selection, document } = editor;
+    await ask(
+      askAboutPrompt({
+        path: vscode.workspace.asRelativePath(document.uri, false),
+        language: document.languageId,
+        startLine: selection.start.line + 1,
+        endLine: selection.end.line + 1,
+        text: document.getText(selection),
+        question,
+      }),
+    );
+  }
+
+  async function fix(
+    uri: vscode.Uri,
+    diagnostic: { message: string; line: number; source?: string; code?: string | number },
+  ) {
+    const document = await vscode.workspace.openTextDocument(uri);
+    const first = Math.max(0, diagnostic.line - 3);
+    const last = Math.min(document.lineCount - 1, diagnostic.line + 3);
+    const text = document.getText(new vscode.Range(first, 0, last, document.lineAt(last).text.length));
+    await ask(
+      fixPrompt({
+        path: vscode.workspace.asRelativePath(uri, false),
+        language: document.languageId,
+        line: diagnostic.line + 1,
+        message: diagnostic.message,
+        ...(diagnostic.source ? { source: diagnostic.source } : {}),
+        ...(diagnostic.code !== undefined ? { code: diagnostic.code } : {}),
+        text,
+        startLine: first + 1,
+      }),
+    );
+  }
+
+  const fixActions: vscode.CodeActionProvider = {
+    provideCodeActions(document, _range, ctx) {
+      if (document.uri.scheme !== 'file') return [];
+      return ctx.diagnostics
+        .filter((d) => d.severity <= vscode.DiagnosticSeverity.Warning)
+        .slice(0, 3)
+        .map((d) => {
+          const action = new vscode.CodeAction('Fix with Codefree', vscode.CodeActionKind.QuickFix);
+          const code = typeof d.code === 'object' ? d.code.value : d.code;
+          action.command = {
+            command: 'codefree.fix',
+            title: 'Fix with Codefree',
+            arguments: [
+              document.uri,
+              { message: d.message, line: d.range.start.line, source: d.source, code },
+            ],
+          };
+          action.diagnostics = [d];
+          return action;
+        });
+    },
+  };
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Registration.
+
+  const commands: Record<string, (...args: never[]) => Promise<unknown>> = {
     'codefree.signIn': signIn,
     'codefree.enterCode': enterCode,
     'codefree.signOut': signOut,
-    'codefree.startAgent': startAgent,
+    'codefree.startAgent': startOnce,
+    'codefree.askAboutThis': askAboutThis,
+    'codefree.fix': fix,
     'codefree.showLog': async () => log.show(),
   };
   for (const [id, run] of Object.entries(commands))
-    context.subscriptions.push(vscode.commands.registerCommand(id, () => run().catch(fail)));
-
-  const panelCommand: Record<PanelMessage['type'], string | undefined> = {
-    ready: undefined,
-    signIn: 'codefree.signIn',
-    enterCode: 'codefree.enterCode',
-    signOut: 'codefree.signOut',
-    startAgent: 'codefree.startAgent',
-  };
+    context.subscriptions.push(
+      vscode.commands.registerCommand(id, (...args: never[]) => run(...args).catch(fail)),
+    );
 
   context.subscriptions.push(
     log,
@@ -165,30 +351,37 @@ export function activate(context: vscode.ExtensionContext): void {
         }
       },
     }),
-    vscode.window.registerWebviewViewProvider('codefree.panel', {
-      resolveWebviewView(webviewView) {
-        view = webviewView;
-        const media = vscode.Uri.joinPath(context.extensionUri, 'media');
-        const { webview } = webviewView;
-        webview.options = { enableScripts: true, enableForms: false, localResourceRoots: [media] };
-        webview.html = panelHtml({
-          cspSource: webview.cspSource,
-          nonce: newNonce(),
-          scriptUri: webview.asWebviewUri(vscode.Uri.joinPath(media, 'panel.js')).toString(),
-          styleUri: webview.asWebviewUri(vscode.Uri.joinPath(media, 'panel.css')).toString(),
-        });
-        webview.onDidReceiveMessage((message: { type?: unknown }) => {
-          const type = message?.type as PanelMessage['type'];
-          if (!PANEL_MESSAGES.has(type)) return;
-          const command = panelCommand[type];
-          if (command) void vscode.commands.executeCommand(command);
-          else void refreshAccount();
-        });
-        webviewView.onDidDispose(() => {
-          view = undefined;
-        });
-      },
+    vscode.workspace.registerTextDocumentContentProvider(ORIGINAL, {
+      provideTextDocumentContent: (uri) => agent?.original(uri.path.slice(1)) ?? '',
     }),
+    vscode.languages.registerCodeActionsProvider({ scheme: 'file' }, fixActions, {
+      providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
+    }),
+    vscode.window.registerWebviewViewProvider(
+      'codefree.panel',
+      {
+        resolveWebviewView(webviewView) {
+          view = webviewView;
+          const media = vscode.Uri.joinPath(context.extensionUri, 'media');
+          const { webview } = webviewView;
+          webview.options = { enableScripts: true, enableForms: false, localResourceRoots: [media] };
+          webview.html = panelHtml({
+            cspSource: webview.cspSource,
+            nonce: newNonce(),
+            scriptUri: webview.asWebviewUri(vscode.Uri.joinPath(media, 'panel.js')).toString(),
+            styleUri: webview.asWebviewUri(vscode.Uri.joinPath(media, 'panel.css')).toString(),
+          });
+          webview.onDidReceiveMessage((raw: unknown) => {
+            const message = parsePanelMessage(raw);
+            if (message) onPanel(message).catch(fail);
+          });
+          webviewView.onDidDispose(() => {
+            view = undefined;
+          });
+        },
+      },
+      { webviewOptions: { retainContextWhenHidden: true } },
+    ),
     { dispose: () => void current?.stop() },
   );
   void refreshAccount();

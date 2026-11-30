@@ -53,6 +53,14 @@ export interface PermissionRequest {
 /** allow_session: allow this kind (edits, or safe-rated commands) for the rest of the session. */
 export type PermissionDecision = 'allow' | 'allow_session' | 'deny';
 
+/** A file the session changed, as it differs from before the session first touched it. */
+export interface FileChange {
+  path: string;
+  change: 'created' | 'modified';
+  /** The text before the change; absent for a file the session created. */
+  before?: string;
+}
+
 export type DoneReason = 'completed' | 'cancelled' | 'failed' | 'max_turns';
 
 export type AgentEvent =
@@ -78,6 +86,12 @@ export interface AgentEngine {
   setMode(sessionId: string, mode: AgentMode): Promise<void>;
   /** Puts back every file the session changed, as it was before the session first touched it. */
   undoAll(sessionId: string): Promise<{ restored: string[] }>;
+  /** The files the session changed that still differ from how they were. For the diff review. */
+  changes(sessionId: string): Promise<FileChange[]>;
+  /** Accepts these files as they are: undo leaves them alone from now on. */
+  keepFiles(sessionId: string, paths: string[]): Promise<{ kept: string[] }>;
+  /** Rejects these files: each goes back to how it was before the session first touched it. */
+  undoFiles(sessionId: string, paths: string[]): Promise<{ restored: string[] }>;
 }
 
 export class AgentError extends Error {

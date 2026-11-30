@@ -4,9 +4,14 @@
   "description": "A coding agent on your own AI keys: connect them once, use them everywhere.",
   "publisher": "codefree",
   "license": "Apache-2.0",
-  "repository": { "type": "git", "url": "https://github.com/shariardipto/codefree" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shariardipto/codefree"
+  },
   "homepage": "https://github.com/shariardipto/codefree",
-  "engines": { "vscode": "^1.100.0" },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
   "categories": ["AI", "Other"],
   "main": "./extension.cjs",
   "activationEvents": ["onUri"],
@@ -19,17 +24,59 @@
   },
   "contributes": {
     "commands": [
-      { "command": "codefree.signIn", "title": "Sign in", "category": "Codefree" },
-      { "command": "codefree.enterCode", "title": "Enter the sign-in code", "category": "Codefree" },
-      { "command": "codefree.signOut", "title": "Sign out", "category": "Codefree" },
-      { "command": "codefree.startAgent", "title": "Start the agent", "category": "Codefree" },
-      { "command": "codefree.showLog", "title": "Show the log", "category": "Codefree" }
+      {
+        "command": "codefree.signIn",
+        "title": "Sign in",
+        "category": "Codefree"
+      },
+      {
+        "command": "codefree.enterCode",
+        "title": "Enter the sign-in code",
+        "category": "Codefree"
+      },
+      {
+        "command": "codefree.signOut",
+        "title": "Sign out",
+        "category": "Codefree"
+      },
+      {
+        "command": "codefree.startAgent",
+        "title": "Start the agent",
+        "category": "Codefree"
+      },
+      {
+        "command": "codefree.askAboutThis",
+        "title": "Ask about this",
+        "category": "Codefree"
+      },
+      {
+        "command": "codefree.fix",
+        "title": "Fix with Codefree",
+        "category": "Codefree"
+      },
+      {
+        "command": "codefree.showLog",
+        "title": "Show the log",
+        "category": "Codefree"
+      }
     ],
     "viewsContainers": {
-      "activitybar": [{ "id": "codefree", "title": "Codefree", "icon": "media/icon.svg" }]
+      "activitybar": [
+        {
+          "id": "codefree",
+          "title": "Codefree",
+          "icon": "media/icon.svg"
+        }
+      ]
     },
     "views": {
-      "codefree": [{ "type": "webview", "id": "codefree.panel", "name": "Agent" }]
+      "codefree": [
+        {
+          "type": "webview",
+          "id": "codefree.panel",
+          "name": "Agent"
+        }
+      ]
     },
     "configuration": {
       "title": "Codefree",
@@ -46,6 +93,25 @@
           "markdownDescription": "The `codefree` CLI to run. Empty: `codefree` on PATH, or a copy the extension downloads."
         }
       }
+    },
+    "menus": {
+      "editor/context": [
+        {
+          "command": "codefree.askAboutThis",
+          "when": "editorHasSelection",
+          "group": "codefree@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "codefree.askAboutThis",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "codefree.fix",
+          "when": "false"
+        }
+      ]
     }
   }
 }
