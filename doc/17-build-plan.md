@@ -264,10 +264,138 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
   - The maintainer's security review is complete.
   - STATUS.md says Phase 2.
 
-## Phases 2–4
+## Phase 2: Coding (gate: 11-roadmap.md, Gate C)
+
+The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provider is the local gateway. `packages/agent` stays runtime-neutral (R6): files and commands go through a Workspace interface that `apps/cli` implements.
+
+### P2-00 [x] Expand Phase 2 tasks
+
+### P2-01 [ ] Gate C tests (failing)
+
+- **Read:** 11-roadmap (Gate C); 07-clients (CLI, VS Code, AgentEngine).
+- **Make:**
+  - `e2e/gate-c` with one `it.todo` per Gate C check, each naming its task
+  - a small sample repo with one failing test, which the agent must make pass
+  - a scripted fixture model (recorded tool-calling turns), so Gate C needs no live keys
+- **Done:** `pnpm gate:c` runs, and every check is still a todo.
+
+### P2-02 [ ] AgentEngine interface and contract suite
+
+- **Read:** 07-clients (AgentEngine); 13-engineering.
+- **Make:**
+  - the AgentEngine types in `packages/agent`: sessions, prompts, the event stream, permission requests and modes (Ask before edits, Edit automatically, Plan)
+  - a contract suite any engine must pass, like the sync store suite
+  - a fake engine that passes it
+- **Done:** the contract suite passes against the fake engine in Node and workerd.
+
+### P2-03 [ ] Workspace tools and safety (review)
+
+- **Read:** 10-security (agent damage; code and secrets sent to providers).
+- **Make:**
+  - the Workspace interface: read, write, list, search and exec; the Bun implementation in `apps/cli`
+  - the tools: read, edit (exact replace), write, glob, grep and shell
+  - paths confined to the workspace root, with no escape through `..` or symlinks
+  - `isSecretFile`: never read or send `.env`, keys or credentials
+  - `commandRisk`: safe, ask or never, for every shell command
+  - the permission rules for each mode, and an undo journal that keeps every file's previous bytes
+- **Done:** tests cover path escapes, secret files, command ratings, and Undo all restoring files byte for byte.
+
+### P2-04 [ ] Agent loop
+
+- **Read:** 04-gateway (endpoints, profiles); 07-clients (engine).
+- **Make:**
+  - model calls through the local gateway only (OpenAI Chat with tools)
+  - the tool loop, with permission requests on the event stream
+  - the text-action fallback for models without tool calling (`recoverToolCalls`)
+  - a context budget that trims old tool output, and cancellation
+- **Done:** with the scripted fixture model, the engine makes the sample repo's failing test pass, and it passes the P2-02 contract suite.
+
+### P2-05 [ ] CLI agent commands
+
+- **Read:** 07-clients (CLI conventions); 08-data-api (client tables).
+- **Make:**
+  - `codefree code [task]`: interactive; streams events, asks for permission in the terminal, and offers Undo all at the end
+  - `codefree run "<task>" --json`: headless; JSON-lines events; permissions from flags (`--allow-edits`, `--allow-commands safe|all`); exit codes
+  - `codefree serve --stdio`: JSON-RPC 2.0 over stdio that exposes AgentEngine
+  - agent sessions in the client SQLite database (a migration, then `embed-migrations`)
+- **Done:** `run --json` passes Gate C1 from the terminal, and `serve --stdio` passes the contract suite over a pipe.
+
+### P2-06 [ ] VS Code extension shell (review: webview CSP)
+
+- **Read:** 07-clients (VS Code); 05-accounts-sync (IDE connect); 10-security (CSP).
+- **Make:**
+  - `apps/vscode`, built with esbuild
+  - the panel webview with a strict CSP
+  - sign-in through `/connect/vscode` and the `vscode://codefree.codefree/connect` handler (PKCE, SecretStorage)
+  - finding the CLI, or downloading it on first run from the release with its checksum checked
+  - starting `codefree serve --stdio`
+- **Done:** tests sign the extension in against the in-process API and talk to `serve --stdio`.
+
+### P2-07 [ ] VS Code agent experience
+
+- **Read:** 07-clients (VS Code features and modes).
+- **Make:**
+  - chat in the panel, with the three modes
+  - the diff review (accept or reject each file) and Undo all
+  - risky commands always ask
+  - "Ask about this" and "Fix with…"
+- **Done:** Gate C1 and C2 pass from VS Code.
+
+### P2-08 [ ] Gateway `/v1/embeddings`
+
+- **Read:** 04-gateway (endpoints, adapters, profiles).
+- **Make:**
+  - embeddings in `packages/adapters`: OpenAI-compatible providers, plus the protocol adapters that support them
+  - routing to embedding models, by profile or by `provider/model`
+  - catalog facts for embedding models (dimensions)
+- **Done:** fixture-replay tests through the gateway pass, and an OpenAI SDK request shape works unchanged.
+
+### P2-09 [ ] Gateway `/mcp` (decide Q12 first)
+
+- **Read:** 04-gateway; 08-data-api (`mcp_server`); 15-open-questions (Q12).
+- **Make:**
+  - MCP Streamable HTTP on the gateway, as Q12 decides
+  - `mcp_server` sync items: configs without machine paths
+  - token scopes for MCP access
+- **Done:** an MCP client lists and calls tools in fixture tests, and a token without the scope is refused.
+
+### P2-10 [ ] Catalog: about 120 providers, tool-calling probes and recovery (decide Q13 first)
+
+- **Read:** 04-gateway (catalog); 15-open-questions (Q11, Q13).
+- **Make:**
+  - about 60 more manifests
+  - a tool-calling probe per model, with the keys Q13 settles, recording `verified`, `broken` or `recovered` in the catalog
+  - coding profiles that prefer models with verified tool calling
+- **Done:** the catalog build includes probe results, and a fixture run marks one model broken and one recovered.
+
+### P2-11 [ ] Playground images (review: CSP)
+
+- **Read:** 07-clients (Playground).
+- **Make:**
+  - image attachments: paste, drop or pick
+  - images sent as image parts to vision models (the catalog's vision fact), with size limits
+  - images in the encrypted local history
+- **Done:** Playwright sends an image to a fixture vision provider and the request carries it. For a model without vision, the UI refuses the image.
+
+### P2-12 [ ] VS Code release
+
+- **Read:** 09-hosting (release.yml).
+- **Make:**
+  - VSIX packaging in release.yml
+  - publishing to the Marketplace and Open VSX (tokens)
+  - the extension's CLI download, from the same release
+- **Done:** a dry-run release produces the VSIX.
+
+### P2-13 [ ] Gate C
+
+- **Done:**
+  - Every Gate C check passes.
+  - The maintainer reviews the agent's tools and the extension's webview.
+  - STATUS.md says Phase 3.
+
+## Phases 3–4
 
 The first task of each phase is to expand that phase's scope from 11-roadmap.md into tasks here, using the same format, before building.
 
-- [ ] P2-00 Expand Phase 2 tasks.
 - [ ] P3-00 Expand Phase 3 tasks.
 - [ ] P4-00 Expand Phase 4 tasks.
