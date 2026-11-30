@@ -402,9 +402,145 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - The maintainer reviews the agent's tools and the extension's webview.
   - STATUS.md says Phase 3.
 
-## Phases 3–4
+## Phase 3: Hub at scale (gate: 11-roadmap.md, Gate D)
+
+More providers that stay working, more places to use them: ACP editors, inline completions, the desktop app and media endpoints. Everything still runs on the user's machine, and the hosted part stays on the free plan with room to spare (Gate D4).
+
+### P3-00 [x] Expand Phase 3 tasks
+
+### P3-01 [ ] Gate D tests (failing)
+
+- **Read:** 11-roadmap (Gate D); 09-hosting (budget).
+- **Make:**
+  - `e2e/gate-d` with one `it.todo` per Gate D check, each naming its task
+  - `pnpm gate:d`
+- **Done:** `pnpm gate:d` runs, and every check is still a todo.
+
+### P3-02 [ ] Nightly provider probe and auto-disable
+
+- **Read:** 04-gateway (catalog, tool-calling quality); 14-decisions (ADR-020, ADR-028).
+- **Make:**
+  - a nightly liveness probe per cloud provider, with no key: `GET {base}/models` must answer like the manifest says (200, or 401/403 with a JSON error). Local servers and URLs with placeholders aren't probed
+  - the result in the catalog (`probe: {ok, checked, detail}`); a provider that fails is marked `disabled` in that night's build, and enabled again when it passes
+  - catalog.yml runs it with the CORS probe; a disabled provider opens no issue on its own, but the build log lists it
+- **Done:** a fixture run disables a provider that fails and enables it again once it passes, within one build each.
+
+### P3-03 [ ] Clients honor disabled providers
+
+- **Read:** 04-gateway (routing); 07-clients (web Providers page, CLI).
+- **Make:**
+  - the router skips routes on a disabled provider and names the gap ("is disabled by the nightly probe")
+  - the web Providers page hides disabled providers from the catalog, and shows a notice with the probe's detail on a connection to one
+  - `codefree providers list` and `doctor` say which connections are disabled
+- **Done:** tests cover each: a disabled provider is skipped, explained, and comes back when the catalog enables it.
+
+### P3-04a [ ] Catalog to 150 providers
+
+- **Read:** 04-gateway (manifest); 15-open-questions (Q11).
+- **Make:** about 35 more manifests, each with `terms_url` checked for clauses against third-party or browser clients (Q11).
+- **Done:** the registry tests pass and the probe passes for each new cloud provider.
+
+### P3-04b [ ] Catalog to 200+ providers
+
+- **Read:** as P3-04a.
+- **Make:** enough manifests that 200 cloud providers pass the nightly probe (local servers aren't probed, so they don't count).
+- **Done:** a catalog build with probes counts 200 or more passing providers.
+
+### P3-05 [ ] Gateway `/v1/completions` (fill-in-the-middle)
+
+- **Read:** 04-gateway (endpoints, adapters).
+- **Make:**
+  - OpenAI completions in and out, with `prompt` and `suffix`
+  - adapters for the providers that do fill-in-the-middle: OpenAI-compatible `suffix`, and the dedicated FIM endpoints some providers have (Codestral, DeepSeek)
+  - catalog facts for FIM models (`fim: true`), and routing to them only
+- **Done:** fixture-replay tests through the gateway pass for each adapter, and a model without FIM is refused with the gap named.
+
+### P3-06 [ ] VS Code inline completions
+
+- **Read:** 07-clients (VS Code); 04-gateway (`/v1/completions`).
+- **Make:**
+  - an inline completion provider that asks `/v1/completions` through `serve --stdio` (a `complete` method), with debounce and cancel
+  - a setting to pick the profile, off by default; secret files never get completions (`isSecretFile`)
+- **Done:** tests drive the provider against the real `serve --stdio` and a fixture FIM model; a secret file gets nothing.
+
+### P3-07 [ ] `codefree acp` (review)
+
+- **Read:** 07-clients (ACP editors, AgentEngine); 10-security (agent damage).
+- **Make:**
+  - `codefree acp`: the Agent Client Protocol over stdio, bridging AgentEngine (sessions, prompts, updates, permission requests, cancel)
+  - the editor's permission answers map to the engine's; the modes map to ACP session modes
+  - setup notes for Zed and JetBrains in the docs
+- **Done:** an ACP client fixture runs the AgentEngine contract through `codefree acp`, and the sample repo's failing test passes through it (the maintainer checks Zed and one JetBrains IDE for Gate D2).
+
+### P3-08 [ ] Gateway media endpoints
+
+- **Read:** 04-gateway (endpoints, adapter tiers).
+- **Make:**
+  - `/v1/images/generations`, `/v1/audio/speech` and `/v1/audio/transcriptions` in OpenAI's shapes, for the OpenAI-compatible providers that serve them
+  - media models in the manifests (`media_models`: kind image, speech or transcription), and routing to them only
+- **Done:** fixture-replay tests pass for each endpoint, and an OpenAI SDK request shape works unchanged.
+
+### P3-09 [ ] Playground through the local gateway (review: gateway auth and CORS)
+
+- **Read:** 07-clients (Playground); 10-security (a web page attacking the local gateway); 15-open-questions (Q10).
+- **Make:**
+  - pairing: the web app asks, `codefree gateway pair` shows the request in the terminal, and confirming issues a token for the web origin; the gateway then allows that origin only
+  - the Playground routes through the gateway when paired, so every connection works, not only browser-enabled ones
+  - a prototype for Chrome's Local Network Access, closing Q10
+- **Done:** a browser test pairs, sends through the gateway, and is refused after the token is revoked; an unpaired origin gets nothing.
+
+### P3-10 [ ] Playground compare
+
+- **Read:** 07-clients (Playground).
+- **Make:** side-by-side compare: one prompt to two or three models at once, each with its stats; saved in the encrypted history.
+- **Done:** a browser test compares two fixture models and the history keeps both answers.
+
+### P3-11 [ ] Desktop app shell (review: Electron security)
+
+- **Read:** 07-clients (desktop); 03-stack; 10-security.
+- **Make:**
+  - `apps/desktop`: Electron with the web UI built in and the CLI as a sidecar
+  - context isolation on, Node integration off, a sandboxed renderer, no remote content, the web CSP, and a preload that exposes only what the UI needs
+  - sign-in that reuses the CLI session (05-accounts-sync)
+- **Done:** tests start the app headless, load the UI, and talk to the sidecar; the security settings are checked by a test.
+
+### P3-12 [ ] Desktop tray and gateway
+
+- **Read:** 07-clients (desktop).
+- **Make:** the tray: start and stop the gateway, its status, open the Playground (routed through the local gateway), and quit.
+- **Done:** tests drive the tray's actions against the sidecar gateway.
+
+### P3-13 [ ] Desktop packaging and release
+
+- **Read:** 09-hosting (release.yml).
+- **Make:**
+  - installers for Windows, macOS and Linux in release.yml (dry runs too), at the CLI's version
+  - a smoke test in CI on each OS: the packaged app starts and answers
+- **Done:** a dry-run release produces the three installers, and the smoke test passes on all three (Gate D3).
+
+### P3-14 [ ] SignPath signing (review: release signing)
+
+- **Read:** 09-hosting (release.yml); 15-open-questions (Q9).
+- **Make:** Windows binaries (the CLI and the desktop app) signed through SignPath in release.yml, skipped with a warning until the project is approved.
+- **Done:** a dry run shows the signing step, and the docs say how to verify a signature. Q9 closes when SignPath answers.
+
+### P3-15 [ ] Free-limit headroom
+
+- **Read:** 09-hosting (budget, limits); 16-operations (quota-watch).
+- **Make:**
+  - the budget test measures Phase 3's traffic too (the desktop app, ACP and pairing add none to the API, and the test proves it)
+  - a check that each free limit keeps at least 30% headroom at the target user count, and quota-watch alerts at 70%
+- **Done:** the headroom check passes (Gate D4).
+
+### P3-16 [ ] Gate D
+
+- **Done:**
+  - Every Gate D check passes.
+  - The maintainer checks ACP in Zed and one JetBrains IDE, and reviews the desktop app's security settings.
+  - STATUS.md says Phase 4.
+
+## Phase 4
 
 The first task of each phase is to expand that phase's scope from 11-roadmap.md into tasks here, using the same format, before building.
 
-- [ ] P3-00 Expand Phase 3 tasks.
 - [ ] P4-00 Expand Phase 4 tasks.

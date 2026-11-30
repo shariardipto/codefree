@@ -16,6 +16,7 @@ Resolve each question in the phase listed. Move the answer into the doc it belon
 | Risk | Mitigation |
 | --- | --- |
 | Cloudflare shrinks the Free plan | The Docker build and discovery (16-operations.md). quota-watch |
+| Gate D1 needs 200 cloud providers that pass the probe; the catalog has 95 today (117 with local servers) | P3-04a/b add manifests from regional clouds and gateways too. If 200 reachable OpenAI-compatible providers don't exist, ask the maintainer to change the gate rather than count dead ones |
 | The daily limit is reached | Budget rules plus the CI test, alerts at 70%, local-first clients |
 | Quota abuse | Rate limits, quotas, `blocked_at` |
 | A user loses both the passphrase and the recovery key | Warnings at setup, recovery-key confirmation, passphrase change from an unlocked device |
