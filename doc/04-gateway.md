@@ -14,7 +14,7 @@ The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--por
 | `/v1/images/generations`, `/v1/audio/speech`, `/v1/audio/transcriptions` | OpenAI | Apps that make images, speak or transcribe. Media models only (see Media) |
 | `/v1/completions` | OpenAI completions, fill-in-the-middle | Inline completions. Models that fill in the middle only (see Fill in the middle) |
 | `/mcp` | MCP Streamable HTTP | MCP agents. Codefree's own tools plus the user's MCP servers, which must be approved on each device (see MCP) |
-| `/local/*` | JSON | CLI control: `GET /local/status`, `POST /local/reload`, `GET /local/tokens`, `POST /local/tokens/revoke {id}`, `GET /local/pairs`, `POST /local/pairs/approve {id}`, `POST /local/pairs/deny {id}`. Needs the local admin token, compared in constant time |
+| `/local/*` | JSON | CLI control: `GET /local/status`, `POST /local/reload`, `GET /local/tokens`, `POST /local/tokens/revoke {id}`, `GET /local/pairs`, `POST /local/pairs/approve {id}`, `POST /local/pairs/deny {id}`. Needs the local admin token, compared in constant time. The CLI calls `/local/reload` after every change it makes (`apps/cli/src/gateway-reload.ts`): the sync hub never pings the device that made a change, and the CLI and its gateway are one device |
 | `/pair/request`, `/pair/<id>` | JSON | A web page asks to pair, then collects its token once (see Pairing). No token needed |
 
 Errors use the client's own wire format (OpenAI or Anthropic error objects).

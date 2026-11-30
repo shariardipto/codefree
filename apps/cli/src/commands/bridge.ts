@@ -3,6 +3,8 @@
 // desktop; doc/05-accounts-sync.md: ACP and the desktop reuse the CLI session). REVIEW REQUIRED (session code).
 // The token never leaves this process: the app sends a request and gets the answer. Only the account API
 // (/api/v1/*) is reachable, on this CLI's server. Signed out, the answer is 401 without asking the server.
+// After the app pushes a change, the CLI pulls it and a gateway running here reloads: the app and this CLI are one
+// device, so the sync hub's live ping never comes (one pull per push, as a ping would cost).
 // One JSON object per line each way:
 //   {"id":1,"kind":"session"}                                   → {"id":1,"signedIn":true,"server":"https://…"}
 //   {"id":2,"kind":"api","method":"GET","path":"/api/v1/bootstrap?since=0"}
@@ -10,7 +12,7 @@
 import { resolveServer } from '../api.js';
 import { has } from '../args.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
-import { type Ctx, sessionToken } from './common.js';
+import { type Ctx, runSync, sessionToken } from './common.js';
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const API_PATH = /^\/api\/v1\/[A-Za-z0-9/_.~-]*(\?[^#\s]*)?$/;
@@ -42,6 +44,31 @@ export async function bridge(ctx: Ctx): Promise<void> {
   const { services } = ctx;
   const server = await resolveServer(services, ctx.args);
   const userAgent = `codefree-cli/${services.version} (${services.platform}; desktop)`;
+  // Requests are answered as they finish, not in order; the id pairs them.
+  const running = new Set<Promise<void>>();
+  const track = (task: Promise<void>) => {
+    running.add(task);
+    void task.finally(() => running.delete(task));
+  };
+  // Pulls after a push, one at a time: pushes that land meanwhile get one more pull.
+  let following = false;
+  let again = false;
+  const followUp = () => {
+    if (following) {
+      again = true;
+      return;
+    }
+    following = true;
+    track(
+      (async () => {
+        do {
+          again = false;
+          await runSync(ctx).catch(() => {});
+        } while (again);
+        following = false;
+      })(),
+    );
+  };
 
   const handle = async (line: string): Promise<object> => {
     let request: Record<string, unknown>;
@@ -81,6 +108,7 @@ export async function bridge(ctx: Ctx): Promise<void> {
     } catch {
       return refuse(id, 502, 'network', `Can't reach ${server}.`);
     }
+    if (method === 'POST' && url.pathname === '/api/v1/sync/push' && res.ok) followUp();
     const headers: Record<string, string> = {};
     for (const name of PASSED) {
       const value = res.headers.get(name);
@@ -89,13 +117,9 @@ export async function bridge(ctx: Ctx): Promise<void> {
     return { id, status: res.status, headers, body: await res.text() } satisfies BridgeAnswer;
   };
 
-  // Requests are answered as they finish, not in order; the id pairs them.
-  const running = new Set<Promise<void>>();
   for await (const line of stdio.lines) {
     if (!line.trim()) continue;
-    const task = handle(line).then((answer) => stdio.write(`${JSON.stringify(answer)}\n`));
-    running.add(task);
-    void task.finally(() => running.delete(task));
+    track(handle(line).then((answer) => stdio.write(`${JSON.stringify(answer)}\n`)));
   }
-  await Promise.all(running);
+  while (running.size) await Promise.all(running);
 }

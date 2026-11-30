@@ -11,6 +11,7 @@ import {
 import { ApiClient, resolveServer } from '../api.js';
 import { has, type ParsedArgs } from '../args.js';
 import { CliError, ExitCode, signInRequired } from '../errors.js';
+import { reloadGateway } from '../gateway-reload.js';
 import { rebuildProjection, removeRecords } from '../items.js';
 import { getMeta } from '../local.js';
 import type { Services } from '../services.js';
@@ -104,6 +105,8 @@ export async function runSync(ctx: Ctx, local?: ReadonlySet<string>): Promise<Sy
   engine.stop('done'); // one run: no retry timers left behind
   const keys = await loadItemKeys(services);
   const { unreadable } = keys ? await rebuildProjection(db, keys) : { unreadable: 0 };
+  // A gateway running here is the same device, so no live ping reaches it: tell it directly.
+  await reloadGateway(services);
   return {
     status: finalStatus,
     rev: await store.lastRev(),
@@ -114,7 +117,10 @@ export async function runSync(ctx: Ctx, local?: ReadonlySet<string>): Promise<Sy
 
 /** After a local change: push it now if signed in; otherwise it waits in the outbox. */
 export async function syncIfSignedIn(ctx: Ctx): Promise<SyncOutcome | undefined> {
-  if (!(await sessionToken(ctx.services))) return undefined;
+  if (!(await sessionToken(ctx.services))) {
+    await reloadGateway(ctx.services);
+    return undefined;
+  }
   const outcome = await runSync(ctx);
   if (outcome.status.state !== 'idle') {
     ctx.services.io.err('Saved locally; sync is paused, so it will be pushed later (`codefree sync`).');
