@@ -43,6 +43,7 @@ The server knows nothing, the gateway is local, and the web app is locked down. 
 - **Source:** `panelCsp` in `apps/vscode/src/panel.ts`. `<webview>` is the webview's `cspSource`. Local resources are limited to the extension's `media/` folder.
 - **The page:** one script, the extension's own, loaded by nonce. There's no inline code, no inline styles or handlers, no forms and no network. With no Trusted Types policies, the script builds the DOM with `createElement` and `textContent` only (`test/panel.test.ts`).
 - **Messages:** the page talks to the extension only through `postMessage`. The extension acts only on the message types it knows.
+- **Playground images:** attachments the user picked show as `data:` URLs, which `img-src 'self' data:` already allows, so the CSP is unchanged. They never come from the network, and model answers still draw no images.
 - **Markdown:** sanitized, with raw HTML off. `apps/web/src/lib/markdown.tsx` builds React elements and never an HTML string: raw HTML shows as text, only http(s) links become links, and images aren't rendered (`test/markdown.test.tsx`).
 - **Logging:** never log headers or keys, not even to the console.
 

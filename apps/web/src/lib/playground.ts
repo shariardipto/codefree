@@ -31,9 +31,46 @@ export interface Stats {
   stopReason?: string;
 }
 
+/** An image the user attached: kept as base64, sent as an image part, saved in the encrypted history. */
+export interface Attachment {
+  name: string;
+  mediaType: string;
+  /** Base64, without the data: prefix. */
+  data: string;
+  size: number;
+}
+
+/** The image types every vision API takes. */
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
+/** Per image: the smallest limit among the providers (5 MB). */
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_IMAGES = 4;
+
+export class AttachError extends Error {
+  override readonly name = 'AttachError';
+}
+
+/** Reads a picked, pasted or dropped file as an attachment, or says why it can't be one. */
+export async function readImage(file: Blob & { name?: string }): Promise<Attachment> {
+  const name = file.name || 'image';
+  if (!(IMAGE_TYPES as readonly string[]).includes(file.type))
+    throw new AttachError(`${name} isn't a PNG, JPEG, WebP or GIF image.`);
+  if (file.size > MAX_IMAGE_BYTES) throw new AttachError(`${name} is larger than 5 MB.`);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { name, mediaType: file.type, data: btoa(binary), size: file.size };
+}
+
+/** For showing an attachment: a data: URL, which the CSP's img-src allows. */
+export const imageUrl = (a: Attachment) => `data:${a.mediaType};base64,${a.data}`;
+
 export interface Turn {
   role: 'user' | 'assistant';
   text: string;
+  /** A user turn's images. */
+  images?: Attachment[];
   reasoning?: string;
   stats?: Stats;
   error?: string;
@@ -62,7 +99,16 @@ export function toRequest(model: string, settings: Settings, turns: readonly Tur
     system: settings.system.trim() ? [{ type: 'text', text: settings.system }] : [],
     messages: turns
       .filter((t) => !t.error)
-      .map((t) => ({ role: t.role, content: [{ type: 'text' as const, text: t.text }] })),
+      .map((t) => ({
+        role: t.role,
+        content: [
+          ...(t.images ?? []).map((image) => ({
+            type: 'image' as const,
+            source: { kind: 'base64' as const, mediaType: image.mediaType, data: image.data },
+          })),
+          ...(t.text || !t.images?.length ? [{ type: 'text' as const, text: t.text }] : []),
+        ],
+      })),
     ...(settings.temperature !== undefined ? { temperature: settings.temperature } : {}),
     ...(settings.topP !== undefined ? { topP: settings.topP } : {}),
     ...(settings.maxTokens !== undefined ? { maxOutputTokens: settings.maxTokens } : {}),

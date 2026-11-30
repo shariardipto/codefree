@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The Playground in a real browser (Playwright; Gate B check 3): answers stream from three providers, one per
 // protocol, replayed from the recorded fixtures in packages/canonical. Plus Stop, copy as code, history, and the
-// "use it through the CLI" path. The page calls the providers directly; nothing goes through Codefree.
+// "use it through the CLI" path, and images for a model with image input. The page calls the providers directly;
+// nothing goes through Codefree.
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { importVaultKey, unlockWithPassphrase, type VaultRecord } from '@codefree/crypto';
@@ -18,6 +19,10 @@ const fixture = (name: string) =>
     'utf8',
   );
 const ANSWER = 'Paris is sunny at 21°C.';
+
+/** A 1×1 PNG. */
+const DOT =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
 
 const KEYS = { groq: 'gsk_groq_test_1111', anthropic: 'sk-ant-test-2222', openai: 'sk-openai-test-3333' };
 
@@ -140,7 +145,11 @@ describe('the Playground', () => {
     const keys = await itemKeys();
     await connect(
       keys,
-      { provider: 'groq', label: 'Groq', models: [model('qwen-coder'), model('slow')] },
+      {
+        provider: 'groq',
+        label: 'Groq',
+        models: [model('qwen-coder'), model('slow'), { ...model('llava'), vision: true }],
+      },
       KEYS.groq,
     );
     await connect(
@@ -226,6 +235,47 @@ describe('the Playground', () => {
       expect(text).toContain('Hello there');
       expect(text).not.toContain(KEYS.groq);
     }
+  });
+
+  it('sends an image to a model with image input, and refuses images for a model without', async () => {
+    await page.getByRole('button', { name: 'New chat' }).click();
+    await page.getByLabel('Connection').selectOption({ label: 'Groq' });
+    await page.getByLabel('Model').selectOption('llava');
+    const attach = page.getByLabel('Attach images');
+    await attach.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+    await page.getByText("notes.txt isn't a PNG, JPEG, WebP or GIF image.").waitFor();
+    await attach.setInputFiles({
+      name: 'dot.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(DOT, 'base64'),
+    });
+    await page.getByRole('list', { name: 'Attached images' }).getByRole('img', { name: 'dot.png' }).waitFor();
+    await page.getByLabel('Message').fill('What is in this picture?');
+    await page.getByRole('button', { name: 'Send' }).click();
+    const conversation = page.getByRole('list', { name: 'Conversation' });
+    await conversation.getByText(ANSWER).waitFor();
+    await conversation.getByRole('list', { name: 'Images' }).getByRole('img', { name: 'dot.png' }).waitFor();
+    // The request carries the image as an image part, before the text.
+    const call = seen.findLast((s) => s.url === 'https://api.groq.com/openai/v1/chat/completions');
+    const body = call?.body as { messages?: Array<{ role: string; content: unknown }> } | undefined;
+    const last = body?.messages?.at(-1);
+    expect(last).toMatchObject({
+      role: 'user',
+      content: [
+        { type: 'image_url', image_url: { url: `data:image/png;base64,${DOT}` } },
+        { type: 'text', text: 'What is in this picture?' },
+      ],
+    });
+
+    // A model without image input: the image is refused, and nothing is attached.
+    await page.getByLabel('Model').selectOption('qwen-coder');
+    await attach.setInputFiles({
+      name: 'dot.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(DOT, 'base64'),
+    });
+    await page.getByText("qwen-coder can't take images. Pick a model with image input.").waitFor();
+    expect(await page.getByRole('list', { name: 'Attached images' }).count()).toBe(0);
   });
 
   it('keeps chats in this browser, encrypted, across a reload', async () => {

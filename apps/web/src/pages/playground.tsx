@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 // The Playground (doc/07-clients.md): pick a browser-enabled connection and model, set the system prompt and
 // parameters, and chat. Answers stream in with Markdown, a Stop button, and timings and token counts. Copy the
-// request as curl, JavaScript or Python. History stays in this browser.
+// request as curl, JavaScript or Python. History stays in this browser. Images can be picked, pasted or dropped for
+// models with image input (the catalog's vision fact); they show as data: URLs, which the CSP's img-src allows.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { type FormEvent, useMemo, useRef, useState } from 'react';
+import { type DragEvent, type FormEvent, useMemo, useRef, useState } from 'react';
 import { useApp, useItems } from '../app/state.js';
 import { Button, Field, Notice, Page, Panel } from '../components/ui.js';
 import { type CatalogProvider, worksInBrowser } from '../lib/catalog.js';
 import { Markdown } from '../lib/markdown.js';
 import {
+  type Attachment,
   asCode,
   type CodeKind,
   deleteChat,
   endpointOf,
+  IMAGE_TYPES,
+  imageUrl,
   listChats,
+  MAX_IMAGES,
+  readImage,
   runTurn,
   type SavedChat,
   type Settings,
@@ -39,6 +45,7 @@ function TurnView({ turn }: { turn: Turn }) {
           <p className="whitespace-pre-wrap">{turn.reasoning}</p>
         </details>
       )}
+      {turn.images && turn.images.length > 0 && <Thumbnails images={turn.images} label="Images" />}
       {turn.role === 'user' ? (
         <p className="whitespace-pre-wrap">{turn.text}</p>
       ) : (
@@ -54,6 +61,35 @@ function TurnView({ turn }: { turn: Turn }) {
         </output>
       )}
     </li>
+  );
+}
+
+function Thumbnails({
+  images,
+  label,
+  onRemove,
+}: {
+  images: Attachment[];
+  label: string;
+  onRemove?: (index: number) => void;
+}) {
+  return (
+    <ul className="flex flex-wrap gap-2" aria-label={label}>
+      {images.map((image, i) => (
+        <li key={`${image.name}-${i}`} className="flex flex-col items-center gap-1">
+          <img
+            src={imageUrl(image)}
+            alt={image.name}
+            className="h-20 w-20 rounded-md border border-zinc-200 object-cover dark:border-zinc-800"
+          />
+          {onRemove && (
+            <Button variant="ghost" aria-label={`Remove ${image.name}`} onClick={() => onRemove(i)}>
+              Remove
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -83,6 +119,9 @@ export function PlaygroundPage() {
   const [stop, setStop] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
+  const [images, setImages] = useState<Attachment[]>([]);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement | null>(null);
   const [live, setLive] = useState<Turn | null>(null);
   const [code, setCode] = useState<{ kind: CodeKind; text: string } | null>(null);
   const [chatId, setChatId] = useState<string>(() => crypto.randomUUID());
@@ -93,6 +132,33 @@ export function PlaygroundPage() {
   const modelId = connection?.data.models.some((m) => m.id === model)
     ? model
     : (connection?.data.models[0]?.id ?? '');
+  // Images go only to models with image input (the catalog's vision fact).
+  const seesImages = connection?.data.models.find((m) => m.id === modelId)?.vision === true;
+  const attach = async (files: readonly File[]) => {
+    setAttachError(null);
+    if (files.length === 0) return;
+    if (!seesImages) {
+      setAttachError(`${modelId} can't take images. Pick a model with image input.`);
+      return;
+    }
+    if (images.length + files.length > MAX_IMAGES) {
+      setAttachError(`Attach up to ${MAX_IMAGES} images at a time.`);
+      return;
+    }
+    try {
+      const read = await Promise.all(files.map((file) => readImage(file)));
+      setImages((current) => [...current, ...read]);
+    } catch (error) {
+      setAttachError(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const onDrop = (event: DragEvent) => {
+    const files = [...event.dataTransfer.files];
+    if (files.length === 0) return;
+    event.preventDefault();
+    void attach(files);
+  };
+
   const endpoint = useMemo(
     () => (provider && connection ? endpointOf(provider, connection.data.base_url) : undefined),
     [provider, connection],
@@ -116,11 +182,14 @@ export function PlaygroundPage() {
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
-    if (!endpoint || !connection || !modelId || !draft.trim() || live) return;
+    if (!endpoint || !connection || !modelId || (!draft.trim() && images.length === 0) || live) return;
+    if (images.length > 0 && !seesImages) return;
     const secret = credentials.find((k) => k.data.connection_id === connection.itemId)?.data.secret;
-    const asked: Turn[] = [...turns, { role: 'user', text: draft }];
+    const asked: Turn[] = [...turns, { role: 'user', text: draft, ...(images.length ? { images } : {}) }];
     setTurns(asked);
     setDraft('');
+    setImages([]);
+    setAttachError(null);
     setCode(null);
     const controller = new AbortController();
     abort.current = controller;
@@ -177,6 +246,8 @@ export function PlaygroundPage() {
   const fresh = () => {
     setChatId(crypto.randomUUID());
     setTurns([]);
+    setImages([]);
+    setAttachError(null);
     setCode(null);
   };
 
@@ -280,7 +351,12 @@ export function PlaygroundPage() {
               {live && <TurnView turn={live} />}
             </ol>
 
-            <form className="flex flex-col gap-2" onSubmit={send}>
+            <form
+              className="flex flex-col gap-2"
+              onSubmit={send}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={onDrop}
+            >
               <label htmlFor="pg-message" className="text-sm font-medium">
                 Message
               </label>
@@ -289,18 +365,59 @@ export function PlaygroundPage() {
                 rows={3}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
+                onPaste={(e) => {
+                  const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
+                  if (files.length === 0) return;
+                  e.preventDefault();
+                  void attach(files);
+                }}
                 className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
               />
+              <input
+                ref={picker}
+                type="file"
+                accept={IMAGE_TYPES.join(',')}
+                multiple
+                aria-label="Attach images"
+                className="sr-only"
+                onChange={(e) => {
+                  void attach([...(e.target.files ?? [])]);
+                  e.target.value = '';
+                }}
+              />
+              {images.length > 0 && (
+                <Thumbnails
+                  images={images}
+                  label="Attached images"
+                  onRemove={(i) => setImages(images.filter((_, j) => j !== i))}
+                />
+              )}
+              {attachError && <Notice tone="error">{attachError}</Notice>}
+              {images.length > 0 && !seesImages && (
+                <Notice tone="error">
+                  {modelId} can't take images: remove them, or pick a model with image input.
+                </Notice>
+              )}
               <div className="flex flex-wrap gap-2">
                 {live ? (
                   <Button variant="danger" onClick={() => abort.current?.abort()}>
                     Stop
                   </Button>
                 ) : (
-                  <Button type="submit" disabled={!draft.trim()}>
+                  <Button
+                    type="submit"
+                    disabled={(!draft.trim() && images.length === 0) || (images.length > 0 && !seesImages)}
+                  >
                     Send
                   </Button>
                 )}
+                <Button
+                  variant="secondary"
+                  onClick={() => picker.current?.click()}
+                  title={seesImages ? 'Pick, paste or drop images' : `${modelId} can't take images`}
+                >
+                  Attach image
+                </Button>
                 <Button variant="ghost" onClick={fresh}>
                   New chat
                 </Button>

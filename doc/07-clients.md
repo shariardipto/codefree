@@ -48,7 +48,7 @@ The web app is the account hub and the Playground, nothing more. The API Worker 
   - Token counts, time to first token, total time.
   - Copy as curl, JavaScript or Python.
   - History in IndexedDB only.
-- **P2:** image attachments.
+- **P2:** image attachments (see How it's built).
 - **P3:**
   - Side-by-side compare.
   - Routing through the local gateway after pairing: the user confirms in the terminal, which issues a token for the web origin. The browser may ask for local-network permission.
@@ -62,6 +62,7 @@ The web app is the account hub and the Playground, nothing more. The API Worker 
   - Answers render through `src/lib/markdown.tsx`. It builds React elements only, shows raw HTML as text, links http(s) only and draws no images. Code fences get a small highlighter. An unclosed fence mid-stream renders as code.
   - Reasoning shows under "Thinking". Stats: time to first token, total time, and input and output tokens when the provider reports them.
   - Copy as curl, JavaScript or Python puts `CODEFREE_API_KEY` from the environment where the key goes, never the key itself.
+  - Images: pick (Attach image), paste or drop PNG, JPEG, WebP or GIF, up to 4 at a time and 5 MB each. They go only to a model whose connection marks it `vision` (the catalog's fact); for any other model the page refuses them and says why. They're sent as base64 image parts before the text, shown as `data:` thumbnails, and saved with the chat in the encrypted history.
   - History: each chat is one IndexedDB `playground_history` row, encrypted with the vault key (kind `playground_chat`). It isn't synced, and sign-out clears it.
   - The browser test replays the recorded streams in `packages/canonical/test/fixtures`, one per protocol (Gate B check 3).
 - **Offline:**

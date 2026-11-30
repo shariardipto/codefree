@@ -377,7 +377,7 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - coding profiles that prefer models with verified tool calling
 - **Done:** the catalog build includes probe results, and a fixture run marks one model broken and one recovered.
 
-### P2-11 [ ] Playground images (review: CSP)
+### P2-11 [x] Playground images (review: CSP)
 
 - **Read:** 07-clients (Playground).
 - **Make:**
