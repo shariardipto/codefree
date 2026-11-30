@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: pollinations
+name: "Pollinations (keyless)"
+protocol: openai-chat
+base_url: https://text.pollinations.ai/openai
+auth: { type: none }
+discovery: { type: openai-models }
+models_source: discovery
+quirks: []
+status: unverified

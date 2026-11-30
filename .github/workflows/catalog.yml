@@ -1,6 +1,7 @@
 name: catalog
-# The signed catalog (doc/04-gateway.md, catalog; doc/09-hosting.md, CI/CD): build it, probe CORS, sign it with
-# Ed25519, mirror it to the catalog-latest release and deploy it as the static asset /catalog/v1/catalog.json.
+# The signed catalog (doc/04-gateway.md, catalog; doc/09-hosting.md, CI/CD): build it, probe CORS, add the weekly
+# tool-calling results (tool-probe.yml), sign it with Ed25519, mirror it to the catalog-latest release and deploy it
+# as the static asset /catalog/v1/catalog.json.
 on:
   schedule:
     - cron: "41 2 * * *"
@@ -35,20 +36,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download catalog-latest --pattern catalog.json --dir "$RUNNER_TEMP/previous" || echo "No release yet."
 
+      # The weekly tool-calling probe's results (tool-probe.yml); models keep their last result between probes.
+      - name: Tool-calling results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download catalog-latest --pattern tool-probes.json --dir "$RUNNER_TEMP/previous" || echo "No probe results yet."
+
       - name: Build and probe
         run: >
-          pnpm --filter @codefree/catalog catalog build
+          pnpm --filter @codefree/catalog run catalog build
           --models-dev https://models.dev/api.json
           --previous "$RUNNER_TEMP/previous/catalog.json"
           --probe --write-manifests
+          --tool-probes "$RUNNER_TEMP/previous/tool-probes.json"
           --out "$RUNNER_TEMP/catalog"
 
       - name: Sign
         env:
           CATALOG_SIGNING_KEY: ${{ secrets.CATALOG_SIGNING_KEY }}
         run: |
-          pnpm --filter @codefree/catalog catalog sign --in "$RUNNER_TEMP/catalog/catalog.json"
-          pnpm --filter @codefree/catalog catalog verify --in "$RUNNER_TEMP/catalog/catalog.json"
+          pnpm --filter @codefree/catalog run catalog sign --in "$RUNNER_TEMP/catalog/catalog.json"
+          pnpm --filter @codefree/catalog run catalog verify --in "$RUNNER_TEMP/catalog/catalog.json"
 
       - name: Mirror to the catalog-latest release
         env:

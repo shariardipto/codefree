@@ -368,7 +368,7 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - token scopes for MCP access
 - **Done:** an MCP client lists and calls tools in fixture tests. A token without the scope is refused, and an unapproved or changed server doesn't start.
 
-### P2-10 [ ] Catalog: about 120 providers, tool-calling probes and recovery
+### P2-10 [x] Catalog: about 120 providers, tool-calling probes and recovery
 
 - **Read:** 04-gateway (catalog); 14-decisions (ADR-028); 15-open-questions (Q11).
 - **Make:**

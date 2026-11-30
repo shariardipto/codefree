@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: io-intelligence
+name: "IO Intelligence"
+protocol: openai-chat
+base_url: https://api.intelligence.io.solutions/api/v1
+auth: { type: bearer, key_url: "https://ai.io.net/ai/api-keys" }
+discovery: { type: openai-models }
+models_source: discovery
+quirks: []
+status: unverified

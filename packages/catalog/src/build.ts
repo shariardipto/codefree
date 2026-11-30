@@ -2,7 +2,8 @@
 // Builds catalog.json (doc/04-gateway.md, catalog). Sources, newest value winning per field:
 //  1. the manifests in registry/providers;
 //  2. models.dev, for each model's limits, capabilities and prices;
-//  3. the nightly CORS probe, for the `browser` field.
+//  3. the nightly CORS probe, for the `browser` field;
+//  4. the weekly tool-calling probe, for each model's `tool_calling` (a model keeps its last result until the next).
 // A manifest's embedding_models are added to its models (replacing a model of the same id), marked as embeddings.
 // When models.dev is unreachable, the last good catalog's model lists stand in, so a build never depends on it.
 import { modelsFromModelsDev } from './models-dev.js';
@@ -10,9 +11,11 @@ import {
   type BrowserSupport,
   CATALOG_FORMAT,
   type Catalog,
+  type CatalogModel,
   type CatalogProvider,
   CatalogSchema,
 } from './schema.js';
+import type { ToolCalling } from './tool-probe.js';
 
 /** A provider manifest as parsed from YAML (registry/schema/provider.schema.json). */
 export interface ProviderManifest {
@@ -45,6 +48,8 @@ export interface BuildInput {
   previous?: Catalog | null;
   /** CORS probe results by provider id. */
   probes?: Readonly<Record<string, BrowserSupport>>;
+  /** Tool-calling probe results by provider id, then model id. */
+  toolProbes?: Readonly<Record<string, Readonly<Record<string, ToolCalling>>>>;
   generatedAt: string;
 }
 
@@ -64,9 +69,16 @@ export function buildCatalog(input: BuildInput): Catalog {
         compact({ id: e.id, context_window: e.context_window, embedding: true, dimensions: e.dimensions }),
       );
       const ids = new Set(embeddings.map((e) => e.id));
-      const models = [...listed.filter((model) => !ids.has(model.id)), ...embeddings].sort((a, b) =>
-        a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-      );
+      const probed = input.toolProbes?.[m.id] ?? {};
+      const lastRun = new Map(previous.map((model) => [model.id, model.tool_calling]));
+      const merged: CatalogModel[] = [...listed.filter((model) => !ids.has(model.id)), ...embeddings];
+      const models = merged
+        .map((model) => {
+          if (model.embedding) return model;
+          const toolCalling = probed[model.id] ?? model.tool_calling ?? lastRun.get(model.id);
+          return toolCalling ? { ...model, tool_calling: toolCalling } : model;
+        })
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
       return compact({
         id: m.id,
         name: m.name,

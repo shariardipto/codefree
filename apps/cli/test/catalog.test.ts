@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // The CLI and the signed catalog (doc/04-gateway.md, catalog): facts for new models, and tampered copies refused.
+import { parseCatalog } from '@codefree/catalog';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ExitCode } from '../src/index.js';
+import { loadResolverData } from '../src/resolver-data.js';
+import { loadItemKeys } from '../src/vault.js';
 import { createWorld, GROQ_KEY, signedCatalog } from './harness.js';
 
 const world = createWorld();
@@ -56,5 +59,38 @@ describe('the catalog on a machine', () => {
       'qwen-coder': { context: 131_072, assumed: false },
       'llama-3.3-70b': { context: 128_000, assumed: true },
     });
+  });
+
+  it('routes by the weekly tool-calling probe: broken tool calling is left out of tool requests, verified ranks first', async () => {
+    const a = world.device({
+      interactive: false,
+      stdin: `${GROQ_KEY}
+`,
+    });
+    expect(await a.run('providers', 'add', 'groq', '--key-stdin')).toBe(ExitCode.ok);
+    const catalog = parseCatalog((await signedCatalog()).body);
+    const groq = catalog?.providers.find((p) => p.id === 'groq');
+    if (!catalog || !groq) throw new Error('no groq in the test catalog');
+    groq.models = [
+      {
+        ...(groq.models[0] as (typeof groq.models)[number]),
+        tool_calling: { status: 'broken', checked: '2026-11-30' },
+      },
+      { id: 'llama-3.3-70b', tools: true, tool_calling: { status: 'verified', checked: '2026-11-30' } },
+    ];
+    const data = await loadResolverData(a.db, await loadItemKeys(a.services), catalog);
+    const facts = Object.fromEntries(
+      (data.connections[0]?.models ?? []).map((m) => [m.id, { tools: m.tools, toolSkill: m.toolSkill }]),
+    );
+    expect(facts).toEqual({
+      'llama-3.3-70b': { tools: true, toolSkill: 1 },
+      'qwen-coder': { tools: false, toolSkill: 0 },
+    });
+    // Without probe results, the connection's own facts stand.
+    const plain = await loadResolverData(a.db, await loadItemKeys(a.services));
+    expect(plain.connections[0]?.models.map((m) => [m.id, m.tools, m.toolSkill])).toEqual([
+      ['llama-3.3-70b', true, undefined],
+      ['qwen-coder', true, undefined],
+    ]);
   });
 });

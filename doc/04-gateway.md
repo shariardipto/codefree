@@ -102,7 +102,7 @@ embedding_models: [{ id: example-embed, dimensions: 1024, context_window: 8192 }
 2. models.dev, for pricing, context size and capabilities. It is fetched at build time and only facts are kept, so its data is never bundled as is.
 3. Live discovery on each connection, when it's added and every 12 h. New models are marked "discovered". Models missing for 7 days are retired.
 
-The build keeps only facts from models.dev: context size, output limit, tools, vision, reasoning, open weights and prices (USD per million tokens). When models.dev can't be reached, the last good catalog's model lists are used.
+The build keeps only facts from models.dev: context size, output limit, tools, vision, reasoning, open weights and prices (USD per million tokens). Two facts come from elsewhere: embedding models and their dimensions from the manifests (ADR-029), and `tool_calling` from the weekly probe. When models.dev can't be reached, the last good catalog's model lists are used.
 
 **Format** (`packages/catalog`, ADR-024): `{format: 1, generated_at, providers: [manifest fields + models]}`, as compact JSON with providers and models sorted by id. `catalog.json.sig` holds the base64url Ed25519 signature of the exact bytes served. Clients drop fields they don't know.
 
@@ -210,7 +210,14 @@ Never depend on a third-party catalog feed.
 
 ## Tool-calling quality
 
-- Probe each model's tool-calling skill, both locally and nightly.
+- **The weekly probe** (ADR-028; `probeToolCalling` in `packages/catalog`, run by tool-probe.yml):
+  - It sends one request per model, with one declared tool (`get_weather`), using the maintainer's free-tier keys (`PROBE_KEY_<PROVIDER>` secrets). It checks up to 5 models per provider each week, the ones checked longest ago first.
+  - `verified`: a structured call with JSON arguments that name Paris. `recovered`: the call was written as text and `recoverToolCalls` turns it back. `broken`: anything else.
+  - A request the provider refuses or can't serve (rate limit, auth, network, server error) records nothing, so the last result stands.
+  - The nightly build writes each model's `tool_calling: {status, checked}` into the catalog and keeps it until the next probe replaces it.
+- **Routing:** the gateway reads `tool_calling` from the catalog cached on the machine, not from synced items, so it's never stale.
+  - A request with tools skips a model whose tool calling is `broken`, and the error names it ("lacks tool calling").
+  - For the router's quality score, `verified` counts as 1 and `recovered` as 0.6, so coding profiles in auto mode prefer verified models.
 - Use pinned profiles for agents.
 - Recover tool calls that a model wrote as text (`recoverToolCalls`), only for declared tools.
 - If output can't be repaired, return an error.

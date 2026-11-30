@@ -1,0 +1,59 @@
+# The weekly tool-calling probe (doc/04-gateway.md, tool-calling quality; ADR-028): one request per model, a few
+# models per provider, with the maintainer's free-tier keys. The results go to the catalog-latest release as
+# tool-probes.json, and the nightly catalog build (catalog.yml) records them in each model's `tool_calling`.
+# A provider without a key here is skipped. Keys never leave this job, and user keys are never used (R1, R3).
+name: tool-probe
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write # the tool-probes.json asset on the catalog-latest release
+
+concurrency:
+  group: catalog
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: The published catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download catalog-latest --pattern catalog.json --dir "$RUNNER_TEMP/catalog"
+
+      - name: Probe
+        env:
+          # Free-tier keys owned by the maintainer, one Actions secret per provider (PROBE_KEY_<PROVIDER>).
+          CODEFREE_PROBE_KEY_GROQ: ${{ secrets.PROBE_KEY_GROQ }}
+          CODEFREE_PROBE_KEY_CEREBRAS: ${{ secrets.PROBE_KEY_CEREBRAS }}
+          CODEFREE_PROBE_KEY_GOOGLE_GEMINI: ${{ secrets.PROBE_KEY_GOOGLE_GEMINI }}
+          CODEFREE_PROBE_KEY_MISTRAL: ${{ secrets.PROBE_KEY_MISTRAL }}
+          CODEFREE_PROBE_KEY_OPENROUTER: ${{ secrets.PROBE_KEY_OPENROUTER }}
+          CODEFREE_PROBE_KEY_GITHUB_MODELS: ${{ secrets.PROBE_KEY_GITHUB_MODELS }}
+          CODEFREE_PROBE_KEY_SAMBANOVA: ${{ secrets.PROBE_KEY_SAMBANOVA }}
+          CODEFREE_PROBE_KEY_NVIDIA: ${{ secrets.PROBE_KEY_NVIDIA }}
+          CODEFREE_PROBE_KEY_HUGGINGFACE: ${{ secrets.PROBE_KEY_HUGGINGFACE }}
+          CODEFREE_PROBE_KEY_COHERE: ${{ secrets.PROBE_KEY_COHERE }}
+          CODEFREE_PROBE_KEY_CHUTES: ${{ secrets.PROBE_KEY_CHUTES }}
+        run: >
+          pnpm --filter @codefree/catalog run catalog probe-tools
+          --catalog "$RUNNER_TEMP/catalog/catalog.json"
+          --out "$RUNNER_TEMP/tool-probes.json"
+          --per-provider 5
+
+      - name: Publish the results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload catalog-latest "$RUNNER_TEMP/tool-probes.json" --clobber

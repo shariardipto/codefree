@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: amazon-bedrock
+name: "Amazon Bedrock (OpenAI-compatible)"
+protocol: openai-chat
+base_url: https://bedrock-runtime.{region}.amazonaws.com/openai/v1
+base_url_params: [region]
+auth: { type: bearer }
+discovery: { type: none }
+models_source: models.dev
+models_dev_id: amazon-bedrock
+quirks: []
+status: unverified

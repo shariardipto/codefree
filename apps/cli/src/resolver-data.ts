@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Builds the gateway's ResolverData from the projection: connections with their keys, profiles and aliases.
+
 import type { AuthSpec, ProviderEndpoint } from '@codefree/adapters';
+import { type Catalog, catalogProvider, type ToolCallingStatus } from '@codefree/catalog';
 import { type ClientDb, clientSchema as c } from '@codefree/db/client';
 import type { Connection, ModelFacts, ResolverData } from '@codefree/gateway-core';
 import { PROVIDERS } from '@codefree/registry';
@@ -24,16 +26,28 @@ export function endpointFor(providerId: string, baseUrl: string | null): Provide
   return baseUrl ? { protocol: 'openai-chat', baseUrl, auth: { type: 'bearer' } } : undefined;
 }
 
-const factsOf = (m: ModelEntry): ModelFacts => ({
+/** The weekly probe's word on a model's tool calling (ADR-028), as the router weighs it. */
+const TOOL_SKILL: Readonly<Record<ToolCallingStatus, number>> = { verified: 1, recovered: 0.6, broken: 0 };
+
+/**
+ * A connection's model facts, with the catalog's latest tool-calling result: a model whose tool calling is broken
+ * isn't offered for requests with tools, and verified ones rank first.
+ */
+const factsOf = (m: ModelEntry, probed?: ToolCallingStatus): ModelFacts => ({
   id: m.id,
   contextWindow: m.context_window,
-  ...(m.tools !== undefined ? { tools: m.tools } : {}),
+  ...(m.tools !== undefined ? { tools: m.tools && probed !== 'broken' } : {}),
+  ...(probed && m.tools ? { toolSkill: TOOL_SKILL[probed] } : {}),
   ...(m.vision !== undefined ? { vision: m.vision } : {}),
   ...(m.embedding ? { embedding: true } : {}),
   ...(m.dimensions !== undefined ? { dimensions: m.dimensions } : {}),
 });
 
-export async function loadResolverData(db: ClientDb, keys: ItemKeys | undefined): Promise<ResolverData> {
+export async function loadResolverData(
+  db: ClientDb,
+  keys: ItemKeys | undefined,
+  catalog: Catalog | null = null,
+): Promise<ResolverData> {
   const connections = await db.select().from(c.connection);
   const credentials = await db.select().from(c.credential);
   const profiles = await db.select().from(c.profile);
@@ -61,7 +75,13 @@ export async function loadResolverData(db: ClientDb, keys: ItemKeys | undefined)
       ...(info?.trainsOnInputs !== undefined ? { trainsOnInputs: info.trainsOnInputs } : {}),
       // Registry providers are trusted URLs; custom and local ones go through the URL guard.
       ...(!info || local ? { custom: { allowPrivate: local } } : {}),
-      models: (discovery.models ?? []).map(factsOf),
+      models: (discovery.models ?? []).map((m) =>
+        factsOf(
+          m,
+          catalogProvider(catalog, conn.providerId ?? '')?.models.find((known) => known.id === m.id)
+            ?.tool_calling?.status,
+        ),
+      ),
       keys: keySet,
     });
   }

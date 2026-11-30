@@ -142,9 +142,10 @@ At these targets the free plan covers about 6,600 daily users.
 | deploy.yml | CI passing on main, or by hand | Fetch and check the last good catalog, build the web app with it, apply D1 migrations, `wrangler deploy`, health check. Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (without them it skips with a warning) |
 | catalog.yml | Nightly, or by hand | Build the catalog, run probes (including CORS), sign, update `catalog-latest`, deploy as static, record CORS changes in the manifests. Secrets: `CATALOG_SIGNING_KEY`; `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the deploy (without them only the mirror is updated) |
 | release.yml | Tag `v*` | See below |
+| tool-probe.yml | Weekly (Monday), or by hand | The tool-calling probe (ADR-028) on the published catalog, with up to 5 models per provider. It uploads `tool-probes.json` to `catalog-latest`, and catalog.yml adds the results. Secrets: `PROBE_KEY_<PROVIDER>` (GROQ, CEREBRAS, GOOGLE_GEMINI, MISTRAL, OPENROUTER, GITHUB_MODELS, SAMBANOVA, NVIDIA, HUGGINGFACE, COHERE, CHUTES); a provider without one is skipped |
 | uptime.yml, quota-watch.yml | Schedule | See 16-operations.md. They read `ops/endpoints.json` and `ops/monitor/quota.ts` |
 
-**Every Worker deploy ships the catalog.** It is a static asset in `apps/web/dist/catalog/v1/`, so a deploy without it drops it. Before deploying by hand or in deploy.yml, run `pnpm --filter @codefree/catalog catalog fetch --url <catalog_mirror> --out <repo>/apps/web/dist/catalog/v1`, which downloads and checks the last good copy.
+**Every Worker deploy ships the catalog.** It is a static asset in `apps/web/dist/catalog/v1/`, so a deploy without it drops it. Before deploying by hand or in deploy.yml, run `pnpm --filter @codefree/catalog run catalog fetch --url <catalog_mirror> --out <repo>/apps/web/dist/catalog/v1`, which downloads and checks the last good copy.
 
 **What release.yml does:**
 

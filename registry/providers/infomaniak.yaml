@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: infomaniak
+name: "Infomaniak AI Tools"
+protocol: openai-chat
+base_url: https://api.infomaniak.com/1/ai/{product_id}/openai
+base_url_params: [product_id]
+auth: { type: bearer, key_url: "https://manager.infomaniak.com" }
+discovery: { type: openai-models }
+models_source: discovery
+quirks: []
+status: unverified

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: azure-openai
+name: "Azure OpenAI"
+protocol: openai-chat
+base_url: https://{resource}.openai.azure.com/openai/v1
+base_url_params: [resource]
+auth: { type: header, name: api-key }
+discovery: { type: none }
+models_source: models.dev
+models_dev_id: azure
+quirks: []
+status: unverified

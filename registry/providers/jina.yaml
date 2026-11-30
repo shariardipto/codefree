@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: jina
+name: "Jina AI"
+protocol: openai-chat
+base_url: https://api.jina.ai/v1
+auth: { type: bearer, key_url: "https://jina.ai/api-dashboard" }
+discovery: { type: none }
+models_source: discovery
+embedding_models:
+  - { id: jina-embeddings-v3, dimensions: 1024, context_window: 8192 }
+quirks: []
+status: unverified

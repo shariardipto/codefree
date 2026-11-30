@@ -15,6 +15,13 @@ export const CatalogModelSchema = z.object({
   tools: z.boolean().optional(),
   vision: z.boolean().optional(),
   reasoning: z.boolean().optional(),
+  /** The weekly tool-calling probe's last result (ADR-028). */
+  tool_calling: z
+    .object({
+      status: z.enum(['verified', 'recovered', 'broken']),
+      checked: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    })
+    .optional(),
   /** An embedding model (POST /embeddings), and its vector size. */
   embedding: z.boolean().optional(),
   dimensions: z.number().int().positive().optional(),

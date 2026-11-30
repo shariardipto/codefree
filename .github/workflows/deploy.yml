@@ -53,7 +53,7 @@ jobs:
         if: steps.secrets.outputs.skip != 'true'
         run: |
           mirror="$(jq -r .catalog_mirror ops/endpoints.json)"
-          if pnpm --filter @codefree/catalog catalog fetch --url "$mirror" --out "$RUNNER_TEMP/catalog"; then
+          if pnpm --filter @codefree/catalog run catalog fetch --url "$mirror" --out "$RUNNER_TEMP/catalog"; then
             echo "CODEFREE_CATALOG=$RUNNER_TEMP/catalog/catalog.json" >> "$GITHUB_ENV"
           else
             echo "::warning::No signed catalog to ship yet; the web app deploys without one."

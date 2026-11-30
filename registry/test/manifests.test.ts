@@ -52,7 +52,8 @@ describe('provider manifests', () => {
       expect(isHttp, 'http:// is only allowed for local servers').toBe(data.local === true);
       if (data.local) expect(data.auth.type).toBe('none');
 
-      const placeholders = [...data.base_url.matchAll(/\{([a-z_]+)\}/g)].map((m) => m[1]);
+      // A placeholder may appear more than once (Vertex AI's {location}); each is listed once.
+      const placeholders = [...new Set([...data.base_url.matchAll(/\{([a-z_]+)\}/g)].map((m) => m[1]))];
       expect(placeholders.sort()).toEqual([...(data.base_url_params ?? [])].sort());
 
       // Every manifest must turn into a request the adapters can build.

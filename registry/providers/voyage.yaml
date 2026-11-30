@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: voyage
+name: "Voyage AI"
+protocol: openai-chat
+base_url: https://api.voyageai.com/v1
+auth: { type: bearer, key_url: "https://dashboard.voyageai.com/api-keys" }
+discovery: { type: none }
+models_source: discovery
+embedding_models:
+  - { id: voyage-3.5, dimensions: 1024, context_window: 32000 }
+  - { id: voyage-3.5-lite, dimensions: 1024, context_window: 32000 }
+  - { id: voyage-code-3, dimensions: 1024, context_window: 32000 }
+quirks: []
+status: unverified

@@ -54,6 +54,18 @@ export async function catalogUrls(services: Services, args: ParsedArgs): Promise
   ];
 }
 
+/** The catalog cached on this machine, signature checked, without going to the network (for the gateway). */
+export async function cachedCatalog(services: Services): Promise<Catalog | null> {
+  const { catalog } = await loadCatalog({
+    urls: [],
+    fetch: services.fetch,
+    now: () => services.clock.now(),
+    store: sqliteCatalogStore(await services.db()),
+    ...(services.catalogKeys ? { publicKeys: services.catalogKeys } : {}),
+  });
+  return catalog;
+}
+
 export async function loadCliCatalog(
   services: Services,
   args: ParsedArgs,

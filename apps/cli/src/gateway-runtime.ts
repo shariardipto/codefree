@@ -11,6 +11,7 @@ import {
 } from '@codefree/gateway-core';
 import { createGateway, type LocalControl, type TokenStore } from '@codefree/gateway-core/server';
 import { eq, like } from 'drizzle-orm';
+import { cachedCatalog } from './catalog.js';
 import { CliMcpHub } from './mcp/hub.js';
 import { loadResolverData } from './resolver-data.js';
 import type { Services } from './services.js';
@@ -49,9 +50,13 @@ export async function createLocalGateway(
   const adminToken = await gatewayAdminToken(services);
   const now = () => services.clock.now();
 
-  let data: ResolverData = await loadResolverData(db, await loadItemKeys(services));
+  let data: ResolverData = await loadResolverData(
+    db,
+    await loadItemKeys(services),
+    await cachedCatalog(services),
+  );
   const reload = async () => {
-    data = await loadResolverData(db, await loadItemKeys(services));
+    data = await loadResolverData(db, await loadItemKeys(services), await cachedCatalog(services));
   };
 
   const health = new MemoryHealthStore();

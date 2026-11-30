@@ -515,9 +515,18 @@ importers:
 
   packages/catalog:
     dependencies:
+      '@codefree/adapters':
+        specifier: workspace:*
+        version: link:../adapters
+      '@codefree/canonical':
+        specifier: workspace:*
+        version: link:../canonical
       '@codefree/crypto':
         specifier: workspace:*
         version: link:../crypto
+      '@codefree/gateway-core':
+        specifier: workspace:*
+        version: link:../gateway-core
       '@codefree/shared':
         specifier: workspace:*
         version: link:../shared

@@ -13,7 +13,10 @@
     "catalog": "npx -y bun@1.4.5 scripts/catalog.ts"
   },
   "dependencies": {
+    "@codefree/adapters": "workspace:*",
+    "@codefree/canonical": "workspace:*",
     "@codefree/crypto": "workspace:*",
+    "@codefree/gateway-core": "workspace:*",
     "@codefree/shared": "workspace:*",
     "zod": "4.6.6"
   },

@@ -25,3 +25,10 @@ export {
   parseCatalog,
 } from './schema.js';
 export { generateSigningKey, signCatalog, verifyCatalog } from './sign.js';
+export {
+  PROBE_TOOL,
+  probeRequest,
+  probeToolCalling,
+  type ToolCalling,
+  type ToolCallingStatus,
+} from './tool-probe.js';

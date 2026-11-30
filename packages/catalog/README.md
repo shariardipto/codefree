@@ -10,4 +10,4 @@ Spec: `doc/04-gateway.md` (catalog), ADR-024. Public API: `src/index.ts`.
 - `loadCatalog`: cache, daily refresh, mirror fallback; a copy that fails the signature check is never used.
 - `CATALOG_PUBLIC_KEYS` (`src/keys.ts`): the keys clients trust.
 
-The pipeline's commands are in `scripts/catalog.ts` (Bun): `pnpm --filter @codefree/catalog catalog build|sign|verify|fetch|keygen`.
+The pipeline's commands are in `scripts/catalog.ts` (Bun): `pnpm --filter @codefree/catalog run catalog build|sign|verify|fetch|keygen|probe-tools`.

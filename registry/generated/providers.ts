@@ -19,11 +19,68 @@ export interface ProviderInfo {
 
 export const PROVIDERS: readonly ProviderInfo[] = [
   {
+    "id": "ai21",
+    "name": "AI21 Labs",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.ai21.com/studio/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://studio.ai21.com/account/api-key",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "aimlapi",
+    "name": "AI/ML API",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.aimlapi.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://aimlapi.com/app/keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "akash",
+    "name": "Akash Chat API",
+    "protocol": "openai-chat",
+    "baseUrl": "https://chatapi.akash.network/api/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://chatapi.akash.network",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "alibaba-qwen",
     "name": "Alibaba Cloud Model Studio (Qwen)",
     "protocol": "openai-chat",
     "baseUrl": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
     "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "amazon-bedrock",
+    "name": "Amazon Bedrock (OpenAI-compatible)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://bedrock-runtime.{region}.amazonaws.com/openai/v1",
+    "baseUrlParams": [
+      "region"
+    ],
     "local": false,
     "auth": {
       "type": "bearer"
@@ -60,6 +117,94 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "arliai",
+    "name": "ArliAI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.arliai.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://www.arliai.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "avian",
+    "name": "Avian",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.avian.io/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://avian.io",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "azure-ai-foundry",
+    "name": "Azure AI Foundry Models",
+    "protocol": "openai-chat",
+    "baseUrl": "https://{resource}.services.ai.azure.com/openai/v1",
+    "baseUrlParams": [
+      "resource"
+    ],
+    "local": false,
+    "auth": {
+      "type": "header",
+      "name": "api-key"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "azure-openai",
+    "name": "Azure OpenAI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://{resource}.openai.azure.com/openai/v1",
+    "baseUrlParams": [
+      "resource"
+    ],
+    "local": false,
+    "auth": {
+      "type": "header",
+      "name": "api-key"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "baichuan",
+    "name": "Baichuan",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.baichuan-ai.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://platform.baichuan-ai.com/console/apikey",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "baidu-qianfan",
+    "name": "Baidu Qianfan",
+    "protocol": "openai-chat",
+    "baseUrl": "https://qianfan.baidubce.com/v2",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.bce.baidu.com/iam/#/iam/apikey/list",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "baseten",
     "name": "Baseten",
     "protocol": "openai-chat",
@@ -69,6 +214,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "bearer"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "berget",
+    "name": "Berget AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.berget.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://berget.ai",
     "quirks": [],
     "status": "unverified"
   },
@@ -143,6 +302,21 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "databricks",
+    "name": "Databricks Model Serving",
+    "protocol": "openai-chat",
+    "baseUrl": "https://{workspace}/serving-endpoints",
+    "baseUrlParams": [
+      "workspace"
+    ],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "deepinfra",
     "name": "DeepInfra",
     "protocol": "openai-chat",
@@ -171,10 +345,50 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "digitalocean",
+    "name": "DigitalOcean Serverless Inference",
+    "protocol": "openai-chat",
+    "baseUrl": "https://inference.do-ai.run/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://cloud.digitalocean.com/gen-ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "docker-model-runner",
+    "name": "Docker Model Runner (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:12434/engines/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "exo",
     "name": "exo (local)",
     "protocol": "openai-chat",
     "baseUrl": "http://localhost:52415/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "fastchat",
+    "name": "FastChat (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:8000/v1",
     "baseUrlParams": [],
     "local": true,
     "auth": {
@@ -224,6 +438,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "gitee-ai",
+    "name": "Gitee AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://ai.gitee.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://ai.gitee.com/dashboard/settings/tokens",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "github-models",
     "name": "GitHub Models",
     "protocol": "openai-chat",
@@ -238,6 +466,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "gmi-cloud",
+    "name": "GMI Cloud",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.gmi-serving.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.gmicloud.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "google-gemini",
     "name": "Google Gemini",
     "protocol": "openai-chat",
@@ -248,6 +490,22 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://aistudio.google.com/apikey",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "google-vertex",
+    "name": "Google Vertex AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}/endpoints/openapi",
+    "baseUrlParams": [
+      "location",
+      "project"
+    ],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
     "quirks": [],
     "status": "unverified"
   },
@@ -306,6 +564,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "iflytek-spark",
+    "name": "iFlytek Spark",
+    "protocol": "openai-chat",
+    "baseUrl": "https://spark-api-open.xf-yun.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.xfyun.cn",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "inception",
     "name": "Inception Labs",
     "protocol": "openai-chat",
@@ -332,6 +604,78 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "infermatic",
+    "name": "Infermatic",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.totalgpt.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://infermatic.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "infini-ai",
+    "name": "Infini-AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://cloud.infini-ai.com/maas/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://cloud.infini-ai.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "infomaniak",
+    "name": "Infomaniak AI Tools",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.infomaniak.com/1/ai/{product_id}/openai",
+    "baseUrlParams": [
+      "product_id"
+    ],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://manager.infomaniak.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "io-intelligence",
+    "name": "IO Intelligence",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.intelligence.io.solutions/api/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://ai.io.net/ai/api-keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "ionos",
+    "name": "IONOS AI Model Hub",
+    "protocol": "openai-chat",
+    "baseUrl": "https://openai.inference.de-txl.ionos.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://dcd.ionos.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "jan",
     "name": "Jan (local)",
     "protocol": "openai-chat",
@@ -341,6 +685,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "none"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "jina",
+    "name": "Jina AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.jina.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://jina.ai/api-dashboard",
     "quirks": [],
     "status": "unverified"
   },
@@ -362,6 +720,60 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "name": "KoboldCpp (local)",
     "protocol": "openai-chat",
     "baseUrl": "http://localhost:5001/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "krutrim",
+    "name": "Krutrim Cloud",
+    "protocol": "openai-chat",
+    "baseUrl": "https://cloud.olakrutrim.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://cloud.olakrutrim.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "lemonade",
+    "name": "Lemonade Server (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:8000/api/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "lingyiwanwu",
+    "name": "01.AI (Lingyiwanwu)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.lingyiwanwu.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://platform.lingyiwanwu.com/apikeys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "litellm",
+    "name": "LiteLLM Proxy (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:4000/v1",
     "baseUrlParams": [],
     "local": true,
     "auth": {
@@ -414,6 +826,19 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "name": "LM Studio (local)",
     "protocol": "openai-chat",
     "baseUrl": "http://localhost:1234/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "lmdeploy",
+    "name": "LMDeploy (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:23333/v1",
     "baseUrlParams": [],
     "local": true,
     "auth": {
@@ -476,6 +901,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "modelscope",
+    "name": "ModelScope API-Inference",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api-inference.modelscope.cn/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://modelscope.cn/my/myaccesstoken",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "moonshot",
     "name": "Moonshot AI (Kimi)",
     "protocol": "openai-chat",
@@ -503,6 +942,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "nanogpt",
+    "name": "NanoGPT",
+    "protocol": "openai-chat",
+    "baseUrl": "https://nano-gpt.com/api/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://nano-gpt.com/api",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "nebius",
     "name": "Nebius AI Studio",
     "protocol": "openai-chat",
@@ -512,6 +965,34 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "bearer"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "nineteen",
+    "name": "Nineteen AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.nineteen.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://nineteen.ai/app/api",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "nous",
+    "name": "Nous Research",
+    "protocol": "openai-chat",
+    "baseUrl": "https://inference-api.nousresearch.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://portal.nousresearch.com",
     "quirks": [],
     "status": "unverified"
   },
@@ -552,6 +1033,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://build.nvidia.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "ollama-cloud",
+    "name": "Ollama Cloud",
+    "protocol": "openai-chat",
+    "baseUrl": "https://ollama.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://ollama.com/settings/keys",
     "quirks": [],
     "status": "unverified"
   },
@@ -636,6 +1131,118 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "poe",
+    "name": "Poe",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.poe.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://poe.com/api_key",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "pollinations",
+    "name": "Pollinations (keyless)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://text.pollinations.ai/openai",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "portkey",
+    "name": "Portkey AI Gateway",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.portkey.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "header",
+      "name": "x-portkey-api-key"
+    },
+    "keyUrl": "https://app.portkey.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "ppio",
+    "name": "PPIO",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.ppinfra.com/v3/openai",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://ppio.com/settings/key-management",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "publicai",
+    "name": "Public AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.publicai.co/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://platform.publicai.co",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "qiniu",
+    "name": "Qiniu AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.qnaigc.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://portal.qiniu.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "regolo",
+    "name": "Regolo.ai",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.regolo.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://dashboard.regolo.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "reka",
+    "name": "Reka",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.reka.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://platform.reka.ai/apikeys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "requesty",
     "name": "Requesty",
     "protocol": "openai-chat",
@@ -663,6 +1270,21 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "sarvam",
+    "name": "Sarvam AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.sarvam.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "header",
+      "name": "api-subscription-key"
+    },
+    "keyUrl": "https://dashboard.sarvam.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "scaleway",
     "name": "Scaleway Generative APIs",
     "protocol": "openai-chat",
@@ -672,6 +1294,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "bearer"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "sensenova",
+    "name": "SenseNova",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.sensenova.cn/compatible-mode/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.sensecore.cn",
     "quirks": [],
     "status": "unverified"
   },
@@ -702,10 +1338,92 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "stackit",
+    "name": "STACKIT AI Model Serving",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.openai-compat.model-serving.eu01.onstackit.cloud/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://portal.stackit.cloud",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "stepfun",
+    "name": "StepFun",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.stepfun.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://platform.stepfun.com/interface-key",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "tabbyapi",
+    "name": "TabbyAPI (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:5000/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "targon",
+    "name": "Targon",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.targon.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://targon.com/settings",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "tencent-hunyuan",
+    "name": "Tencent Hunyuan",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.hunyuan.cloud.tencent.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.cloud.tencent.com/hunyuan/api-key",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "text-generation-webui",
     "name": "Text Generation WebUI (local)",
     "protocol": "openai-chat",
     "baseUrl": "http://localhost:5000/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "tgi",
+    "name": "Text Generation Inference (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:8080/v1",
     "baseUrlParams": [],
     "local": true,
     "auth": {
@@ -781,6 +1499,76 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "volcengine-ark",
+    "name": "Volcengine Ark (Doubao)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.volcengine.com/ark",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "voyage",
+    "name": "Voyage AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.voyageai.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://dashboard.voyageai.com/api-keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "vultr",
+    "name": "Vultr Serverless Inference",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.vultrinference.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://my.vultr.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "wandb",
+    "name": "W&B Inference",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.inference.wandb.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://wandb.ai/authorize",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "writer",
+    "name": "Writer",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.writer.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://app.writer.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "xai",
     "name": "xAI",
     "protocol": "openai-chat",
@@ -791,6 +1579,19 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://console.x.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "xinference",
+    "name": "Xinference (local)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:9997/v1",
+    "baseUrlParams": [],
+    "local": true,
+    "auth": {
+      "type": "none"
+    },
     "quirks": [],
     "status": "unverified"
   },

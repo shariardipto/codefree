@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // The catalog pipeline's commands (doc/04-gateway.md, catalog; .github/workflows/catalog.yml). Runs on Bun:
-//   build  [--models-dev <file|url>] [--previous <catalog.json>] [--probe] [--write-manifests] --out <dir>
+//   build  [--models-dev <file|url>] [--previous <catalog.json>] [--probe] [--write-manifests]
+//          [--tool-probes <results.json>] --out <dir>
+//   probe-tools --catalog <catalog.json> --out <results.json> [--per-provider 5]
+//          the weekly tool-calling probe (ADR-028): keys from CODEFREE_PROBE_KEY_<PROVIDER> (GROQ, GOOGLE_GEMINI…);
+//          providers without a key are skipped; the models checked longest ago go first
 //   sign   --in <catalog.json>               key from CATALOG_SIGNING_KEY; writes <file>.sig
 //   verify --in <catalog.json>               checks <file>.sig against the built-in keys
 //   fetch  --url <catalog url> --out <dir>   downloads and verifies the served catalog (for deploys)
@@ -8,15 +12,17 @@
 import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { AuthSpec, Protocol } from '@codefree/adapters';
 import { DEFAULT_API_URL } from '@codefree/shared';
 import { isMap, parse, parseDocument } from 'yaml';
-import type { BrowserSupport, Catalog, ProviderManifest } from '../src/index.js';
+import type { BrowserSupport, Catalog, ProviderManifest, ToolCalling } from '../src/index.js';
 import {
   buildCatalog,
   CATALOG_PUBLIC_KEYS,
   generateSigningKey,
   parseCatalog,
   probeCors,
+  probeToolCalling,
   serializeCatalog,
   signCatalog,
   verifyCatalog,
@@ -94,11 +100,22 @@ async function build(): Promise<void> {
     if (flag('write-manifests')) writeProbes(probes);
   }
 
+  let toolProbes: Record<string, Record<string, ToolCalling>> | undefined;
+  const toolProbesFile = option('tool-probes');
+  if (toolProbesFile) {
+    try {
+      toolProbes = JSON.parse(readFileSync(toolProbesFile, 'utf8'));
+    } catch {
+      console.error(`catalog: no tool-calling results at ${toolProbesFile}; keeping the previous ones`);
+    }
+  }
+
   const catalog = buildCatalog({
     manifests,
     modelsDev,
     previous,
     probes,
+    ...(toolProbes ? { toolProbes } : {}),
     generatedAt: new Date().toISOString(),
   });
   mkdirSync(out, { recursive: true });
@@ -197,7 +214,55 @@ async function keygen(): Promise<void> {
   console.error('Store the private key as the CATALOG_SIGNING_KEY Actions secret, then delete the file.');
 }
 
-const commands: Record<string, () => Promise<void>> = { build, sign, verify, fetch: fetchServed, keygen };
+/** The weekly tool-calling probe: one request per model, a few models per provider, inside free tiers. */
+async function probeTools(): Promise<void> {
+  const catalog = parseCatalog(readFileSync(required('catalog'), 'utf8'));
+  if (!catalog) fail('--catalog is not a valid catalog');
+  const out = required('out');
+  const perProvider = Number(option('per-provider') ?? 5);
+  const today = new Date().toISOString().slice(0, 10);
+  const results: Record<string, Record<string, ToolCalling>> = {};
+  for (const provider of catalog.providers) {
+    const key = process.env[`CODEFREE_PROBE_KEY_${provider.id.toUpperCase().replace(/-/g, '_')}`];
+    const auth = provider.auth;
+    if (provider.local || provider.base_url_params?.length) continue;
+    if (!['bearer', 'header', 'query', 'none'].includes(auth.type) || (auth.type !== 'none' && !key))
+      continue;
+    const endpoint = {
+      protocol: provider.protocol as Protocol,
+      baseUrl: provider.base_url,
+      auth: (auth.type === 'header' || auth.type === 'query'
+        ? { type: auth.type, name: auth.name ?? '' }
+        : { type: auth.type }) as AuthSpec,
+    };
+    const models = provider.models
+      .filter((m) => m.tools && !m.embedding)
+      .sort((a, b) => (a.tool_calling?.checked ?? '').localeCompare(b.tool_calling?.checked ?? ''))
+      .slice(0, perProvider);
+    for (const model of models) {
+      const { result, detail } = await probeToolCalling(endpoint, model.id, {
+        ...(key ? { apiKey: key } : {}),
+        today,
+      });
+      console.error(`tool probe ${provider.id}/${model.id}: ${result?.status ?? 'no result'} (${detail})`);
+      if (result) results[provider.id] = { ...results[provider.id], [model.id]: result };
+      await new Promise((resolve) => setTimeout(resolve, 3_000)); // well inside free-tier rate limits
+    }
+  }
+  writeFileSync(out, `${JSON.stringify(results, null, 2)}\n`);
+  const count = Object.values(results).reduce((n, r) => n + Object.keys(r).length, 0);
+  console.error(`catalog: ${count} tool-calling results → ${out}`);
+}
+
+const commands: Record<string, () => Promise<void>> = {
+  build,
+  sign,
+  verify,
+  fetch: fetchServed,
+  keygen,
+  'probe-tools': probeTools,
+};
 const run = command ? commands[command] : undefined;
-if (!run) fail('usage: catalog build|sign|verify|fetch|keygen (see the header of scripts/catalog.ts)');
+if (!run)
+  fail('usage: catalog build|sign|verify|fetch|keygen|probe-tools (see the header of scripts/catalog.ts)');
 await run();

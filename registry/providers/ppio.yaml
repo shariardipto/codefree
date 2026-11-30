@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# status: unverified until a maintainer or the nightly probe confirms it against the live API.
+id: ppio
+name: "PPIO"
+protocol: openai-chat
+base_url: https://api.ppinfra.com/v3/openai
+auth: { type: bearer, key_url: "https://ppio.com/settings/key-management" }
+discovery: { type: openai-models }
+models_source: discovery
+quirks: []
+status: unverified
