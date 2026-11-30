@@ -307,6 +307,54 @@ describe('the Playground', () => {
     expect(JSON.stringify(await world.deps.db.select().from(serverSchema.syncItem))).not.toContain('Paris');
   });
 
+  it('compares two models side by side, each with its stats, and keeps both answers in the history', async () => {
+    const before = seen.length;
+    await page.getByRole('button', { name: 'Compare', exact: true }).click();
+    const lanes = [
+      { lane: page.getByRole('region', { name: 'Model 1' }), label: 'Groq', model: 'qwen-coder' },
+      { lane: page.getByRole('region', { name: 'Model 2' }), label: 'Anthropic', model: 'claude-x' },
+    ];
+    for (const { lane, label, model } of lanes) {
+      await lane.getByLabel('Connection').selectOption({ label });
+      await lane.getByLabel('Model', { exact: true }).selectOption(model);
+    }
+    await page.getByLabel('Message').fill('Compare the forecasts');
+    await page.getByRole('button', { name: 'Send to all' }).click();
+    for (const { lane } of lanes) {
+      await lane.getByRole('list', { name: 'Answers' }).getByText(ANSWER).waitFor();
+      await lane
+        .getByLabel('Answer stats')
+        .getByText(/first token \d+ ms · total \d+ ms/)
+        .waitFor();
+    }
+    // One prompt, one call to each provider, both straight from the browser.
+    const calls = seen.slice(before);
+    expect(calls.map((c) => c.url).sort()).toEqual([
+      'https://api.anthropic.com/v1/messages',
+      'https://api.groq.com/openai/v1/chat/completions',
+    ]);
+    for (const call of calls) expect(JSON.stringify(call.body)).toContain('Compare the forecasts');
+    const axe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id),
+    ).toEqual([]);
+
+    // Saved as one encrypted chat with both lanes: it comes back whole after a reload.
+    await page.reload();
+    await page.getByRole('heading', { name: 'Playground', exact: true }).waitFor();
+    await page
+      .getByRole('list', { name: 'Saved chats' })
+      .getByRole('button', { name: 'Compare: Compare the forecasts' })
+      .click();
+    for (const { lane, label, model } of lanes) {
+      await lane.getByRole('list', { name: 'Answers' }).getByText(ANSWER).waitFor();
+      expect(await lane.getByLabel('Connection').locator('option:checked').textContent()).toBe(label);
+      expect(await lane.getByLabel('Model', { exact: true }).inputValue()).toBe(model);
+    }
+  });
+
   it('ran with no CSP violations or page errors', () => {
     expect(problems.filter((p) => !/Failed to load resource.*(401|404)|net::ERR_FAILED/.test(p))).toEqual([]);
   });

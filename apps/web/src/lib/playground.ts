@@ -66,6 +66,24 @@ export async function readImage(file: Blob & { name?: string }): Promise<Attachm
 /** For showing an attachment: a data: URL, which the CSP's img-src allows. */
 export const imageUrl = (a: Attachment) => `data:${a.mediaType};base64,${a.data}`;
 
+/** Where a chat's calls go: one connection, called directly, or the paired local gateway. */
+export interface Source {
+  id: string;
+  label: string;
+  models: ReadonlyArray<{ id: string; vision?: boolean }>;
+  endpoint: ProviderEndpoint;
+  secret?: string;
+}
+
+/** Compare: one prompt to two or three models at once, each with its own conversation. */
+export const MAX_LANES = 3;
+
+export interface CompareLane {
+  connectionId: string;
+  model: string;
+  turns: Turn[];
+}
+
 export interface Turn {
   role: 'user' | 'assistant';
   text: string;
@@ -251,7 +269,10 @@ export interface SavedChat {
   connectionId: string;
   model: string;
   settings: Settings;
+  /** A plain chat's turns; for a compare, the first lane's. */
   turns: Turn[];
+  /** Set for a compare: every lane, in order. */
+  compare?: CompareLane[];
 }
 
 const ctx = (keys: ItemKeys, id: string) => ({

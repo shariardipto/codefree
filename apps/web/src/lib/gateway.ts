@@ -9,6 +9,8 @@ import type { ItemKeys } from '@codefree/sync';
 import { clientIdb } from './store.js';
 
 export const DEFAULT_GATEWAY_PORT = 4141;
+/** The paired gateway's id among the Playground's sources (lib/playground.ts, Source). */
+export const GATEWAY_SOURCE = 'gateway';
 /** Loopback by address, not by name: the CSP's connect-src allows exactly this host. */
 const HOST = '127.0.0.1';
 /** How often the page asks whether the user approved: local requests, never to Codefree's servers. */

@@ -4,15 +4,14 @@
 // request as curl, JavaScript or Python. History stays in this browser. Images can be picked, pasted or dropped for
 // models with image input (the catalog's vision fact); they show as data: URLs, which the CSP's img-src allows.
 // Paired with the codefree gateway on this computer, every connection works too, through it (lib/gateway.ts).
-import type { ProviderEndpoint } from '@codefree/adapters';
+// Compare sends one prompt to two or three models side by side (playground-compare.tsx).
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type DragEvent, type FormEvent, useCallback, useRef, useState } from 'react';
 import { useApp, useItems } from '../app/state.js';
 import { Button, Field, Notice, Page, Panel } from '../components/ui.js';
 import { type CatalogProvider, worksInBrowser } from '../lib/catalog.js';
-import { gatewayEndpoint, gatewayModels, loadPairing } from '../lib/gateway.js';
-import { Markdown } from '../lib/markdown.js';
+import { GATEWAY_SOURCE as GATEWAY, gatewayEndpoint, gatewayModels, loadPairing } from '../lib/gateway.js';
 import {
   type Attachment,
   asCode,
@@ -20,92 +19,23 @@ import {
   deleteChat,
   endpointOf,
   IMAGE_TYPES,
-  imageUrl,
   listChats,
   MAX_IMAGES,
   readImage,
   runTurn,
   type SavedChat,
   type Settings,
+  type Source,
   saveChat,
   type Turn,
   toRequest,
 } from '../lib/playground.js';
 import { GatewayPanel } from './gateway-pairing.js';
+import { ComparePanel } from './playground-compare.js';
+import { Thumbnails, TurnView } from './playground-turn.js';
 import { useCatalog } from './providers.js';
 
-/** Where a chat's calls go: one connection, called directly, or the paired local gateway. */
-interface Source {
-  id: string;
-  label: string;
-  models: ReadonlyArray<{ id: string; vision?: boolean }>;
-  endpoint: ProviderEndpoint;
-  secret?: string;
-}
-const GATEWAY = 'gateway';
-
-const ms = (n: number | null | undefined) => (n === null || n === undefined ? '–' : `${Math.round(n)} ms`);
 const num = (s: string) => (s.trim() === '' || Number.isNaN(Number(s)) ? undefined : Number(s));
-
-function TurnView({ turn }: { turn: Turn }) {
-  return (
-    <li className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-      <p className="text-xs font-semibold tracking-wide text-zinc-600 uppercase dark:text-zinc-400">
-        {turn.role === 'user' ? 'You' : 'Model'}
-      </p>
-      {turn.reasoning && (
-        <details className="text-sm text-zinc-600 dark:text-zinc-400">
-          <summary>Thinking</summary>
-          <p className="whitespace-pre-wrap">{turn.reasoning}</p>
-        </details>
-      )}
-      {turn.images && turn.images.length > 0 && <Thumbnails images={turn.images} label="Images" />}
-      {turn.role === 'user' ? (
-        <p className="whitespace-pre-wrap">{turn.text}</p>
-      ) : (
-        <Markdown text={turn.text} />
-      )}
-      {turn.error && <Notice tone="error">{turn.error}</Notice>}
-      {turn.stats && (
-        <output className="block text-xs text-zinc-600 dark:text-zinc-400" aria-label="Answer stats">
-          first token {ms(turn.stats.ttftMs)} · total {ms(turn.stats.totalMs)}
-          {turn.stats.inputTokens !== undefined
-            ? ` · ${turn.stats.inputTokens} in / ${turn.stats.outputTokens ?? 0} out tokens`
-            : ''}
-        </output>
-      )}
-    </li>
-  );
-}
-
-function Thumbnails({
-  images,
-  label,
-  onRemove,
-}: {
-  images: Attachment[];
-  label: string;
-  onRemove?: (index: number) => void;
-}) {
-  return (
-    <ul className="flex flex-wrap gap-2" aria-label={label}>
-      {images.map((image, i) => (
-        <li key={`${image.name}-${i}`} className="flex flex-col items-center gap-1">
-          <img
-            src={imageUrl(image)}
-            alt={image.name}
-            className="h-20 w-20 rounded-md border border-zinc-200 object-cover dark:border-zinc-800"
-          />
-          {onRemove && (
-            <Button variant="ghost" aria-label={`Remove ${image.name}`} onClick={() => onRemove(i)}>
-              Remove
-            </Button>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 export function PlaygroundPage() {
   const app = useApp();
@@ -140,6 +70,9 @@ export function PlaygroundPage() {
   const [code, setCode] = useState<{ kind: CodeKind; text: string } | null>(null);
   const [chatId, setChatId] = useState<string>(() => crypto.randomUUID());
   const abort = useRef<AbortController | null>(null);
+  const [mode, setMode] = useState<'chat' | 'compare'>('chat');
+  /** A compare opened from the history. */
+  const [opened, setOpened] = useState<SavedChat | null>(null);
 
   const pairingQuery = useQuery({
     queryKey: ['gateway-pairing', app.keys?.userId],
@@ -280,6 +213,8 @@ export function PlaygroundPage() {
   };
 
   const open = (chat: SavedChat) => {
+    setMode(chat.compare ? 'compare' : 'chat');
+    setOpened(chat.compare ? chat : null);
     setChatId(chat.id);
     setConnectionId(chat.connectionId);
     setModel(chat.model);
@@ -319,44 +254,59 @@ export function PlaygroundPage() {
       ) : (
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="flex flex-col gap-4">
-            <Panel title="Model">
-              <div className="flex flex-wrap gap-4">
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="pg-connection" className="text-sm font-medium">
-                    Connection
-                  </label>
-                  <select
-                    id="pg-connection"
-                    value={source?.id ?? ''}
-                    onChange={(e) => setConnectionId(e.target.value)}
-                    className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-                  >
-                    {sources.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
+            <fieldset className="flex gap-2">
+              <legend className="sr-only">Playground mode</legend>
+              {(['chat', 'compare'] as const).map((m) => (
+                <Button
+                  key={m}
+                  variant={mode === m ? 'primary' : 'secondary'}
+                  aria-pressed={mode === m}
+                  onClick={() => setMode(m)}
+                >
+                  {m === 'chat' ? 'Chat' : 'Compare'}
+                </Button>
+              ))}
+            </fieldset>
+            <Panel title={mode === 'chat' ? 'Model' : 'Settings'}>
+              {mode === 'chat' && (
+                <div className="flex flex-wrap gap-4">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="pg-connection" className="text-sm font-medium">
+                      Connection
+                    </label>
+                    <select
+                      id="pg-connection"
+                      value={source?.id ?? ''}
+                      onChange={(e) => setConnectionId(e.target.value)}
+                      className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                    >
+                      {sources.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="pg-model" className="text-sm font-medium">
+                      Model
+                    </label>
+                    <select
+                      id="pg-model"
+                      value={modelId}
+                      onChange={(e) => setModel(e.target.value)}
+                      className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                    >
+                      {source?.models.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.id}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="pg-model" className="text-sm font-medium">
-                    Model
-                  </label>
-                  <select
-                    id="pg-model"
-                    value={modelId}
-                    onChange={(e) => setModel(e.target.value)}
-                    className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-                  >
-                    {source?.models.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.id}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              {source?.id === GATEWAY && viaGateway.error && (
+              )}
+              {(mode === 'compare' || source?.id === GATEWAY) && viaGateway.error && (
                 <Notice tone="error">{viaGateway.error.message}</Notice>
               )}
               <div className="flex flex-col gap-1">
@@ -399,100 +349,115 @@ export function PlaygroundPage() {
               </div>
             </Panel>
 
-            <ol className="flex flex-col gap-3" aria-label="Conversation" aria-live="polite">
-              {turns.map((turn, i) => (
-                <TurnView key={`${chatId}-${i}`} turn={turn} />
-              ))}
-              {live && <TurnView turn={live} />}
-            </ol>
+            {mode === 'compare' ? (
+              <ComparePanel
+                sources={sources}
+                settings={current}
+                keys={app.keys}
+                opened={opened}
+                onSaved={() => void queryClient.invalidateQueries({ queryKey: ['playground-history'] })}
+                onGatewayError={() => void queryClient.invalidateQueries({ queryKey: ['gateway-models'] })}
+              />
+            ) : (
+              <>
+                <ol className="flex flex-col gap-3" aria-label="Conversation" aria-live="polite">
+                  {turns.map((turn, i) => (
+                    <TurnView key={`${chatId}-${i}`} turn={turn} />
+                  ))}
+                  {live && <TurnView turn={live} />}
+                </ol>
 
-            <form
-              className="flex flex-col gap-2"
-              onSubmit={send}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={onDrop}
-            >
-              <label htmlFor="pg-message" className="text-sm font-medium">
-                Message
-              </label>
-              <textarea
-                id="pg-message"
-                rows={3}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onPaste={(e) => {
-                  const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
-                  if (files.length === 0) return;
-                  e.preventDefault();
-                  void attach(files);
-                }}
-                className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-              />
-              <input
-                ref={picker}
-                type="file"
-                accept={IMAGE_TYPES.join(',')}
-                multiple
-                aria-label="Attach images"
-                className="sr-only"
-                onChange={(e) => {
-                  void attach([...(e.target.files ?? [])]);
-                  e.target.value = '';
-                }}
-              />
-              {images.length > 0 && (
-                <Thumbnails
-                  images={images}
-                  label="Attached images"
-                  onRemove={(i) => setImages(images.filter((_, j) => j !== i))}
-                />
-              )}
-              {attachError && <Notice tone="error">{attachError}</Notice>}
-              {images.length > 0 && !seesImages && (
-                <Notice tone="error">
-                  {modelId} can't take images: remove them, or pick a model with image input.
-                </Notice>
-              )}
-              <div className="flex flex-wrap gap-2">
-                {live ? (
-                  <Button variant="danger" onClick={() => abort.current?.abort()}>
-                    Stop
-                  </Button>
-                ) : (
-                  <Button
-                    type="submit"
-                    disabled={(!draft.trim() && images.length === 0) || (images.length > 0 && !seesImages)}
-                  >
-                    Send
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  onClick={() => picker.current?.click()}
-                  title={seesImages ? 'Pick, paste or drop images' : `${modelId} can't take images`}
+                <form
+                  className="flex flex-col gap-2"
+                  onSubmit={send}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={onDrop}
                 >
-                  Attach image
-                </Button>
-                <Button variant="ghost" onClick={fresh}>
-                  New chat
-                </Button>
-                {(['curl', 'javascript', 'python'] as const).map((kind) => (
-                  <Button key={kind} variant="secondary" onClick={() => void showCode(kind)}>
-                    Copy as {kind === 'curl' ? 'curl' : kind === 'javascript' ? 'JavaScript' : 'Python'}
-                  </Button>
-                ))}
-              </div>
-            </form>
-            {code && (
-              <figure
-                aria-label="Request as code"
-                className="overflow-x-auto rounded-md bg-zinc-100 dark:bg-zinc-800"
-              >
-                <figcaption className="px-3 pt-2 text-xs text-zinc-600 dark:text-zinc-400">
-                  {code.kind} (copied). Set CODEFREE_API_KEY to your key first.
-                </figcaption>
-                <pre className="p-3 font-mono text-sm">{code.text}</pre>
-              </figure>
+                  <label htmlFor="pg-message" className="text-sm font-medium">
+                    Message
+                  </label>
+                  <textarea
+                    id="pg-message"
+                    rows={3}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onPaste={(e) => {
+                      const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
+                      if (files.length === 0) return;
+                      e.preventDefault();
+                      void attach(files);
+                    }}
+                    className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                  <input
+                    ref={picker}
+                    type="file"
+                    accept={IMAGE_TYPES.join(',')}
+                    multiple
+                    aria-label="Attach images"
+                    className="sr-only"
+                    onChange={(e) => {
+                      void attach([...(e.target.files ?? [])]);
+                      e.target.value = '';
+                    }}
+                  />
+                  {images.length > 0 && (
+                    <Thumbnails
+                      images={images}
+                      label="Attached images"
+                      onRemove={(i) => setImages(images.filter((_, j) => j !== i))}
+                    />
+                  )}
+                  {attachError && <Notice tone="error">{attachError}</Notice>}
+                  {images.length > 0 && !seesImages && (
+                    <Notice tone="error">
+                      {modelId} can't take images: remove them, or pick a model with image input.
+                    </Notice>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {live ? (
+                      <Button variant="danger" onClick={() => abort.current?.abort()}>
+                        Stop
+                      </Button>
+                    ) : (
+                      <Button
+                        type="submit"
+                        disabled={
+                          (!draft.trim() && images.length === 0) || (images.length > 0 && !seesImages)
+                        }
+                      >
+                        Send
+                      </Button>
+                    )}
+                    <Button
+                      variant="secondary"
+                      onClick={() => picker.current?.click()}
+                      title={seesImages ? 'Pick, paste or drop images' : `${modelId} can't take images`}
+                    >
+                      Attach image
+                    </Button>
+                    <Button variant="ghost" onClick={fresh}>
+                      New chat
+                    </Button>
+                    {(['curl', 'javascript', 'python'] as const).map((kind) => (
+                      <Button key={kind} variant="secondary" onClick={() => void showCode(kind)}>
+                        Copy as {kind === 'curl' ? 'curl' : kind === 'javascript' ? 'JavaScript' : 'Python'}
+                      </Button>
+                    ))}
+                  </div>
+                </form>
+                {code && (
+                  <figure
+                    aria-label="Request as code"
+                    className="overflow-x-auto rounded-md bg-zinc-100 dark:bg-zinc-800"
+                  >
+                    <figcaption className="px-3 pt-2 text-xs text-zinc-600 dark:text-zinc-400">
+                      {code.kind} (copied). Set CODEFREE_API_KEY to your key first.
+                    </figcaption>
+                    <pre className="p-3 font-mono text-sm">{code.text}</pre>
+                  </figure>
+                )}
+              </>
             )}
           </div>
 
@@ -508,7 +473,7 @@ export function PlaygroundPage() {
                         className="truncate text-left text-sm underline"
                         onClick={() => open(chat)}
                       >
-                        {chat.title}
+                        {chat.compare ? `Compare: ${chat.title}` : chat.title}
                       </button>
                       <Button
                         variant="ghost"

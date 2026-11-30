@@ -50,7 +50,7 @@ The web app is the account hub and the Playground, nothing more. The API Worker 
   - History in IndexedDB only.
 - **P2:** image attachments (see How it's built).
 - **P3:**
-  - Side-by-side compare.
+  - Side-by-side compare (`src/pages/playground-compare.tsx`): Chat or Compare at the top. One prompt goes to two or three models at once, each lane with its own connection, model, answer and stats; follow-ups go to every lane. The system prompt and parameters are shared. Text only: images stay in Chat. A compare is one history entry (`SavedChat.compare`, every lane), encrypted like a chat.
   - Routing through the local gateway after pairing (04-gateway, Pairing): the page shows a code, the user types it into `codefree gateway pair`, and the page gets a token that works only from its origin. A paired gateway is one more entry in the Connection list, "Local gateway (every connection)", with the gateway's model names (profiles such as `codefree/coding`), so providers that block browsers work too.
   - **Local Network Access (answers Q10):** Chrome and Edge ask before a public page reaches 127.0.0.1. Without the user's yes, the request is stopped in the browser and never reaches the gateway; with it, pairing and chat work. Checked in Edge 158 (`apps/web/test/gateway.test.ts` makes the page's address public with `--ip-address-space-overrides`). Current browsers send no private-network preflight. The Playground reads the permission: when it's denied, it says to allow local network access in the site's settings.
 - **How a request runs:**

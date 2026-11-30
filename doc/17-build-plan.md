@@ -499,7 +499,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - a prototype for Chrome's Local Network Access, closing Q10
 - **Done:** a browser test pairs, sends through the gateway, and is refused after the token is revoked; an unpaired origin gets nothing.
 
-### P3-10 [ ] Playground compare
+### P3-10 [x] Playground compare
 
 - **Read:** 07-clients (Playground).
 - **Make:** side-by-side compare: one prompt to two or three models at once, each with its stats; saved in the encrypted history.
