@@ -593,7 +593,7 @@ A public page for the registry, plugins that are data, and chats that move betwe
   - `codefree doctor` lists local manifests and any that no longer pass their schema
 - **Done:** tests add each kind and use it; a manifest that fails its schema or takes a known id is refused with the reason; a changed tool manifest asks for approval again; `doctor` reports a broken one.
 
-### P4-04 [ ] Registry site
+### P4-04 [x] Registry site
 
 - **Read:** 09-hosting (static assets, budget); 07-clients (UX rules); 04-gateway (manifest, catalog).
 - **Make:**

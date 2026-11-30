@@ -212,6 +212,17 @@ One binary per OS, for x64 and arm64.
 - **Smoke test:** `--smoke-test=<file>` starts hidden with a profile of its own, checks that the UI renders with the web CSP and the CLI answers, writes the result, and exits. `scripts/smoke.mjs` runs it on a packaged app and reads the fuses.
 - **Signing:** Windows builds, the app and its installer, are signed through SignPath once it approves the project (doc/09, Windows signing); until then they ship unsigned and SmartScreen warns. macOS builds are ad-hoc signed, which Apple silicon needs, and not notarized: the first start needs right-click, Open.
 
+## Registry site (`/registry/`, P4)
+
+A public page for every provider, tool and MCP server in `registry/` (`apps/web/src/registry-site.ts`). The web build writes it into `dist/registry/`, so deploy.yml ships it with the web app as static files: the Worker never runs for it, and it adds no requests (09-hosting).
+
+- **Index:** every entry by kind, with each provider's state, and how many passed the nightly probe in the shipped catalog. A filter shows once its script runs; without it, the whole list shows.
+- **Provider page:** the probe's result and date (or that it hasn't run, or that it's a local server or a user's own address), the API address, the key link, the free tier, whether the Playground can call it directly (CORS), its data policy and terms, the catalog's models, and `codefree providers add <id>`.
+- **Tool page:** what `codefree setup` changes in which file, or the fields it prints for a manual tool, and what `launch` runs.
+- **MCP page:** the command, source, license, the settings it reads, and the `codefree mcp add --from` line.
+- **Every page** links to its manifest on GitHub and to the issue forms.
+- **Rules:** every value is escaped; no inline script or style, so the web CSP applies as it is (Trusted Types included); the same accessibility checks as the app.
+
 ## UX rules
 
 1. A first answer within 2 minutes of sign-up.
