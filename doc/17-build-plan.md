@@ -308,7 +308,7 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - the undo journal on disk, byte for byte, including binary files
 - **Done:** tests cover symlink escapes, timeouts, cancel, and undo restoring files byte for byte.
 
-### P2-04 [ ] Agent loop
+### P2-04 [x] Agent loop
 
 - **Read:** 04-gateway (endpoints, profiles); 07-clients (engine).
 - **Make:**

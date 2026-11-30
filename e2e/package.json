@@ -12,6 +12,7 @@
     "gate:c": "vitest run gate-c"
   },
   "devDependencies": {
-    "@codefree/adapters": "workspace:*"
+    "@codefree/adapters": "workspace:*",
+    "@codefree/agent": "workspace:*"
   }
 }

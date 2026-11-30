@@ -12,6 +12,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
   },
+  "dependencies": {
+    "@codefree/gateway-core": "workspace:*"
+  },
   "peerDependencies": {
     "vitest": "*"
   },

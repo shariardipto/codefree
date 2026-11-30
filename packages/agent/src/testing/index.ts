@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// @codefree/agent/testing: the AgentEngine contract suite and the reference fake engine.
+// @codefree/agent/testing: the AgentEngine contract suite, the engine with a scripted model, and a scripted
+// OpenAI-compatible model to put behind the gateway or in place of it.
 export { agentEngineContract, type ContractWorld, type MakeWorld, runPrompt } from './contract.js';
-export { FakeEngine, type ScriptedTurn } from './fake-engine.js';
+export { FakeEngine, scriptedClient } from './fake-engine.js';
+export { type Script, type ScriptedTurn, scriptedModel } from './scripted-model.js';

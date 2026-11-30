@@ -2,6 +2,17 @@
 // @codefree/agent: the AgentEngine interface and Codefree's coding agent (doc/07-clients.md; ADR-015).
 // Runtime-neutral (R6): files and commands go through a Workspace the client provides (P2-03).
 
+export { CONTEXT_CHARS, Engine, type EngineOptions, MAX_TURNS, systemPrompt } from './engine.js';
+export {
+  type ChatMessage,
+  type ChatToolCall,
+  gatewayModel,
+  type ModelClient,
+  ModelError,
+  type ModelReply,
+  type ModelRequest,
+  type ToolSpec,
+} from './model.js';
 export { commandRisk, isSecretFile, PathError, workspacePath } from './safety.js';
 export {
   type Allowances,

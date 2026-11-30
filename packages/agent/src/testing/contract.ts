@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// The AgentEngine contract (doc/07-clients.md; Gate C3): what every engine must do, whatever drives it — the fake
-// here, the real engine (P2-04), and the CLI's `serve --stdio` bridge (P2-05). Engines are given scripted model
-// turns and a workspace of files, so the suite is deterministic and needs no model.
+// The AgentEngine contract (doc/07-clients.md; Gate C3): what every engine must do, whatever drives it — the
+// engine with a scripted model, the engine over the gateway's HTTP API, and the CLI's `serve --stdio` bridge (P2-05).
+// Engines are given scripted model turns and a workspace of files, so the suite is deterministic and needs no model.
 import { describe, expect, it } from 'vitest';
 import type { AgentEngine, AgentEvent, AgentMode, PermissionDecision, PermissionRequest } from '../types.js';
-import type { ScriptedTurn } from './fake-engine.js';
+import type { ScriptedTurn } from './scripted-model.js';
 
 export interface ContractWorld {
   engine: AgentEngine;
@@ -46,7 +46,8 @@ const command = (id: string, cmd: string): ScriptedTurn => ({
   tool_calls: [{ id, name: 'run_command', arguments: { command: cmd } }],
 });
 const finish: ScriptedTurn = { content: 'Done.' };
-const types = (events: AgentEvent[]) => events.map((e) => e.type);
+/** Event types in order. Usage events are informational and may come anywhere, so they're left out. */
+const types = (events: AgentEvent[]) => events.filter((e) => e.type !== 'usage').map((e) => e.type);
 
 export function agentEngineContract(name: string, makeWorld: MakeWorld): void {
   describe(`AgentEngine contract: ${name}`, () => {

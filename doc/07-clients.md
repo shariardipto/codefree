@@ -111,6 +111,11 @@ One binary per OS, for x64 and arm64.
   - `auto`: edits apply without asking. Commands rated `ask` still ask, and `never` commands are refused.
   - `plan`: no edits or commands.
 - **Undo all** puts back every file as it was before the session first touched it. Files the session created are removed.
+- **Model calls** go only to the local gateway (`gatewayModel` in `packages/agent/src/model.ts`): OpenAI Chat with tools, a local tool token, and loopback addresses only.
+  - If the gateway has no route with tool calling for the model, the session switches to text actions. The system prompt describes the tools, and calls to them are recovered from the model's text (`recoverToolCalls`, declared tools only).
+  - Plan mode offers only the read tools.
+- **Limits:** 50 model calls per prompt, then done (max_turns). The history has a budget of 200,000 characters. Past it, the oldest tool outputs are trimmed first, and the latest two are kept.
+- **Cancel** stops the model call and any running command (the whole process tree), answers an open permission, and ends with done (cancelled).
 - **The contract suite** (`@codefree/agent/testing`) pins all of this. Every engine and bridge must pass it (Gate C3).
 
 ## VS Code (apps/vscode, P2)
