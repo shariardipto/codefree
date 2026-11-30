@@ -74,6 +74,7 @@ describe('workflows', () => {
       'deploy.yml',
       'quota-watch.yml',
       'release.yml',
+      'tool-probe.yml',
       'uptime.yml',
     ]);
   });
@@ -85,6 +86,7 @@ describe('workflows', () => {
     expect(workflows['quota-watch.yml']?.permissions).toEqual({ contents: 'read', issues: 'write' });
     expect(workflows['catalog.yml']?.permissions).toEqual({ contents: 'write' });
     expect(workflows['release.yml']?.permissions).toEqual({ contents: 'read' });
+    expect(workflows['tool-probe.yml']?.permissions).toEqual({ contents: 'write' });
   });
 
   it('publishes a release only from a tag, and never on a dry run', () => {
@@ -103,6 +105,7 @@ describe('workflows', () => {
       contents: 'read',
       'id-token': 'write',
       attestations: 'write',
+      actions: 'read', // SignPath downloads the unsigned artifact
     });
   });
 

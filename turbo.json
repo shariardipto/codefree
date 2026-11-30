@@ -7,6 +7,7 @@
     },
     "typecheck": {},
     "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.github/workflows/**"],
       "outputs": []
     }
   },
