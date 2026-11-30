@@ -440,11 +440,11 @@ More providers that stay working, more places to use them: ACP editors, inline c
 - **Make:** about 35 more manifests, each with `terms_url` checked for clauses against third-party or browser clients (Q11).
 - **Done:** the registry tests pass and the probe passes for each new cloud provider.
 
-### P3-04b [ ] Catalog to 200+ providers
+### P3-04b [x] Catalog to 120 passing cloud providers (ADR-031)
 
-- **Read:** as P3-04a.
-- **Make:** enough manifests that 200 cloud providers pass the nightly probe (local servers aren't probed, so they don't count).
-- **Done:** a catalog build with probes counts 200 or more passing providers.
+- **Read:** as P3-04a; 14-decisions (ADR-031).
+- **Made:** 10 more manifests (160 in all), each probed live before it went in: 124 cloud providers pass (local servers and URLs with placeholders aren't probed, so they don't count). Gate D1.1 now reads the published catalog's probe results.
+- **Done:** a live run of the probe counts 124 passing cloud providers. D1.1 passes once catalog.yml publishes a catalog with probe results (it needs `CATALOG_SIGNING_KEY`).
 
 ### P3-05 [ ] Gateway `/v1/completions` (fill-in-the-middle)
 

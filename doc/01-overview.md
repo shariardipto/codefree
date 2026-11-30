@@ -20,7 +20,7 @@ Codefree lets users connect their own AI provider keys once and use them from an
 | --- | --- | --- |
 | G1 | Connect once | A key added on device A can be used on device B within 10 s |
 | G2 | Any tool | `setup` works for Claude Code, Codex, Cline, Continue and Aider, and `setup generic` for any other tool (MVP) |
-| G3 | Any provider | 60 providers at MVP, 200+ later. Any OpenAI-compatible URL. Ollama and LM Studio |
+| G3 | Any provider | 60 providers at MVP, 150+ in Phase 3, with a nightly probe that disables dead ones. Any OpenAI-compatible URL. Ollama and LM Studio |
 | G4 | Private | No plaintext keys, prompts or replies reach the servers |
 | G5 | Free | $0 hosting for about 6,600 daily users (about 1,000 at once) |
 | G6 | Works offline | CLI, IDE and agents keep working when the API is down or out of quota |

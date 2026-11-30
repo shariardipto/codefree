@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Gate D (doc/11-roadmap.md). A check stays `it.todo` until its task lands; never delete a check. Run it with
 // `pnpm gate:d`. Like the other gates, it never needs live keys: probes and providers are fixtures, and the checks
-// that need a person (ACP in real editors) say so.
+// that need a person (ACP in real editors) say so. D1.1 reads what the nightly probe found, from the catalog the
+// catalog job publishes (signed), so it never calls a provider itself.
+import { parseCatalog, verifyCatalog } from '@codefree/catalog';
+import { DEFAULT_ENDPOINTS } from '@codefree/shared';
 import { describe, expect, it } from 'vitest';
 import { runCheck } from '../lib/run.js';
 
@@ -10,7 +13,31 @@ const vitest = (pkg: string, args: string[]) =>
   runCheck('pnpm', ['--filter', pkg, 'exec', 'vitest', 'run', ...args]);
 
 describe('Gate D', () => {
-  it.todo('D1.1 200 cloud providers pass the nightly probe (P3-02, P3-04a, P3-04b)');
+  it('D1.1 at least 120 cloud providers pass the nightly probe, and every other one is disabled (P3-02, P3-04a, P3-04b; ADR-031)', async () => {
+    const url = DEFAULT_ENDPOINTS.catalog_mirror;
+    const [body, sig] = await Promise.all([fetch(url), fetch(`${url}.sig`)]);
+    expect(
+      body.ok && sig.ok,
+      `No published catalog at ${url}: run catalog.yml (it needs CATALOG_SIGNING_KEY).`,
+    ).toBe(true);
+    const text = await body.text();
+    expect(
+      await verifyCatalog(text, (await sig.text()).trim()),
+      'The published catalog failed its signature check.',
+    ).toBe(true);
+    const catalog = parseCatalog(text);
+    const cloud = (catalog?.providers ?? []).filter((p) => !p.local && !p.base_url.includes('{'));
+    const unprobed = cloud.filter((p) => !p.probe).map((p) => p.id);
+    expect(
+      unprobed,
+      'Providers the published catalog has no probe result for: run catalog.yml with --probe.',
+    ).toEqual([]);
+    const passing = cloud.filter((p) => p.probe?.ok).length;
+    expect(
+      passing,
+      `${passing} cloud providers pass the nightly probe; Gate D1.1 needs 120.`,
+    ).toBeGreaterThanOrEqual(120);
+  });
   it(
     'D1.2 a provider that fails the probe is disabled within 24 h, and clients skip it (P3-02, P3-03)',
     () => {

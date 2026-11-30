@@ -173,6 +173,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "assemblyai-llm",
+    "name": "AssemblyAI LLM Gateway",
+    "protocol": "openai-chat",
+    "baseUrl": "https://llm-gateway.assemblyai.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://www.assemblyai.com/dashboard",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "atlascloud",
     "name": "Atlas Cloud",
     "protocol": "openai-chat",
@@ -298,6 +312,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://console.byteplus.com/ark",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "bytez",
+    "name": "Bytez",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.bytez.com/models/v2/openai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://bytez.com/api",
     "quirks": [],
     "status": "unverified"
   },
@@ -554,6 +582,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "exa",
+    "name": "Exa",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.exa.ai",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://dashboard.exa.ai/api-keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "exo",
     "name": "exo (local)",
     "protocol": "openai-chat",
@@ -747,6 +789,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "huawei-maas",
+    "name": "Huawei Cloud ModelArts MaaS",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.modelarts-maas.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.huaweicloud.com/modelarts",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "huggingface",
     "name": "Hugging Face Inference Providers",
     "protocol": "openai-chat",
@@ -899,6 +955,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "jina-deepsearch",
+    "name": "Jina DeepSearch",
+    "protocol": "openai-chat",
+    "baseUrl": "https://deepsearch.jina.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://jina.ai/api-dashboard",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "jina",
     "name": "Jina AI",
     "protocol": "openai-chat",
@@ -949,6 +1019,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "none"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "lightning",
+    "name": "Lightning AI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://lightning.ai/api/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://lightning.ai",
     "quirks": [],
     "status": "unverified"
   },
@@ -1412,6 +1496,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "openai-eu",
+    "name": "OpenAI (EU data residency)",
+    "protocol": "openai-responses",
+    "baseUrl": "https://eu.api.openai.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://platform.openai.com/api-keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "openai",
     "name": "OpenAI",
     "protocol": "openai-responses",
@@ -1436,6 +1534,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://openrouter.ai/keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "orq",
+    "name": "Orq.ai",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.orq.ai/v2/proxy",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://my.orq.ai",
     "quirks": [],
     "status": "unverified"
   },
@@ -1744,6 +1856,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "sophnet",
+    "name": "SophNet",
+    "protocol": "openai-chat",
+    "baseUrl": "https://www.sophnet.com/api/open-apis/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://www.sophnet.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "stackit",
     "name": "STACKIT AI Model Serving",
     "protocol": "openai-chat",
@@ -1876,6 +2002,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "none"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "ucloud-modelverse",
+    "name": "UCloud ModelVerse",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.modelverse.cn/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.ucloud.cn/modelverse",
     "quirks": [],
     "status": "unverified"
   },

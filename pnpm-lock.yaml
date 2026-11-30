@@ -445,6 +445,12 @@ importers:
       '@codefree/agent':
         specifier: workspace:*
         version: link:../packages/agent
+      '@codefree/catalog':
+        specifier: workspace:*
+        version: link:../packages/catalog
+      '@codefree/shared':
+        specifier: workspace:*
+        version: link:../packages/shared
 
   ops:
     dependencies:

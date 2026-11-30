@@ -14,6 +14,8 @@
   },
   "devDependencies": {
     "@codefree/adapters": "workspace:*",
-    "@codefree/agent": "workspace:*"
+    "@codefree/agent": "workspace:*",
+    "@codefree/catalog": "workspace:*",
+    "@codefree/shared": "workspace:*"
   }
 }

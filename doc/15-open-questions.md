@@ -9,14 +9,13 @@ Resolve each question in the phase listed. Move the answer into the doc it belon
 | Q6 | Which providers allow CORS, and which headers do they need? | The probe is built (04-gateway.md, the browser field) and records answers in the manifests nightly. Closes after the first runs, once the Playground's provider list has been reviewed | 1 |
 | Q9 | Will SignPath approve us? | Apply after the first release | 2 |
 | Q10 | Does Chrome's Local Network Access block the Playground from reaching 127.0.0.1? | Build a prototype | 3 |
-| Q11 | Do any provider terms forbid third-party or browser clients? | Check `terms_url` in each manifest | 1 |
+| Q11 | Do any provider terms forbid third-party or browser clients? | Check `terms_url` in each manifest. First the relay and reseller APIs, whose sourcing is unverified (ADR-031): `dmxapi`, `ohmygpt`, `chatanywhere`, `deepbricks`, `electronhub`, `cometapi`, `aihubmix`, `302ai`. Then the manifests added in P2-10, P3-04a and P3-04b, which have only key URLs | 1 |
 
 ## Risks and mitigations
 
 | Risk | Mitigation |
 | --- | --- |
 | Cloudflare shrinks the Free plan | The Docker build and discovery (16-operations.md). quota-watch |
-| Gate D1 needs 200 cloud providers that pass the probe; 114 pass today (150 manifests, with local servers and URLs with placeholders) | P3-04a/b add manifests from regional clouds and gateways too. If 200 reachable OpenAI-compatible providers don't exist, ask the maintainer to change the gate rather than count dead ones |
 | The daily limit is reached | Budget rules plus the CI test, alerts at 70%, local-first clients |
 | Quota abuse | Rate limits, quotas, `blocked_at` |
 | A user loses both the passphrase and the recovery key | Warnings at setup, recovery-key confirmation, passphrase change from an unlocked device |

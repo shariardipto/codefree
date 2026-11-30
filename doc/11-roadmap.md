@@ -73,7 +73,7 @@ There are no dates. Phase N+1 starts once gate N passes. A gate is an automated 
 
 ## Phase 3: Hub at scale
 
-- **Catalog:** 200+ providers, with nightly probes and auto-disable.
+- **Catalog:** 150+ providers, at least 120 of them cloud APIs that pass the nightly probe, with auto-disable (ADR-031).
 - **Clients:** `codefree acp`, inline completions, the desktop app.
 - **Playground:** routing through the gateway, and compare.
 - **Media endpoints.**
@@ -81,7 +81,7 @@ There are no dates. Phase N+1 starts once gate N passes. A gate is an automated 
 
 **Gate D**
 
-1. 200 providers pass the probes, and a failing one is disabled within 24 h.
+1. At least 120 cloud providers pass the nightly probe, and every other listed one is disabled by it; a failing one is disabled within 24 h (ADR-031).
 2. ACP works in Zed and in one JetBrains IDE.
 3. The desktop app runs on Windows, macOS and Linux.
 4. At least 30% headroom remains on every free limit.
