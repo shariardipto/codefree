@@ -28,7 +28,10 @@ jobs:
       - run: pnpm --filter @codefree/crypto exec playwright install --with-deps chromium
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # The desktop app's tests start Electron: it needs a display, and Ubuntu 24.04 limits the user namespaces its
+      # sandbox uses. Lifting that limit keeps the sandbox on (no --no-sandbox).
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: xvfb-run -a pnpm test
       - run: pnpm --filter @codefree/crypto test:bun
       - run: pnpm --filter @codefree/db test:bun
 

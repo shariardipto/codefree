@@ -4,20 +4,12 @@
 // static assets apply on the Worker; this server reads the same file, so both hosts send the same policy.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { webSecurityHeaders } from '@codefree/shared';
+import { parseHeadersFile, webSecurityHeaders } from '@codefree/shared';
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { Hono } from 'hono';
 import type { AppEnv } from './http.js';
 
-/** Parses a `_headers` file as the web build writes it: one `/*` block of `  name: value` lines. */
-export function parseHeadersFile(text: string): Record<string, string> {
-  const headers: Record<string, string> = {};
-  for (const line of text.split(/\r?\n/)) {
-    const match = /^\s+([A-Za-z0-9-]+):\s*(.+)$/.exec(line);
-    if (match) headers[(match[1] as string).toLowerCase()] = (match[2] as string).trim();
-  }
-  return headers;
-}
+export { parseHeadersFile };
 
 /** Serves `webDir` (a built apps/web) after the API routes, with the SPA fallback to index.html. */
 export function mountWeb(app: Hono<AppEnv>, webDir: string): void {

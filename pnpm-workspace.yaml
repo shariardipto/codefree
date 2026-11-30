@@ -8,8 +8,10 @@ packages:
 # Supply-chain guard: only install versions published at least 1 day ago (minutes).
 minimumReleaseAge: 1440
 
-# Dependencies allowed to run install scripts (everything else is blocked).
+# Dependencies allowed to run install scripts (true), or explicitly not (false); pnpm fails on any left undecided.
 allowBuilds:
+  "@vscode/vsce-sign": false
   esbuild: true
   workerd: true
   better-sqlite3: true
+  electron: true

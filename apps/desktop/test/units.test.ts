@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: Apache-2.0
+// The desktop app's parts that run without Electron: the app:// file server, the security helpers and the sidecar.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, describe, expect, it } from 'vitest';
+import {
+  ALLOWED_PERMISSIONS,
+  appHandler,
+  cliVersion,
+  externalUrl,
+  findCli,
+  isAppUrl,
+  runCli,
+  securityHeaders,
+  webPreferences,
+} from '../src/index.js';
+
+const FAKE_CLI = fileURLToPath(new URL('./support/fake-cli.mjs', import.meta.url));
+const root = mkdtempSync(join(tmpdir(), 'codefree-desktop-'));
+const web = join(root, 'web');
+mkdirSync(join(web, 'assets'), { recursive: true });
+writeFileSync(join(web, 'index.html'), '<!doctype html><title>Codefree</title>');
+writeFileSync(join(web, 'assets', 'app.js'), 'console.log(1)');
+writeFileSync(join(web, 'assets', 'argon2.wasm'), new Uint8Array([0, 97, 115, 109]));
+writeFileSync(
+  join(web, '_headers'),
+  "/*\n  content-security-policy: default-src 'self'\n  x-content-type-options: nosniff\n",
+);
+writeFileSync(join(root, 'secret.txt'), 'outside the web folder');
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+describe('app:// file server', () => {
+  const api: string[] = [];
+  const handler = appHandler(web, { 'content-security-policy': "default-src 'self'" }, async (request) => {
+    api.push(new URL(request.url).pathname);
+    return Response.json({}, { status: 401 });
+  });
+  const get = (path: string, method = 'GET') => handler(new Request(`app://codefree${path}`, { method }));
+
+  it('serves the built files with their types and the security headers', async () => {
+    const page = await get('/');
+    expect(page.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(page.headers.get('content-security-policy')).toBe("default-src 'self'");
+    expect(await page.text()).toContain('<title>Codefree</title>');
+    expect((await get('/assets/app.js')).headers.get('content-type')).toMatch(/^text\/javascript/);
+    expect((await get('/assets/argon2.wasm')).headers.get('content-type')).toBe('application/wasm');
+  });
+
+  it("answers the app's pages with index.html, and a missing file with 404, never HTML", async () => {
+    expect(await (await get('/playground')).text()).toContain('<title>Codefree</title>');
+    expect((await get('/assets/missing.js')).status).toBe(404);
+  });
+
+  it('keeps every path inside the web folder', async () => {
+    for (const path of [
+      '/../secret.txt',
+      '/%2e%2e/secret.txt',
+      '/..%2fsecret.txt',
+      '/..%5csecret.txt',
+      '/_headers',
+    ])
+      expect((await get(path)).status, path).toBe(404);
+    expect((await handler(new Request('app://elsewhere/'))).status).toBe(404);
+    expect((await get('/', 'POST')).status).toBe(405);
+  });
+
+  it('sends /api/* to the API handler', async () => {
+    expect((await get('/api/v1/bootstrap?since=0')).status).toBe(401);
+    expect(api).toEqual(['/api/v1/bootstrap']);
+  });
+
+  it("reads the build's _headers, and falls back to the default policy", async () => {
+    expect(await securityHeaders(web)).toEqual({
+      'content-security-policy': "default-src 'self'",
+      'x-content-type-options': 'nosniff',
+    });
+    expect((await securityHeaders(join(root, 'none')))['content-security-policy']).toContain(
+      "default-src 'self'",
+    );
+  });
+});
+
+describe('security settings', () => {
+  it('isolates and sandboxes the renderer, with no Node', () => {
+    expect(webPreferences('/app/preload.cjs')).toMatchObject({
+      preload: '/app/preload.cjs',
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      nodeIntegrationInWorker: false,
+      nodeIntegrationInSubFrames: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
+    });
+    expect([...ALLOWED_PERMISSIONS]).toEqual(['clipboard-sanitized-write']);
+  });
+
+  it('knows its own pages, and opens only https links outside', () => {
+    expect(isAppUrl('app://codefree/playground')).toBe(true);
+    for (const url of ['app://other/', 'https://codefree.example/', 'file:///C:/', '', null, 'not a url'])
+      expect(isAppUrl(url)).toBe(false);
+    expect(externalUrl('https://example.com/docs')).toBe('https://example.com/docs');
+    for (const url of [
+      'http://example.com/',
+      'file:///etc/passwd',
+      'javascript:alert(1)',
+      'https://u:p@example.com/',
+    ])
+      expect(externalUrl(url)).toBeNull();
+  });
+});
+
+describe('the CLI sidecar', () => {
+  it('runs the CLI from the override, the app, or PATH', () => {
+    expect(findCli({ CODEFREE_DESKTOP_CLI: '["node","cli.mjs"]' }, undefined, 'linux')).toEqual({
+      command: 'node',
+      args: ['cli.mjs'],
+    });
+    expect(() => findCli({ CODEFREE_DESKTOP_CLI: '"codefree"' }, undefined, 'linux')).toThrow(/JSON array/);
+    const resources = join(root, 'resources');
+    mkdirSync(join(resources, 'bin'), { recursive: true });
+    writeFileSync(join(resources, 'bin', 'codefree.exe'), '');
+    expect(findCli({}, resources, 'win32')).toEqual({
+      command: join(resources, 'bin', 'codefree.exe'),
+      args: [],
+    });
+    expect(findCli({}, resources, 'linux')).toEqual({ command: 'codefree', args: [] });
+  });
+
+  it('asks the CLI its version, without a shell, and copes when it is missing', async () => {
+    const cli = { command: process.execPath, args: [FAKE_CLI] };
+    expect(await cliVersion(cli)).toBe('9.9.9-test');
+    expect((await runCli(cli, ['nope'])).code).toBe(2);
+    expect(await cliVersion({ command: join(root, 'no-such-cli'), args: [] })).toBeNull();
+  });
+});

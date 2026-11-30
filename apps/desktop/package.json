@@ -1,6 +1,6 @@
 {
   "name": "@codefree/desktop",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -9,6 +9,17 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && electron ."
+  },
+  "main": "dist/main.cjs",
+  "devDependencies": {
+    "@codefree/shared": "workspace:*",
+    "@codefree/web": "workspace:*",
+    "electron": "45.5.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.65.1",
+    "vite": "8.4.0"
   }
 }

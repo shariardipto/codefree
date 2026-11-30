@@ -1,3 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// @codefree/desktop: Electron desktop app. Phase 3.
-export {};
+// @codefree/desktop: the Electron app (doc/07-clients.md, desktop). The main process is src/main.ts; these are its
+// parts that run without Electron, for tests and tools.
+export { appHandler, securityHeaders } from './protocol.js';
+export {
+  ALLOWED_PERMISSIONS,
+  APP_HOST,
+  APP_ORIGIN,
+  APP_SCHEME,
+  externalUrl,
+  isAppUrl,
+  webPreferences,
+} from './security.js';
+export { type Cli, type CliResult, cliVersion, type DesktopStatus, findCli, runCli } from './sidecar.js';

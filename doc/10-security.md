@@ -36,6 +36,15 @@ The server knows nothing, the gateway is local, and the web app is locked down. 
 
 - **Banned:** inline scripts, eval, and third-party scripts, fonts, analytics or CDNs.
 
+## Desktop app (Electron; `apps/desktop/src/security.ts`, `main.ts`; ADR-033)
+
+- **Renderer:** context isolation, the OS sandbox (`app.enableSandbox()`), no Node in pages, workers or frames, web security on, no insecure content, no `<webview>`.
+- **Content:** only the app's own pages, from `app://codefree` (a standard, secure scheme). Every response carries the web CSP from the build's `_headers`, so no remote script or connection is allowed beyond the web's.
+- **Navigation:** pages can't navigate or redirect away from `app://codefree`. `window.open` never opens a window: https links (without credentials) open in the user's browser, anything else is dropped.
+- **Permissions:** only `clipboard-sanitized-write`, and only for the app's pages. Everything else is denied.
+- **Preload:** one function, `status()`, over one IPC channel, which answers only the app's own frames.
+- **Tests:** `apps/desktop/test/app.test.ts` starts the app and checks each of these on the live window.
+
 ## VS Code webview CSP
 
 `default-src 'none'; script-src 'nonce-<new each render>'; style-src <webview>; img-src <webview>; font-src <webview>; connect-src 'none'; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types 'none'`

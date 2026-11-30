@@ -61,6 +61,17 @@ export function webSecurityHeaders(options: WebHeadersOptions = {}): Record<stri
   };
 }
 
+/** Parses a `_headers` file as the web build writes it: one `/*` block of `  name: value` lines. The Docker
+ * server and the desktop app read it, so every host sends the policy the build wrote. */
+export function parseHeadersFile(text: string): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const line of text.split(/\r?\n/)) {
+    const match = /^\s+([A-Za-z0-9-]+):\s*(.+)$/.exec(line);
+    if (match) headers[(match[1] as string).toLowerCase()] = (match[2] as string).trim();
+  }
+  return headers;
+}
+
 /** The same headers as a Cloudflare static-assets `_headers` file, for every path. */
 export function webHeadersFile(options: WebHeadersOptions = {}): string {
   const lines = Object.entries(webSecurityHeaders(options)).map(([name, value]) => `  ${name}: ${value}`);

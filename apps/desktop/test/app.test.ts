@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: Apache-2.0
+// The desktop app running (doc/07-clients.md, desktop; doc/10-security.md): Playwright starts the built app with
+// its window hidden, the web UI loads from app://codefree, the page reaches the CLI sidecar through the preload, and
+// the security settings hold on the live window. Linux needs a display (CI runs the tests under xvfb).
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { type ElectronApplication, _electron as electron, type Page } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+// No trailing separator: on Windows a trailing backslash would escape the argument's closing quote.
+const APP_DIR = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const FAKE_CLI = fileURLToPath(new URL('./support/fake-cli.mjs', import.meta.url));
+const ELECTRON = createRequire(import.meta.url)('electron') as string;
+const noDisplay = process.platform === 'linux' && !process.env.DISPLAY;
+
+let app: ElectronApplication;
+let page: Page;
+
+declare global {
+  interface Window {
+    codefreeDesktop?: { status(): Promise<unknown> };
+  }
+}
+
+describe.skipIf(noDisplay)('the desktop app', () => {
+  beforeAll(async () => {
+    execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/build.mjs', import.meta.url))], {
+      stdio: 'inherit',
+    });
+    const env = { ...process.env } as Record<string, string>;
+    delete env.ELECTRON_RUN_AS_NODE;
+    app = await electron.launch({
+      executablePath: ELECTRON,
+      args: [APP_DIR],
+      env: {
+        ...env,
+        CODEFREE_DESKTOP_HIDDEN: '1',
+        CODEFREE_DESKTOP_CLI: JSON.stringify([process.execPath, FAKE_CLI]),
+      },
+    });
+    page = await app.firstWindow();
+    // Links the user opens go to their browser: recorded here instead.
+    await app.evaluate(({ shell }) => {
+      const opened: string[] = [];
+      (globalThis as { opened?: string[] }).opened = opened;
+      shell.openExternal = async (url: string) => {
+        opened.push(url);
+      };
+    });
+  }, 240_000);
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it('loads the web UI from app://codefree, signed out until the CLI signs in', async () => {
+    await page.getByRole('button', { name: 'Continue with GitHub' }).waitFor();
+    expect(page.url()).toBe('app://codefree/');
+    const csp = await page.evaluate(async () => (await fetch('/')).headers.get('content-security-policy'));
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("connect-src 'self' http://127.0.0.1:*");
+  });
+
+  it('reaches the CLI sidecar through the preload, and nothing else', async () => {
+    expect(await page.evaluate(() => window.codefreeDesktop?.status())).toEqual({
+      app: '0.1.0',
+      cli: { version: '9.9.9-test' },
+    });
+    expect(
+      await page.evaluate(() => [
+        typeof (globalThis as { require?: unknown }).require,
+        typeof (globalThis as { process?: unknown }).process,
+        Object.keys(window.codefreeDesktop ?? {}),
+      ]),
+    ).toEqual(['undefined', 'undefined', ['status']]);
+  });
+
+  it('runs the window isolated and sandboxed, with no Node', async () => {
+    // contextBridge refuses to work without context isolation, so a working bridge proves it is on; the page has
+    // no Node (above). Electron has no getter for the settings, so the rest is checked where it shows.
+    expect(await page.evaluate(() => typeof window.codefreeDesktop?.status)).toBe('function');
+    expect(
+      await page.evaluate(() => {
+        const view = document.createElement('webview');
+        document.body.append(view);
+        const works = typeof (view as unknown as { loadURL?: unknown }).loadURL === 'function';
+        view.remove();
+        return works;
+      }),
+    ).toBe(false);
+    // The renderer runs in the OS sandbox (Electron reports it on Windows and macOS).
+    const sandboxed = await app.evaluate(({ app: electronApp, BrowserWindow }) => {
+      const pid = BrowserWindow.getAllWindows()[0]?.webContents.getOSProcessId();
+      return electronApp.getAppMetrics().find((m) => m.pid === pid)?.sandboxed;
+    });
+    if (process.platform !== 'linux') expect(sandboxed).toBe(true);
+  });
+
+  it('loads no remote content, opens no windows, and grants no permissions', async () => {
+    expect(
+      await page.evaluate(() =>
+        fetch('https://example.com/').then(
+          () => 'loaded',
+          () => 'blocked',
+        ),
+      ),
+    ).toBe('blocked');
+
+    await page.evaluate(() => {
+      location.href = 'https://example.com/';
+    });
+    await page.waitForTimeout(500);
+    expect(page.url()).toBe('app://codefree/');
+
+    expect(await page.evaluate(() => window.open('https://example.com/docs') === null)).toBe(true);
+    expect(await page.evaluate(() => window.open('file:///etc/passwd') === null)).toBe(true);
+    expect(app.windows()).toHaveLength(1);
+    expect(await app.evaluate(() => (globalThis as { opened?: string[] }).opened)).toEqual([
+      'https://example.com/docs',
+    ]);
+
+    expect(
+      await page.evaluate(async () => (await navigator.permissions.query({ name: 'notifications' })).state),
+    ).toBe('denied');
+  });
+});

@@ -196,7 +196,11 @@ One binary per OS, for x64 and arm64.
 
 ## Desktop (apps/desktop, P3)
 
-- **What it is:** an Electron app with the web UI and the CLI built in.
+- **What it is:** an Electron app with the web UI and the CLI built in (`apps/desktop`).
+- **The window** shows the built web UI from `app://codefree`, served by the main process from the app's files (`src/protocol.ts`) with the web build's `_headers`, so it sends the same CSP as the web. Pages that aren't files get `index.html`; paths can't leave the web folder. `/api/*` goes to the main process: signed out for now, the CLI's session in P3-11b.
+- **The CLI** runs as a sidecar (`src/sidecar.ts`): the binary in the app's `resources/bin`, else `codefree` on PATH (`CODEFREE_DESKTOP_CLI`, a JSON array, overrides it for development and tests). No shell, `CI=true` so it never prompts, killed after 30 s.
+- **The preload** gives the page `window.codefreeDesktop.status()` (the app's and the CLI's versions) and nothing else.
+- **Build and run:** `pnpm --filter @codefree/desktop build` (main, preload and the web UI into `dist/`), then `pnpm --filter @codefree/desktop exec electron .`.
 - **Tray:** gateway, status, and a Playground that routes through the local gateway.
 - **Signing:** Windows builds are signed through SignPath. macOS builds are unsigned.
 
