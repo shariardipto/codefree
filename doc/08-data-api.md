@@ -54,9 +54,9 @@ Generate the Better Auth tables with its CLI, and keep them in the Drizzle schem
 | usage_log | One row per attempt: time, tool, provider, model, tokens, cost, latency, error class | Not synced |
 | catalog_cache | Catalog text as served, its signature and etag. Checked again on every read | Not synced |
 | chat, chat_message | CLI chat history | Not synced |
+| agent_session, agent_event | The coding agent's sessions (workspace, mode, model, state), with every event in order as JSON | Not synced |
 | playground_history | Web only (IndexedDB) | Not synced |
 
-The agent engine stores its sessions in the client SQLite database.
 
 ## Hosted API (apps/api)
 

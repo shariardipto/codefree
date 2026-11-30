@@ -7,7 +7,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { importVaultKey } from '@codefree/crypto';
-import { encryptItemData, type ItemKeys, keyHint } from '@codefree/sync';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLocalGateway, type LocalGateway } from '../src/gateway-runtime.js';
 import { ExitCode } from '../src/index.js';
@@ -29,52 +28,6 @@ const toGateway = (url: string, init: { headers: Record<string, string>; body: s
     headers: { host: new URL(url).host, ...init.headers },
     body: init.body,
   });
-
-/** What the web app does after vault setup: items in the shared format, encrypted here, pushed with its session. */
-async function addFromWeb(webToken: string, keys: ItemKeys) {
-  const connectionId = crypto.randomUUID();
-  const credentialId = crypto.randomUUID();
-  const profileId = crypto.randomUUID();
-  const now = Date.now();
-  const items = [
-    {
-      item_id: connectionId,
-      updated_at: now,
-      deleted: false,
-      ciphertext: await encryptItemData(keys, connectionId, 'connection', {
-        provider: 'groq',
-        label: 'Groq',
-        models: [{ id: 'qwen-coder', context_window: 131_072, tools: true }],
-      }),
-    },
-    {
-      item_id: credentialId,
-      updated_at: now,
-      deleted: false,
-      ciphertext: await encryptItemData(keys, credentialId, 'credential', {
-        connection_id: connectionId,
-        secret: GROQ_KEY,
-        hint: keyHint(GROQ_KEY),
-      }),
-    },
-    {
-      item_id: profileId,
-      updated_at: now,
-      deleted: false,
-      ciphertext: await encryptItemData(keys, profileId, 'profile', {
-        name: 'coding',
-        mode: 'pinned',
-        models: [{ model: 'qwen-coder', connection_id: connectionId }],
-      }),
-    },
-  ];
-  const res = await world.fetch(`${API}/api/v1/sync/push`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${webToken}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ items }),
-  });
-  expect(res.status).toBe(200);
-}
 
 /** Claude Code's request, built from the settings `setup claude-code` wrote. */
 async function claudeCodeAsks(device: Device, gateway: LocalGateway, model?: string) {
@@ -134,7 +87,7 @@ describe('Gate B', () => {
     await world.liveReady;
     webToken = await world.seedAccount('u-gate', 'gate@example.com');
     const vault = await world.createAccountVault('u-gate', webToken);
-    await addFromWeb(webToken, {
+    await world.addFromWeb(webToken, {
       key: await importVaultKey(vault.vaultKey),
       userId: 'u-gate',
       keyVersion: 1,

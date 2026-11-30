@@ -101,6 +101,21 @@ One binary per OS, for x64 and arm64.
 - **Passphrases:** a hidden prompt, `--passphrase-stdin`, or `CODEFREE_PASSPHRASE` in CI. Never in argv.
 - **New models:** take their facts from the signed catalog. A model it doesn't know is assumed to have 128k context and tool calling, and is marked as assumed (`models` shows which). `catalog [--refresh]` shows which catalog this machine trusts. With `--refresh` it fetches one now and updates assumed models it now knows. `doctor` checks the catalog too.
 
+**Agent commands** (apps/cli/src/commands/agent.ts):
+
+- **Where they run:** in `--cwd`, or the folder the command runs in. `--model` names the model; otherwise the `coding` profile is used, or the first profile. `--mode ask|auto|plan` (default `ask`).
+- **Model calls:** to the local gateway inside the same process, with a tool token that exists only for that run. No gateway server is needed.
+- **`code [task]`:** interactive. It runs tasks one after another in one session. Before each edit it shows the diff, and before each command it shows the command, then asks yes, always for this session, or no. At the end it offers Undo all.
+- **`run "<task>"`:** headless. It never asks: `--allow-edits` allows edits, and `--allow-commands safe|all` allows safe-rated commands or all commands. Everything else is denied.
+  - With `--json`, it writes one JSON object per line: a `session` line, then every AgentEvent, with an `answer` line after each permission.
+  - Exit codes: 0 when the task completes, 4 when it stops on a rate limit or quota, otherwise 1.
+- **`serve --stdio`:** JSON-RPC 2.0, one message per line (`packages/agent/src/rpc.ts`).
+  - The methods are the AgentEngine methods by name, with named params.
+  - While `prompt` runs, each event arrives as an `event` notification. The reply follows the `done` event.
+  - AgentError comes back as error -32000, with its code in `data.code`.
+  - `RpcEngine` is the client side, for editors.
+- **Sessions:** kept in `agent_session` and `agent_event`. A later run can list and read them, but it can't continue them or undo their changes: the undo journal lives in memory.
+
 **AgentEngine** is an interface covering sessions, prompts, the event stream and permission requests. Codefree implements it itself (P2), with the local gateway as its only provider.
 
 - **Types:** `packages/agent/src/types.ts`.

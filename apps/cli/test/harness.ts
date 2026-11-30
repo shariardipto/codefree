@@ -17,6 +17,7 @@ import { clientMigrationsDir } from '@codefree/db/node';
 import { NodeLiveHub } from '@codefree/platform/node';
 import { PROVIDERS } from '@codefree/registry';
 import { DISCOVERY_URL } from '@codefree/shared';
+import { encryptItemData, type ItemKeys, keyHint } from '@codefree/sync';
 import { serve } from '@hono/node-server';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
@@ -186,6 +187,52 @@ export function createWorld(options: { live?: boolean } = {}) {
     );
   }
 
+  /** What the web app does after vault setup (Groq, its key and a pinned `coding` profile): items in the shared format, encrypted here, pushed with its session. */
+  async function addFromWeb(webToken: string, keys: ItemKeys) {
+    const connectionId = crypto.randomUUID();
+    const credentialId = crypto.randomUUID();
+    const profileId = crypto.randomUUID();
+    const now = Date.now();
+    const items = [
+      {
+        item_id: connectionId,
+        updated_at: now,
+        deleted: false,
+        ciphertext: await encryptItemData(keys, connectionId, 'connection', {
+          provider: 'groq',
+          label: 'Groq',
+          models: [{ id: 'qwen-coder', context_window: 131_072, tools: true }],
+        }),
+      },
+      {
+        item_id: credentialId,
+        updated_at: now,
+        deleted: false,
+        ciphertext: await encryptItemData(keys, credentialId, 'credential', {
+          connection_id: connectionId,
+          secret: GROQ_KEY,
+          hint: keyHint(GROQ_KEY),
+        }),
+      },
+      {
+        item_id: profileId,
+        updated_at: now,
+        deleted: false,
+        ciphertext: await encryptItemData(keys, profileId, 'profile', {
+          name: 'coding',
+          mode: 'pinned',
+          models: [{ model: 'qwen-coder', connection_id: connectionId }],
+        }),
+      },
+    ];
+    const res = await worldFetch(`${API}/api/v1/sync/push`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${webToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ items }),
+    });
+    if (res.status !== 200) throw new Error(`push failed: ${res.status} ${await res.text()}`);
+  }
+
   let browsers = 0;
   function device(
     options: {
@@ -196,6 +243,8 @@ export function createWorld(options: { live?: boolean } = {}) {
       platform?: string;
       /** Answers requests to the local gateway (launch checks it is running). */
       gateway?: (request: Request) => Promise<Response>;
+      /** Answers Groq's chat completions instead of the echo fixture: a scripted model, for the agent. */
+      model?: typeof globalThis.fetch;
     } = {},
   ) {
     const io = new MemoryIo(options.answers ?? [], options.stdin ?? '', options.interactive ?? true);
@@ -210,8 +259,15 @@ export function createWorld(options: { live?: boolean } = {}) {
     const executed: Array<[string, string[]]> = [];
     const deviceFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const req = new Request(input, init);
-      if (new URL(req.url).hostname === '127.0.0.1') {
+      const url = new URL(req.url);
+      if (url.hostname === '127.0.0.1') {
         return options.gateway ? options.gateway(req) : Promise.reject(new TypeError('connection refused'));
+      }
+      if (options.model && url.hostname === 'api.groq.com' && url.pathname.endsWith('/chat/completions')) {
+        providerCalls.push(`${req.method} ${url.pathname}`);
+        if (req.headers.get('authorization') !== `Bearer ${GROQ_KEY}`)
+          return Response.json({ error: { message: 'Invalid API key' } }, { status: 401 });
+        return options.model(req);
       }
       return worldFetch(req);
     }) as typeof globalThis.fetch;
@@ -263,6 +319,7 @@ export function createWorld(options: { live?: boolean } = {}) {
     providerCalls,
     seedAccount,
     createAccountVault,
+    addFromWeb,
     device,
     close: () => {
       hub?.close();

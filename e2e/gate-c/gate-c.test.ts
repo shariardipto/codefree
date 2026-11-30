@@ -8,7 +8,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { complete, stream } from '@codefree/adapters';
 import { afterAll, describe, expect, it } from 'vitest';
+import { runCheck } from '../lib/run.js';
 import { type Script, scriptedModel } from '../lib/scripted-model.js';
+
+const MINUTES = 60_000;
+/** The CLI's end-to-end Gate C file, limited to some of its checks. */
+const cliGate = (pattern: string) =>
+  runCheck('pnpm', [
+    '--filter',
+    '@codefree/cli',
+    'exec',
+    'vitest',
+    'run',
+    'test/gate-c.test.ts',
+    '-t',
+    pattern,
+  ]);
 
 const here = new URL('.', import.meta.url);
 const script = JSON.parse(readFileSync(new URL('fixtures/fix-cart.json', here), 'utf8')) as Script;
@@ -28,8 +43,13 @@ const testsPass = (dir: string) =>
   spawnSync(process.execPath, ['--test'], { cwd: dir, encoding: 'utf8' }).status === 0;
 
 describe('Gate C', () => {
-  it.todo(
+  it(
     "C1.1 terminal: `codefree run --json` makes the sample repo's failing test pass with synced keys and a pinned profile (P2-04, P2-05)",
+    () => {
+      const r = cliGate('C1\\.1');
+      expect(r.code, r.tail).toBe(0);
+    },
+    5 * MINUTES,
   );
   it.todo('C1.2 VS Code: the same task succeeds from the extension (P2-06, P2-07)');
   it.todo('C2 VS Code shows the diff, and Undo all restores the files (P2-07)');

@@ -34,8 +34,20 @@ export interface EngineOptions {
   contextChars?: number;
   /** Start sessions with text actions, for models known to lack tool calling. */
   textActions?: boolean;
+  /** Where sessions and their events are kept (the CLI: its SQLite database). */
+  store?: SessionStore;
+  /** The model for sessions that don't name one. */
+  defaultModel?: string;
   now?: () => number;
   newId?: () => string;
+}
+
+/** Keeps sessions and their events. A session is saved when it starts and when its state or mode changes. */
+export interface SessionStore {
+  saveSession(info: SessionInfo): Promise<void>;
+  addEvent(sessionId: string, seq: number, event: AgentEvent): Promise<void>;
+  listSessions(): Promise<SessionInfo[]>;
+  getSession(id: string): Promise<{ info: SessionInfo; events: AgentEvent[] } | undefined>;
 }
 
 export const MAX_TURNS = 50;
@@ -169,7 +181,7 @@ export class Engine implements AgentEngine {
       title: options.title ?? 'New session',
       workspace: options.workspace,
       mode: options.mode ?? 'ask',
-      model: options.model ?? 'codefree/coding',
+      model: options.model ?? this.options.defaultModel ?? 'codefree/coding',
       state: 'idle',
       createdAt: at,
       updatedAt: at,
@@ -186,16 +198,22 @@ export class Engine implements AgentEngine {
       controller: new AbortController(),
       cancelled: false,
     });
+    await this.options.store?.saveSession({ ...info });
     return { ...info };
   }
 
   async listSessions(): Promise<SessionInfo[]> {
-    return [...this.sessions.values()].map((s) => ({ ...s.info }));
+    const live = [...this.sessions.values()].map((s) => ({ ...s.info }));
+    const stored = (await this.options.store?.listSessions()) ?? [];
+    const ids = new Set(live.map((s) => s.id));
+    return [...live, ...stored.filter((s) => !ids.has(s.id))];
   }
 
+  /** A session of this engine, or one from the store (read only: a stored session can't be prompted here). */
   async getSession(id: string) {
     const s = this.sessions.get(id);
-    return s ? { info: { ...s.info }, events: [...s.events] } : undefined;
+    if (s) return { info: { ...s.info }, events: [...s.events] };
+    return this.options.store?.getSession(id);
   }
 
   private session(id: string): Session {
@@ -205,7 +223,9 @@ export class Engine implements AgentEngine {
   }
 
   async setMode(sessionId: string, mode: AgentMode): Promise<void> {
-    this.session(sessionId).info.mode = mode;
+    const s = this.session(sessionId);
+    s.info.mode = mode;
+    await this.options.store?.saveSession({ ...s.info });
   }
 
   async respond(sessionId: string, permissionId: string, decision: PermissionDecision): Promise<void> {
@@ -270,7 +290,7 @@ export class Engine implements AgentEngine {
   private async *runCall(
     s: Session,
     call: Call,
-    emit: (event: AgentEvent) => AgentEvent,
+    emit: (event: AgentEvent) => Promise<AgentEvent>,
   ): AsyncGenerator<AgentEvent, Outcome> {
     if (!TOOL_NAMES.has(call.name))
       return {
@@ -296,7 +316,7 @@ export class Engine implements AgentEngine {
       const id = `perm-${call.id}`;
       const answer = new Promise<PermissionDecision | 'cancel'>((resolve) => s.pending.set(id, resolve));
       s.info.state = 'waiting';
-      yield emit({ type: 'permission', id, request });
+      yield await emit({ type: 'permission', id, request });
       const given = await answer;
       s.pending.delete(id);
       s.info.state = 'running';
@@ -318,12 +338,15 @@ export class Engine implements AgentEngine {
     s.cancelled = false;
     s.controller = new AbortController();
     s.info.state = 'running';
-    const emit = (event: AgentEvent) => {
+    const store = this.options.store;
+    const emit = async (event: AgentEvent) => {
       s.events.push(event);
       s.info.updatedAt = this.now();
+      await store?.addEvent(s.info.id, s.events.length - 1, event);
       return event;
     };
-    yield emit({ type: 'user', text });
+    await store?.saveSession({ ...s.info });
+    yield await emit({ type: 'user', text });
     s.history.push({ message: { role: 'user', content: text } });
     let reason: DoneReason = 'completed';
     let error: string | undefined;
@@ -348,8 +371,8 @@ export class Engine implements AgentEngine {
           }
           break;
         }
-        if (reply.usage) yield emit(reply.usage);
-        if (reply.text) yield emit({ type: 'text', text: reply.text });
+        if (reply.usage) yield await emit(reply.usage);
+        if (reply.text) yield await emit({ type: 'text', text: reply.text });
         s.history.push({
           message: s.textActions
             ? { role: 'assistant', content: reply.raw }
@@ -369,12 +392,21 @@ export class Engine implements AgentEngine {
         });
         if (reply.calls.length === 0) break;
         for (const [index, call] of reply.calls.entries()) {
-          yield emit({ type: 'tool_call', id: call.id, name: call.name as ToolName, input: call.input });
+          yield await emit({
+            type: 'tool_call',
+            id: call.id,
+            name: call.name as ToolName,
+            input: call.input,
+          });
           const outcome = yield* this.runCall(s, call, emit);
-          yield emit({ type: 'tool_result', id: call.id, ok: outcome.ok, output: outcome.output });
+          yield await emit({ type: 'tool_result', id: call.id, ok: outcome.ok, output: outcome.output });
           this.recordResult(s, call, outcome.ok, outcome.output);
           if (outcome.changed)
-            yield emit({ type: 'file_changed', path: outcome.changed.path, change: outcome.changed.change });
+            yield await emit({
+              type: 'file_changed',
+              path: outcome.changed.path,
+              change: outcome.changed.change,
+            });
           if (outcome.cancelled) {
             // The history must answer every call, or the next prompt's request is malformed.
             for (const rest of reply.calls.slice(index + 1)) this.recordResult(s, rest, false, 'Cancelled.');
@@ -386,8 +418,9 @@ export class Engine implements AgentEngine {
     } finally {
       s.pending.clear();
       s.info.state = 'done';
-      s.info.updatedAt = this.now();
-      s.events.push({ type: 'done', reason, ...(error ? { error } : {}) });
+      const done: AgentEvent = { type: 'done', reason, ...(error ? { error } : {}) };
+      await emit(done);
+      await store?.saveSession({ ...s.info });
     }
     yield { type: 'done', reason, ...(error ? { error } : {}) };
   }

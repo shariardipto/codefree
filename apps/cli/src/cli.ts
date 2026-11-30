@@ -2,6 +2,7 @@
 // The `codefree` command (doc/07-clients.md, CLI): parse, dispatch, map errors to exit codes.
 import { has, parseArgs } from './args.js';
 import { lock, login, logout, unlock, whoami } from './commands/account.js';
+import { code, run, serve } from './commands/agent.js';
 import type { Ctx } from './commands/common.js';
 import { catalogCommand, models, profiles, providers, sync, tokens, usage } from './commands/data.js';
 import { chat, doctor, gateway } from './commands/run.js';
@@ -22,6 +23,10 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   setup <tool> [--profile <name>] [--dry-run] [--autostart]   launch <tool> [-- tool args]
                                  tools: claude-code, codex, continue, aider, cline, generic
   tokens list | revoke <id>      sync     doctor     usage [--days 7]     catalog [--refresh]
+  code [task]                    the coding agent, in this folder: asks before edits, Undo all at the end
+  run "<task>" [--allow-edits] [--allow-commands safe|all]   one task, no questions (--json: events as lines)
+  serve --stdio                  the agent for editors (JSON-RPC)
+                                 agent flags: [--cwd <dir>] [--model <name>] [--mode ask|auto|plan]
 
 Without an account, keys stay on this machine (local mode). Every command takes --json and --server <url>. Exit codes: 0 ok, 1 error, 2 usage, 3 sign-in or unlock needed,
 4 quota or sync paused. Set CI=true to never prompt.`;
@@ -70,6 +75,21 @@ export async function runCli(argv: readonly string[], services: Services): Promi
           ctx,
           [action, target, ...rest].filter((w): w is string => w !== undefined),
         );
+        break;
+      case 'code':
+        await code(
+          ctx,
+          [action, target, ...rest].filter((w): w is string => w !== undefined),
+        );
+        break;
+      case 'run':
+        await run(
+          ctx,
+          [action, target, ...rest].filter((w): w is string => w !== undefined),
+        );
+        break;
+      case 'serve':
+        await serve(ctx);
         break;
       case 'gateway':
         if (action === 'autostart') await autostart(ctx);

@@ -14,7 +14,7 @@ import { parseArgs } from './args.js';
 import { runCli } from './cli.js';
 import { createLocalGateway } from './gateway-runtime.js';
 import { MIGRATION_FILES, MIGRATION_JOURNAL } from './generated/migrations.js';
-import type { CliIo } from './io.js';
+import { type CliIo, readLines } from './io.js';
 import { startLiveSync } from './live.js';
 import { chooseSecretStore, type Exec } from './secrets.js';
 import { type GatewayHost, type Services, systemClock } from './services.js';
@@ -152,6 +152,14 @@ const services: Services = {
   version: VERSION,
   platform: process.platform,
   home: homedir(),
+  cwd: process.cwd(),
+  // serve --stdio: one JSON message per line each way.
+  stdio: {
+    get lines() {
+      return readLines(process.stdin);
+    },
+    write: (text) => process.stdout.write(text),
+  },
   // From source: bun + this script. Compiled: the binary itself.
   selfCommand: process.argv[1]?.endsWith('.ts') ? [process.execPath, process.argv[1]] : [process.execPath],
   exec,

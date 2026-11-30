@@ -193,3 +193,29 @@ export const chatMessage = sqliteTable(
   },
   (t) => [index('chat_message_chat_idx').on(t.chatId, t.createdAt)],
 );
+
+/** The coding agent's sessions (doc/07-clients.md, AgentEngine). Local only. */
+export const agentSession = sqliteTable('agent_session', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  /** The workspace root, as given. */
+  workspace: text('workspace').notNull(),
+  mode: text('mode', { enum: ['ask', 'auto', 'plan'] }).notNull(),
+  model: text('model').notNull(),
+  state: text('state', { enum: ['idle', 'running', 'waiting', 'done'] }).notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+/** Every event of a session, in order: the AgentEvent as JSON. */
+export const agentEvent = sqliteTable(
+  'agent_event',
+  {
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => agentSession.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    event: text('event', { mode: 'json' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.sessionId, t.seq] })],
+);

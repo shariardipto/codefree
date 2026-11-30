@@ -318,7 +318,7 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - a context budget that trims old tool output, and cancellation
 - **Done:** with the scripted fixture model, the engine makes the sample repo's failing test pass, and it passes the P2-02 contract suite.
 
-### P2-05 [ ] CLI agent commands
+### P2-05 [x] CLI agent commands
 
 - **Read:** 07-clients (CLI conventions); 08-data-api (client tables).
 - **Make:**
