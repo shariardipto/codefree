@@ -416,7 +416,7 @@ More providers that stay working, more places to use them: ACP editors, inline c
   - `pnpm gate:d`
 - **Done:** `pnpm gate:d` runs, and every check is still a todo.
 
-### P3-02 [ ] Nightly provider probe and auto-disable
+### P3-02 [x] Nightly provider probe and auto-disable
 
 - **Read:** 04-gateway (catalog, tool-calling quality); 14-decisions (ADR-020, ADR-028).
 - **Make:**

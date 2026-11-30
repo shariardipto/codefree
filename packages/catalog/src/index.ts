@@ -4,6 +4,13 @@
 export { type BuildInput, buildCatalog, type ProviderManifest, serializeCatalog } from './build.js';
 export { CATALOG_PUBLIC_KEYS } from './keys.js';
 export {
+  isDisabled,
+  type Liveness,
+  type LivenessTarget,
+  nextLiveness,
+  probeLiveness,
+} from './liveness.js';
+export {
   CATALOG_MAX_AGE_MS,
   type CachedCatalog,
   type CatalogCacheStore,

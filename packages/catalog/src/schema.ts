@@ -53,6 +53,15 @@ export const CatalogProviderSchema = z.object({
   local: z.boolean().optional(),
   auth: z.object({ type: z.string(), name: z.string().optional(), key_url: z.string().optional() }),
   discovery: z.object({ type: z.string() }),
+  /** The nightly probe's last result: a provider that failed it is disabled until it passes (doc/04, catalog). */
+  probe: z
+    .object({
+      ok: z.boolean(),
+      checked: z.string(),
+      detail: z.string().optional(),
+      since: z.string().optional(),
+    })
+    .optional(),
   free_tier: z.record(z.string(), z.union([z.number(), z.string()])).optional(),
   data_policy: z
     .object({

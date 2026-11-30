@@ -3,9 +3,12 @@
 //  1. the manifests in registry/providers;
 //  2. models.dev, for each model's limits, capabilities and prices;
 //  3. the nightly CORS probe, for the `browser` field;
-//  4. the weekly tool-calling probe, for each model's `tool_calling` (a model keeps its last result until the next).
+//  4. the weekly tool-calling probe, for each model's `tool_calling` (a model keeps its last result until the next);
+//  5. the nightly provider probe, for `probe`: a provider that fails is disabled until it passes again.
 // A manifest's embedding_models are added to its models (replacing a model of the same id), marked as embeddings.
 // When models.dev is unreachable, the last good catalog's model lists stand in, so a build never depends on it.
+
+import { type Liveness, nextLiveness } from './liveness.js';
 import { modelsFromModelsDev } from './models-dev.js';
 import {
   type BrowserSupport,
@@ -48,6 +51,8 @@ export interface BuildInput {
   previous?: Catalog | null;
   /** CORS probe results by provider id. */
   probes?: Readonly<Record<string, BrowserSupport>>;
+  /** Tonight's provider probe results by provider id (none for providers that weren't probed). */
+  liveness?: Readonly<Record<string, Liveness>>;
   /** Tool-calling probe results by provider id, then model id. */
   toolProbes?: Readonly<Record<string, Readonly<Record<string, ToolCalling>>>>;
   generatedAt: string;
@@ -63,7 +68,9 @@ export function buildCatalog(input: BuildInput): Catalog {
     .map((m): CatalogProvider => {
       const fresh =
         m.models_source === 'models.dev' ? modelsFromModelsDev(input.modelsDev, m.models_dev_id ?? m.id) : [];
-      const previous = input.previous?.providers.find((p) => p.id === m.id)?.models ?? [];
+      const before = input.previous?.providers.find((p) => p.id === m.id);
+      const previous = before?.models ?? [];
+      const probe = nextLiveness(before?.probe, input.liveness?.[m.id]);
       const listed = fresh.length > 0 ? fresh : previous.filter((model) => !model.embedding);
       const embeddings = (m.embedding_models ?? []).map((e) =>
         compact({ id: e.id, context_window: e.context_window, embedding: true, dimensions: e.dimensions }),
@@ -92,6 +99,7 @@ export function buildCatalog(input: BuildInput): Catalog {
         data_policy: m.data_policy,
         terms_url: m.terms_url,
         browser: input.probes?.[m.id] ?? m.browser,
+        probe,
         quirks: m.quirks ?? [],
         status: m.status ?? 'unverified',
         models,

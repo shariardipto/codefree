@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The catalog pipeline's commands (doc/04-gateway.md, catalog; .github/workflows/catalog.yml). Runs on Bun:
 //   build  [--models-dev <file|url>] [--previous <catalog.json>] [--probe] [--write-manifests]
+//          --probe runs the CORS probe and the provider probe (a provider that fails is disabled tonight)
 //          [--tool-probes <results.json>] --out <dir>
 //   probe-tools --catalog <catalog.json> --out <results.json> [--per-provider 5]
 //          the weekly tool-calling probe (ADR-028): keys from CODEFREE_PROBE_KEY_<PROVIDER> (GROQ, GOOGLE_GEMINI…);
@@ -15,13 +16,14 @@ import { fileURLToPath } from 'node:url';
 import type { AuthSpec, Protocol } from '@codefree/adapters';
 import { DEFAULT_API_URL } from '@codefree/shared';
 import { isMap, parse, parseDocument } from 'yaml';
-import type { BrowserSupport, Catalog, ProviderManifest, ToolCalling } from '../src/index.js';
+import type { BrowserSupport, Catalog, Liveness, ProviderManifest, ToolCalling } from '../src/index.js';
 import {
   buildCatalog,
   CATALOG_PUBLIC_KEYS,
   generateSigningKey,
   parseCatalog,
   probeCors,
+  probeLiveness,
   probeToolCalling,
   serializeCatalog,
   signCatalog,
@@ -100,6 +102,26 @@ async function build(): Promise<void> {
     if (flag('write-manifests')) writeProbes(probes);
   }
 
+  const liveness: Record<string, Liveness> = {};
+  if (flag('probe')) {
+    const today = new Date().toISOString().slice(0, 10);
+    // Eight at a time: about 200 providers, each with a 15 s limit and one retry, fit well inside the job.
+    for (let i = 0; i < manifests.length; i += 8) {
+      await Promise.all(
+        manifests.slice(i, i + 8).map(async (m) => {
+          const embeddingsOnly = (m.embedding_models?.length ?? 0) > 0 && m.discovery.type === 'none';
+          const result = await probeLiveness({ ...m, embeddingsOnly }, fetch, { today });
+          if (result) liveness[m.id] = result;
+        }),
+      );
+    }
+    const failing = Object.entries(liveness).filter(([, r]) => !r.ok);
+    console.error(
+      `catalog: provider probe: ${Object.keys(liveness).length - failing.length} pass, ${failing.length} disabled`,
+    );
+    for (const [id, r] of failing) console.error(`  disabled ${id}: ${r.detail}`);
+  }
+
   let toolProbes: Record<string, Record<string, ToolCalling>> | undefined;
   const toolProbesFile = option('tool-probes');
   if (toolProbesFile) {
@@ -115,6 +137,7 @@ async function build(): Promise<void> {
     modelsDev,
     previous,
     probes,
+    liveness,
     ...(toolProbes ? { toolProbes } : {}),
     generatedAt: new Date().toISOString(),
   });
