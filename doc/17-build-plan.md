@@ -563,7 +563,7 @@ A public page for the registry, plugins that are data, and chats that move betwe
 
 ### P4-00 [x] Expand Phase 4 tasks
 
-### P4-01 [ ] Gate E tests (failing)
+### P4-01 [x] Gate E tests (failing)
 
 - **Read:** 11-roadmap (Gate E).
 - **Make:**

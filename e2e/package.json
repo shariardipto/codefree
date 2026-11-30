@@ -10,7 +10,8 @@
     "gate:a": "vitest run gate-a",
     "gate:b": "vitest run gate-b",
     "gate:c": "vitest run gate-c",
-    "gate:d": "vitest run gate-d"
+    "gate:d": "vitest run gate-d",
+    "gate:e": "vitest run gate-e"
   },
   "devDependencies": {
     "@codefree/adapters": "workspace:*",
