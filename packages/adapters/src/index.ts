@@ -12,6 +12,7 @@ export {
   type ProviderEndpoint,
   stream,
 } from './adapter.js';
+export { type Balance, canReadBalance, readBalance } from './balance.js';
 export {
   base64ToFloats,
   buildEmbeddingResponse,

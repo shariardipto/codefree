@@ -15,7 +15,9 @@ export type MetaKey =
   | 'settings'
   | 'settings_keys'
   /** The models discovered for a connection on this machine. */
-  | `models:${string}`;
+  | `models:${string}`
+  /** The UTC day this machine last uploaded its usage (usage-upload.ts). */
+  | 'usage_uploaded_day';
 
 export async function getMeta<T = unknown>(db: ClientDb, key: MetaKey): Promise<T | undefined> {
   const [row] = await db.select().from(c.meta).where(eq(c.meta.key, key));

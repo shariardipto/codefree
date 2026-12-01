@@ -24,6 +24,7 @@ import {
   rebuildFromSettings,
   rememberModels,
 } from '../settings-sync.js';
+import { currentBalances } from '../usage-upload.js';
 import { type Ctx, emit, sessionToken } from './common.js';
 
 async function readKey(ctx: Ctx, providerName: string): Promise<string> {
@@ -413,6 +414,48 @@ export async function tokens(ctx: Ctx, action: string | undefined, id: string | 
   throw usageError('Usage: codefree tokens list|revoke');
 }
 
+/**
+ * What's left (ADR-043): the balance a provider reports to the key, or else today's free-tier allowance from the
+ * catalog (requests and tokens a day) minus today's use here. Providers that say neither are left out.
+ */
+interface Remaining {
+  provider: string;
+  balance?: { remaining: number; unit: string };
+  free_tier?: { requests_left?: number; tokens_left?: number };
+}
+
+async function remainingToday(ctx: Ctx): Promise<Remaining[]> {
+  const db = await ctx.services.db();
+  const catalog = await cachedCatalog(ctx.services);
+  const balances = await currentBalances(ctx.services);
+  const startOfToday = Date.parse(
+    `${new Date(ctx.services.clock.now()).toISOString().slice(0, 10)}T00:00:00Z`,
+  );
+  const today = await db.select().from(c.usageLog).where(gte(c.usageLog.at, startOfToday));
+  const providers = [...new Set((await db.select().from(c.connection)).map((r) => r.providerId ?? ''))];
+  return providers.flatMap((provider): Remaining[] => {
+    const balance = balances.find((b) => b.provider === provider);
+    if (balance) return [{ provider, balance: { remaining: balance.remaining, unit: balance.unit } }];
+    const tier = catalogProvider(catalog, provider)?.free_tier;
+    const rpd = typeof tier?.rpd === 'number' ? tier.rpd : undefined;
+    const tpd = typeof tier?.tpd === 'number' ? tier.tpd : undefined;
+    if (rpd === undefined && tpd === undefined) return [];
+    const mine = today.filter((r) => r.provider === provider);
+    const used = mine.reduce((n, r) => n + (r.inputTokens ?? 0) + (r.outputTokens ?? 0), 0);
+    return [
+      {
+        provider,
+        free_tier: {
+          ...(rpd !== undefined
+            ? { requests_left: Math.max(0, rpd - mine.filter((r) => !r.errorKind).length) }
+            : {}),
+          ...(tpd !== undefined ? { tokens_left: Math.max(0, tpd - used) } : {}),
+        },
+      },
+    ];
+  });
+}
+
 export async function usage(ctx: Ctx): Promise<void> {
   const days = Number(flag(ctx.args, 'days') ?? 7);
   if (!Number.isFinite(days) || days <= 0) throw usageError('--days must be a positive number.');
@@ -462,15 +505,28 @@ export async function usage(ctx: Ctx): Promise<void> {
     output_tokens: g.output,
     avg_latency_ms: Math.round(g.latency / g.requests),
   }));
-  emit(ctx, { days, usage: list }, () =>
-    list.length
-      ? list
-          .map(
-            (u) =>
-              `${u.provider}/${u.model}  ${u.requests} requests (${u.failures} failed)  ${u.input_tokens}→${u.output_tokens} tokens  ${u.avg_latency_ms} ms avg`,
-          )
-          .join('\n')
-      : `No requests in the last ${days} days.`,
+  const remaining = await remainingToday(ctx);
+  emit(ctx, { days, usage: list, remaining }, () =>
+    [
+      list.length
+        ? list
+            .map(
+              (u) =>
+                `${u.provider}/${u.model}  ${u.requests} requests (${u.failures} failed)  ${u.input_tokens}→${u.output_tokens} tokens  ${u.avg_latency_ms} ms avg`,
+            )
+            .join('\n')
+        : `No requests in the last ${days} days.`,
+      ...remaining.map((r) =>
+        r.balance
+          ? `${r.provider}: ${r.balance.remaining} ${r.balance.unit} left`
+          : `${r.provider}: today's free tier leaves ${[
+              r.free_tier?.requests_left !== undefined ? `${r.free_tier.requests_left} requests` : '',
+              r.free_tier?.tokens_left !== undefined ? `${r.free_tier.tokens_left} tokens` : '',
+            ]
+              .filter(Boolean)
+              .join(' and ')}`,
+      ),
+    ].join('\n'),
   );
 }
 

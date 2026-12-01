@@ -27,6 +27,7 @@ import { CliMcpHub } from './mcp/hub.js';
 import { loadResolverData } from './resolver-data.js';
 import type { Services } from './services.js';
 import { cachedSettings, pullSettings } from './settings-sync.js';
+import { uploadUsageIfDue } from './usage-upload.js';
 import { loadItemKeys } from './vault.js';
 
 /** Requests that reach a provider: the ones a missing model or a stale key can fail. */
@@ -61,7 +62,12 @@ export interface LocalGateway {
 
 export async function createLocalGateway(
   services: Services,
-  options: { port?: number; tokens?: TokenStore } = {},
+  options: {
+    port?: number;
+    tokens?: TokenStore;
+    /** A long-running gateway (`gateway start`) uploads the day's usage on its first request each day (ADR-043). */
+    uploadUsage?: boolean;
+  } = {},
 ): Promise<LocalGateway> {
   const db = await services.db();
   const port = options.port ?? DEFAULT_GATEWAY_PORT;
@@ -209,10 +215,18 @@ export async function createLocalGateway(
     return true;
   };
   let lastOnDemand = 0;
+  // One upload at a time: requests that arrive meanwhile don't start another.
+  let uploading: Promise<unknown> | undefined;
   const handler = async (request: Request): Promise<Response> => {
     if (!MODEL_PATHS.test(new URL(request.url).pathname)) return inner(request);
     const signedIn = Boolean(await sessionToken(services));
     if (signedIn && now() - (await cachedSettings(db)).pulledAt > IN_USE_EVERY_MS) void refresh();
+    if (signedIn && options.uploadUsage && !uploading)
+      uploading = uploadUsageIfDue(ctx)
+        .catch(() => undefined)
+        .finally(() => {
+          uploading = undefined;
+        });
     const again = request.clone();
     keyRejected = false;
     const res = await inner(request);

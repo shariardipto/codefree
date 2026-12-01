@@ -13,6 +13,7 @@ import { CliError, ExitCode } from './errors.js';
 import type { Services } from './services.js';
 import { pullSettings } from './settings-sync.js';
 import { autostart, launch, setup } from './setup/commands.js';
+import { uploadUsageIfDue } from './usage-upload.js';
 
 export const HELP = `codefree: your AI keys, connected once, usable everywhere.
 
@@ -57,7 +58,11 @@ export async function runCli(argv: readonly string[], services: Services): Promi
     }
     // Commands that show or use the settings read them first, at most every 10 minutes (ADR-042); offline, they
     // use what this machine has. Agents and the gateway's own commands don't: the gateway reads on demand.
-    if (READS_SETTINGS.has(command)) await pullSettings(ctx).catch(() => undefined);
+    if (READS_SETTINGS.has(command)) {
+      await pullSettings(ctx).catch(() => undefined);
+      // And, once a day, this machine's usage totals for the dashboard (ADR-043).
+      await uploadUsageIfDue(ctx).catch(() => undefined);
+    }
     switch (command) {
       case 'login':
         await login(ctx);

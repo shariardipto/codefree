@@ -187,7 +187,7 @@ const gatewayHost: GatewayHost = {
       writeFileSync(pidFile, String(child.pid));
       return { pid: child.pid ?? 0, port };
     }
-    const gateway = await createLocalGateway(services, { port });
+    const gateway = await createLocalGateway(services, { port, uploadUsage: true });
     const server = Bun.serve({ hostname: '127.0.0.1', port, fetch: gateway.handler });
     writeFileSync(pidFile, String(process.pid));
     const timer = setInterval(() => void gateway.saveHealth(), 5 * 60_000);

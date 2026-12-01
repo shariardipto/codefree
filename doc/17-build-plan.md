@@ -698,7 +698,7 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
   - without an account, everything stays local, as today (R4)
 - **Done:** CLI tests sign in, connect, pick a model and chat with no passphrase; a key added on another device works on the first request; the request counts match the budget.
 
-### P5-07 [ ] Usage upload and balances
+### P5-07 [x] Usage upload and balances
 
 - **Read:** 14-decisions (ADR-043); 04-gateway.
 - **Make:**

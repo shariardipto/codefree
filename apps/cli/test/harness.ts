@@ -46,7 +46,12 @@ const completion = (content: string) => ({
 const catalogKey = await generateSigningKey();
 
 /** A signed catalog that knows one groq model (the fixture also serves llama-3.3-70b, which it doesn't know). */
-export async function signedCatalog(context = 131_072, groqProbe?: Liveness) {
+export async function signedCatalog(
+  context = 131_072,
+  groqProbe?: Liveness,
+  /** More manifest fields for groq, such as a free tier. */
+  groqExtra: Record<string, unknown> = {},
+) {
   const groq = PROVIDERS.find((p) => p.id === 'groq');
   const body = serializeCatalog(
     buildCatalog({
@@ -60,6 +65,7 @@ export async function signedCatalog(context = 131_072, groqProbe?: Liveness) {
           discovery: { type: 'openai-models' },
           models_source: 'models.dev',
           status: 'unverified',
+          ...groqExtra,
         },
       ],
       modelsDev: {
