@@ -790,7 +790,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - the nightly probe checks each free model still answers within its free plan
 - **Done:** catalog tests cover each rule and both kinds, show that a model priced above zero is never free and that a rule without a source is refused, and check the signed output.
 
-### P6-03 [ ] Free models only
+### P6-03 [x] Free models only
 
 - **Read:** 04-gateway (routing, profiles); 07-clients; 14-decisions (ADR-045, ADR-046).
 - **Make:**

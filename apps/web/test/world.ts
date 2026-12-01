@@ -95,6 +95,24 @@ async function testCatalog() {
           status: 'unverified',
         },
       ],
+      // The free list (ADR-045): groq's free plan covers qwen-coder and the 8B model, and Gemini's covers all.
+      freeRules: {
+        groq: {
+          kind: 'plan',
+          rule: 'named',
+          ids: ['qwen-coder', 'llama-3.1-8b-free'],
+          billing_note: 'Keep billing off on this account to stay free.',
+          source: ['https://console.groq.com/docs/rate-limits'],
+          checked: '2026-12-02',
+        },
+        'google-gemini': {
+          kind: 'plan',
+          rule: 'all',
+          billing_note: 'Free only while the project has no billing account.',
+          source: ['https://aistudio.google.com/docs/pricing'],
+          checked: '2026-12-02',
+        },
+      },
       modelsDev: {
         groq: {
           models: {

@@ -7,11 +7,9 @@ import { describe, expect, it } from 'vitest';
 import {
   builtInProviders,
   disabledNotice,
+  freeModels,
   isDisabled,
-  modelCost,
   offeredProviders,
-  priceText,
-  splitByCost,
   visibleProviders,
 } from '../src/lib/catalog.js';
 
@@ -77,34 +75,28 @@ describe('before a signed catalog is published', () => {
 });
 
 describe('free and paid models', () => {
+  const free = { source: ['https://example.com/free'], checked: '2026-12-02' };
   const router = provider('openrouter', {
+    free: { kind: 'model', rule: 'named', ids: ['*:free'], ...free },
     models: [
-      { id: 'meta/llama:free', pricing: { input: 0, output: 0 } },
-      { id: 'zero-priced', pricing: { input: 0, output: 0 } },
+      { id: 'meta/llama:free', free: 'model' },
       { id: 'gpt-x', pricing: { input: 0.15, output: 0.6 } },
-      { id: 'unpriced' },
     ],
   });
 
-  it('splits a provider’s models by the catalog’s prices, keeping their order', () => {
-    const { free, paid } = splitByCost(router, [
-      'gpt-x',
-      'meta/llama:free',
-      'unpriced',
-      'zero-priced',
-      'named:free',
+  it('keeps only free models, in order, labelled by how they stay free; paid and refused ones stay hidden', () => {
+    expect(freeModels(router, ['gpt-x', 'meta/llama:free', 'new:free', 'unpriced'])).toEqual([
+      { id: 'meta/llama:free', kind: 'model' },
+      { id: 'new:free', kind: 'model' },
     ]);
-    expect(free.map((m) => m.id)).toEqual(['meta/llama:free', 'zero-priced', 'named:free']);
-    expect(paid.map((m) => m.id)).toEqual(['gpt-x', 'unpriced']);
-  });
-
-  it('says what a model costs', () => {
-    expect(priceText(modelCost(router, 'gpt-x'))).toBe('$0.15 in · $0.60 out per 1M tokens');
-    expect(priceText(modelCost(router, 'zero-priced'))).toBe('Free');
-    expect(priceText(modelCost(router, 'unpriced'))).toBe('Price not listed');
-    expect(priceText(modelCost(undefined, 'anything'))).toBe('Price not listed');
-    // With no price listed, a provider's free tier covers its models.
-    const tiered = provider('tiered', { free_tier: { rpd: 1000 }, models: [{ id: 'm' }] });
-    expect(priceText(modelCost(tiered, 'm'))).toBe('Free tier');
+    expect(freeModels(router, ['meta/llama:free', 'new:free'], ['new:free'])).toEqual([
+      { id: 'meta/llama:free', kind: 'model' },
+    ]);
+    const plan = provider('plan-co', {
+      free: { kind: 'plan', rule: 'all', billing_note: 'Keep billing off.', ...free },
+      models: [],
+    });
+    expect(freeModels(plan, ['a'])).toEqual([{ id: 'a', kind: 'plan' }]);
+    expect(freeModels(undefined, ['a'])).toEqual([]);
   });
 });

@@ -68,7 +68,7 @@ export function connectProvider(
   provider: string,
   key: string,
   options: { model?: string; baseUrl?: string; local?: boolean } = {},
-): Promise<{ id: string; provider: string; models: number }> {
+): Promise<{ id: string; provider: string; models: number; billing_note?: string }> {
   if (!PROVIDER_ID.test(provider))
     return Promise.reject(new CliCommandError(`Not a provider id: ${provider}`));
   if (options.baseUrl !== undefined && !/^https?:\/\/\S+$/.test(options.baseUrl))
@@ -85,7 +85,15 @@ export interface ModelChoice {
   model: string;
   provider: string | null;
   connection: string;
+  /** How it stays free (ADR-045): a free model, a free plan, or the user's own server. */
+  free?: 'model' | 'plan' | 'own';
 }
+
+const FREE_LABEL = { model: 'free model', plan: 'free plan', own: 'your server' } as const;
+
+/** The quick-pick line for a model: its provider and how it stays free. */
+export const modelDescription = (m: ModelChoice) =>
+  [m.provider ?? '', m.free ? FREE_LABEL[m.free] : ''].filter(Boolean).join(' · ');
 
 /** The models the connected providers offer: `codefree models`. */
 export const listModels = (cli: CliCommand) => runJson<ModelChoice[]>(cli, ['models']);

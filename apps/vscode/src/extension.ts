@@ -20,7 +20,14 @@ import {
 } from './panel.js';
 import { askAboutPrompt, fixPrompt } from './prompts.js';
 import { resolveServer } from './server.js';
-import { connectProvider, describeUsage, listModels, usageSummary, useModel } from './settings.js';
+import {
+  connectProvider,
+  describeUsage,
+  listModels,
+  modelDescription,
+  usageSummary,
+  useModel,
+} from './settings.js';
 
 const OS: string =
   { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[process.platform as string] ?? process.platform;
@@ -413,7 +420,7 @@ export function activate(context: vscode.ExtensionContext): void {
       address ?? {},
     );
     void vscode.window.showInformationMessage(
-      `Connected ${pick.label === other.label ? 'the address' : pick.label} with ${added.models} models. Pick one with "Codefree: Pick a model".`,
+      `Connected ${pick.label === other.label ? 'the address' : pick.label} with ${added.models} free models. Pick one with "Codefree: Pick a model".${added.billing_note ? ` ${added.billing_note}` : ''}`,
     );
   }
 
@@ -426,7 +433,7 @@ export function activate(context: vscode.ExtensionContext): void {
       return;
     }
     const pick = await vscode.window.showQuickPick(
-      models.map((m) => ({ label: m.model, description: m.provider ?? '', choice: m })),
+      models.map((m) => ({ label: m.model, description: modelDescription(m), choice: m })),
       { placeHolder: 'Pick the model to use', matchOnDescription: true },
     );
     if (!pick) return;

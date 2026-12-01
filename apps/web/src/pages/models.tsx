@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Models (doc/07-clients.md, dashboard): the models your connected providers offer, as Free and Paid by the catalog's
-// prices, and the one to use. "Use" does what `codefree models use` does: the connection's chosen model, and the
+// Models (doc/07-clients.md, dashboard): the free models your connected providers offer, each marked a free model or
+// a free plan by the free list (paid ones stay hidden: ADR-045), and the one to use. "Use" does what `codefree models use` does: the connection's chosen model, and the
 // default profile's only model, so every app and tool picks it up (the simple flow: sign in, provider, key, model,
 // use).
 import type { Connection, Profile, SettingsChange } from '@codefree/sync';
 import { useState } from 'react';
 import { useChange, useSettings } from '../app/state.js';
 import { Button, Field, Notice, Page, Panel } from '../components/ui.js';
-import { type CatalogProvider, type ModelCost, priceText, splitByCost } from '../lib/catalog.js';
+import { type CatalogProvider, FREE_LABEL, freeModels } from '../lib/catalog.js';
 import { problemText } from '../lib/settings.js';
 import { useCatalog } from './providers.js';
 
@@ -63,6 +63,12 @@ export function ModelsPage() {
         </Notice>
       )}
       {error && <Notice tone="error">{error}</Notice>}
+      {!catalog.isPending && !catalog.data?.catalog && connections.length > 0 && (
+        <Notice tone="warning">
+          The catalog that says which models are free isn't available yet, so no model shows. It loads on its
+          own.
+        </Notice>
+      )}
       {connections.length === 0 && <p>Connect a provider first, on the Providers page.</p>}
       {connections.length > 0 && (
         <Field label="Search models" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -70,23 +76,32 @@ export function ModelsPage() {
       {connections.map((c) => {
         const query_ = query.trim().toLowerCase();
         const models = modelsOf(c).filter((m) => m.toLowerCase().includes(query_));
-        const { free, paid } = splitByCost(providerOf(c), models);
-        const group = (title: string, list: Array<{ id: string; cost: ModelCost }>) => (
-          <section aria-label={`${c.label}: ${title}`} className="flex flex-col gap-1">
+        const provider = providerOf(c);
+        const own = c.provider === 'custom' || c.local === true || provider?.local === true;
+        const list = own
+          ? models.map((id) => ({ id, kind: undefined }))
+          : freeModels(provider, models, c.paid_models ?? []);
+        const note = provider?.free?.kind === 'plan' ? provider.free.billing_note : undefined;
+        const group = () => (
+          <section aria-label={`${c.label}: free models`} className="flex flex-col gap-1">
             <h3 className="text-sm font-semibold">
-              {title} <span className="font-normal text-zinc-600 dark:text-zinc-400">({list.length})</span>
+              Free models{' '}
+              <span className="font-normal text-zinc-600 dark:text-zinc-400">({list.length})</span>
             </h3>
+            {note && <p className="text-xs text-zinc-600 dark:text-zinc-400">{note}</p>}
             {list.length === 0 ? (
               <p className="text-sm text-zinc-600 dark:text-zinc-400">None{query_ ? ' match' : ''}.</p>
             ) : (
               <ul className="flex flex-col gap-1">
-                {list.slice(0, 100).map(({ id, cost }) => {
+                {list.slice(0, 100).map(({ id, kind }) => {
                   const current = inUse?.model === id && inUse.connection_id === c.id;
                   return (
                     <li key={id} className="flex items-center justify-between gap-2">
                       <span className="flex flex-col">
                         <code className="text-sm">{id}</code>
-                        <span className="text-xs text-zinc-600 dark:text-zinc-400">{priceText(cost)}</span>
+                        <span className="text-xs text-zinc-600 dark:text-zinc-400">
+                          {kind ? FREE_LABEL[kind] : 'Your server'}
+                        </span>
                       </span>
                       {current ? (
                         <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
@@ -114,10 +129,7 @@ export function ModelsPage() {
             {models.length === 0 && !query_ ? (
               <p className="text-sm">No models listed for this provider yet.</p>
             ) : (
-              <div className="flex flex-col gap-4">
-                {group('Free', free)}
-                {group('Paid', paid)}
-              </div>
+              <div className="flex flex-col gap-4">{group()}</div>
             )}
           </Panel>
         );

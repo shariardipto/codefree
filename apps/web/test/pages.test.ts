@@ -140,14 +140,13 @@ describe('the dashboard', () => {
   it('picks a model, which becomes the default profile', async () => {
     await nav('Models');
     await expectAccessible('models');
-    // The provider's models come from the catalog on their own, as Free and Paid by its prices.
-    const free = page.getByRole('region', { name: 'Groq: Free' });
-    const paid = page.getByRole('region', { name: 'Groq: Paid' });
+    // Only free models show, each marked by how it stays free, with the free plan's billing note (ADR-045).
+    const free = page.getByRole('region', { name: 'Groq: free models' });
     await free.getByText('llama-3.1-8b-free').waitFor();
-    expect(await free.getByText('qwen-coder').count()).toBe(0);
-    await paid.getByRole('listitem').filter({ hasText: 'qwen-coder' }).waitFor();
-    await paid.getByText('$0.29 in · $0.59 out per 1M tokens').waitFor();
-    await paid
+    await free.getByText('Keep billing off on this account to stay free.').waitFor();
+    await free.getByRole('listitem').filter({ hasText: 'qwen-coder' }).getByText('Free plan').waitFor();
+    expect(await page.getByText('llama-3.3-70b').count()).toBe(0); // paid: hidden
+    await free
       .getByRole('listitem')
       .filter({ hasText: 'qwen-coder' })
       .getByRole('button', { name: 'Use' })
@@ -325,8 +324,9 @@ describe('the dashboard', () => {
     await page.getByLabel('Models').fill('mistral-small-latest');
     await page.getByRole('button', { name: 'Connect', exact: true }).click();
     await page.getByText('Key …6789').waitFor();
+    // Without the catalog nothing is known to be free, so no model shows (ADR-045).
     await nav('Models');
-    await page.getByText('mistral-small-latest').first().waitFor();
+    await page.getByText("The catalog that says which models are free isn't available yet").waitFor();
     // The catalog is published meanwhile: the next page asks again, and the built-in list gives way to it.
     await context.unroute('**/catalog/v1/catalog.json*');
     await nav('Providers');

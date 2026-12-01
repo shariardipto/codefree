@@ -12,7 +12,6 @@ import {
   type CatalogProvider,
   disabledNotice,
   fetchCatalog,
-  isFree,
   offeredProviders,
   visibleProviders,
 } from '../lib/catalog.js';
@@ -65,11 +64,21 @@ function Connected({
         <span className="text-sm text-zinc-600 dark:text-zinc-400">{connection.provider}</span>
         {!connection.enabled && <Badge>Turned off</Badge>}
         <span className="text-sm">
-          {hint ? `Key …${hint}` : provider?.auth.type === 'none' ? 'No key needed' : 'No key yet'}
+          {hint
+            ? `Key …${hint}`
+            : provider?.auth.type === 'none' || provider?.free?.keyless
+              ? 'No key needed'
+              : 'No key yet'}
         </span>
         {connection.model && <span className="text-sm">Model: {connection.model}</span>}
       </div>
       {notice && <Notice tone="warning">{notice}</Notice>}
+      {connection.paid_plan && (
+        <Notice tone="warning">
+          This key looks like a paid plan ({connection.paid_plan.detail}), so requests may be billed. Keep
+          billing off on this account to stay free.
+        </Notice>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"
@@ -139,7 +148,9 @@ function ConnectForm({ provider, onDone }: { provider?: CatalogProvider; onDone:
   const [onThisNetwork, setOnThisNetwork] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const needsKey = provider?.auth.type !== 'none';
+  // A provider the free list marks keyless connects in one step, with no key (ADR-046).
+  const needsKey = provider?.auth.type !== 'none' && provider?.free?.keyless !== true;
+  const billingNote = provider?.free?.kind === 'plan' ? provider.free.billing_note : undefined;
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -188,6 +199,10 @@ function ConnectForm({ provider, onDone }: { provider?: CatalogProvider; onDone:
   return (
     <Panel title={provider ? `Connect ${provider.name}` : 'Connect another address'}>
       <form className="flex flex-col gap-4" onSubmit={save}>
+        {billingNote && <Notice tone="warning">{billingNote}</Notice>}
+        {provider?.free?.note && (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">{provider.free.note}</p>
+        )}
         <Field label="Name" value={label} onChange={(e) => setLabel(e.target.value)} />
         {!provider && (
           <Field
@@ -265,7 +280,6 @@ export function ProvidersPage() {
   const settings = useSettings();
   const catalog = useCatalog();
   const [query, setQuery] = useState('');
-  const [onlyFree, setOnlyFree] = useState(false);
   // The provider being connected, by id: the form follows the current list, so a catalog that arrives meanwhile
   // brings its models (and no model field).
   const [connecting, setConnecting] = useState<string | null>(null);
@@ -275,11 +289,12 @@ export function ProvidersPage() {
     () =>
       visibleProviders(providers, {
         query,
-        onlyFree,
+        // Only free providers and the user's own servers, once the catalog says which are free (ADR-045).
+        onlyFree: !builtIn,
         onlyLocal: false,
         protocol: '',
       }).slice(0, 60),
-    [providers, query, onlyFree],
+    [providers, query, builtIn],
   );
   const connectingProvider =
     connecting && connecting !== 'custom' ? providers.find((p) => p.id === connecting) : undefined;
@@ -317,10 +332,6 @@ export function ProvidersPage() {
         <Panel title="Add a provider">
           <div className="flex flex-wrap items-end gap-4">
             <Field label="Search providers" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} />
-              Free tier only
-            </label>
             <Button variant="secondary" onClick={() => setConnecting('custom')}>
               Another address
             </Button>
@@ -339,8 +350,11 @@ export function ProvidersPage() {
               >
                 <span>
                   {p.name}
-                  {isFree(p) && (
-                    <span className="ml-2 text-sm text-emerald-700 dark:text-emerald-400">free tier</span>
+                  {p.free && (
+                    <span className="ml-2 text-sm text-emerald-700 dark:text-emerald-400">
+                      {p.free.kind === 'plan' ? 'free plan' : 'free models'}
+                      {p.free.keyless ? ', no key needed' : ''}
+                    </span>
                   )}
                 </span>
                 <Button variant="secondary" onClick={() => setConnecting(p.id)}>
