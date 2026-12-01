@@ -647,7 +647,7 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
 
 ### P5-00 [x] Expand Phase 5 tasks
 
-### P5-01 [ ] Gate F tests (failing)
+### P5-01 [x] Gate F tests (failing)
 
 - **Read:** 11-roadmap (Gate F).
 - **Make:** `e2e/gate-f` with one `it.todo` per Gate F check, each naming its task; `pnpm gate:f`.
