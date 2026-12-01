@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: named
+ids: [typhoon-v2.5-30b-a3b-instruct, typhoon-v2.1-12b-instruct]
+limits: { rpm: 200 }
+billing_note: Free for light use. Typhoon publishes no free quota, and heavier use may need a paid plan.
+source:
+  - https://docs.opentyphoon.ai/en/models/
+  - https://docs.opentyphoon.ai/en/rate-limits/
+checked: 2026-12-02

@@ -150,6 +150,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "anyapi",
+    "name": "AnyAPI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.anyapi.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://dash.anyapi.ai/",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "aphrodite",
     "name": "Aphrodite Engine (local)",
     "protocol": "openai-chat",
@@ -1006,6 +1020,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "kilo",
+    "name": "Kilo Gateway",
+    "protocol": "openai-chat",
+    "baseUrl": "https://ai-gateway.kilo.ai/api/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://app.kilo.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "koboldcpp",
     "name": "KoboldCpp (local)",
     "protocol": "openai-chat",
@@ -1134,6 +1162,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "none"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "llmtr",
+    "name": "LLMTR",
+    "protocol": "openai-chat",
+    "baseUrl": "https://llmtr.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://llmtr.com/",
     "quirks": [],
     "status": "unverified"
   },
@@ -1371,6 +1413,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://nano-gpt.com/api",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "nararouter",
+    "name": "NaraRouter",
+    "protocol": "openai-chat",
+    "baseUrl": "https://router.bynara.id/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://router.bynara.id/keys",
     "quirks": [],
     "status": "unverified"
   },
@@ -1638,6 +1694,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "orcarouter",
+    "name": "OrcaRouter",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.orcarouter.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://www.orcarouter.ai/register",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "orq",
     "name": "Orq.ai",
     "protocol": "openai-chat",
@@ -1829,6 +1899,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "routeway",
+    "name": "Routeway",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.routeway.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://routeway.ai/dashboard",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "runpod",
     "name": "RunPod Serverless",
     "protocol": "openai-chat",
@@ -1883,6 +1967,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "bearer"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "sea-lion",
+    "name": "SEA-LION",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.sea-lion.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://playground.sea-lion.ai/",
     "quirks": [],
     "status": "unverified"
   },
@@ -2106,6 +2204,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "typhoon",
+    "name": "Typhoon",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.opentyphoon.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://playground.opentyphoon.ai/api-key",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "ucloud-modelverse",
     "name": "UCloud ModelVerse",
     "protocol": "openai-chat",
@@ -2116,6 +2228,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://console.ucloud.cn/modelverse",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "unorouter",
+    "name": "UnoRouter",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.unorouter.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://unorouter.com/en/login",
     "quirks": [],
     "status": "unverified"
   },

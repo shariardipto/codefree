@@ -9,19 +9,38 @@ ids:
   - gemini-3.5-flash-lite
   - gemini-3.1-flash-lite
   - gemini-3-flash-preview
+  - gemini-2.5-flash
   - gemini-2.5-flash-lite
+  - gemini-robotics-er-2-preview
   - gemini-embedding-2
   - gemini-embedding-001
   - gemma-4-*
 sizes:
-  large: [gemini-4-hydrogen, gemini-3.8-flash, gemini-3.6-flash, gemini-3-flash-preview]
+  large: [gemini-4-hydrogen, gemini-3.8-flash, gemini-3.6-flash, gemini-3-flash-preview, gemini-2.5-flash]
   medium: ["*flash-lite*", "gemma-4-*"]
 billing_note: >-
   Free only while the project has no billing account: once billing is on, the same models are billed. On the free
   tier Google may use prompts and answers to improve its products, and people may read them, so send nothing sensitive.
-note: Limits are set per project and shown in Google AI Studio. Daily requests reset at midnight Pacific time.
+model_limits:
+  gemini-4-hydrogen: { rpm: 5, tpm: 250000, rpd: 20 }
+  gemini-3.8-flash: { rpm: 5, tpm: 250000, rpd: 20 }
+  gemini-3.6-flash: { rpm: 5, tpm: 250000, rpd: 20 }
+  gemini-3-flash-preview: { rpm: 5, tpm: 250000, rpd: 20 }
+  gemini-2.5-flash: { rpm: 5, tpm: 250000, rpd: 20 }
+  gemini-robotics-er-2-preview: { rpm: 5, tpm: 250000, rpd: 20 }
+  gemini-3.5-flash-lite: { rpm: 15, tpm: 250000, rpd: 500 }
+  gemini-3.1-flash-lite: { rpm: 15, tpm: 250000, rpd: 500 }
+  gemini-2.5-flash-lite: { rpm: 10, tpm: 250000, rpd: 20 }
+  gemma-4-26b-a4b-it: { rpm: 30, tpm: 16000, rpd: 14400 }
+  gemma-4-31b-it: { rpm: 30, tpm: 16000, rpd: 14400 }
+  gemini-embedding-001: { rpm: 100, tpm: 30000, rpd: 1000 }
+  gemini-embedding-2: { rpm: 100, tpm: 30000, rpd: 1000 }
+note: >-
+  Free-tier limits per model, as Google AI Studio's rate-limit page shows them. They apply per project, and daily
+  requests reset at midnight Pacific time.
 source:
   - https://aistudio.google.com/docs/pricing
   - https://aistudio.google.com/docs/rate-limits
+  - https://aistudio.google.com/rate-limit
   - https://aistudio.google.com/docs/terms
 checked: 2026-12-02

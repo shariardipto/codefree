@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: all
+limits: { rpm: 15, tpd: 7000000 }
+billing_note: The Free plan covers 7M tokens a day. Keep no balance on the account, or use past it is billed per token.
+note: "A relay: it resells other providers' models, and its free offer is its own. Free tokens reset daily at 07:00 WIB."
+source:
+  - https://router.bynara.id/pricing
+checked: 2026-12-02

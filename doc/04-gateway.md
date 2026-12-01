@@ -143,15 +143,18 @@ The build copies the rule to the provider's `free` and marks each free model `fr
 - A "needs a paid plan" answer records `free_check: {status: paid}`, which hides the model until a later probe gets an answer. Such an answer is a 402, or a refusal that asks for payment, billing or an upgrade (`needsPaidPlan` in `packages/adapters`).
 - Rate limits, bad keys and server errors record nothing.
 
-The first list, checked on 2026-12-02, covers Google Gemini, Groq, OpenRouter, Cloudflare Workers AI, Cohere (trial keys), Z.ai, Zhipu and SiliconFlow (China). These were left out after reading their pages:
+The list, checked on 2026-12-02, covers these providers:
 
-- GitHub Models: retired on 2026-07-30.
-- Mistral: its free mode includes no API use.
-- Cerebras: a 30-day trial credit, given only after adding a payment method.
-- NVIDIA: no published free limits.
-- OVHcloud: anonymous use only, with no published model ids.
-- Pollinations: what's free is unclear.
-- ModelScope: its pages couldn't be read.
+- **First-party APIs:** Google Gemini (with each model's free limits from AI Studio's rate-limit page), Groq, OpenRouter, Cloudflare Workers AI, Cohere (trial keys), NVIDIA (trial), OVHcloud (without a key), Kilo Gateway (without a key), Z.ai, Zhipu, SiliconFlow (China), Typhoon and SEA-LION.
+- **Relays,** which resell other providers' models and whose free offer is their own, so each note says so: OrcaRouter, UnoRouter, Routeway, NaraRouter, AnyAPI and LLMTR.
+
+A relay's free models are matched by pattern, so they appear once the server lists that provider's models with a key.
+
+These were left out after reading their pages:
+
+- **No longer free:** GitHub Models (retired on 2026-07-30); Mistral (its free mode includes no API use); Cerebras (only a 30-day trial credit, given after adding a payment method).
+- **No free allowance:** Ollama Cloud, LongCat and LLM7.
+- **Couldn't be confirmed:** Pollinations, ModelScope, Baidu Qianfan and iFlytek Spark.
 
 **Tool-calling probes** (P2, ADR-028): once a week, each model gets one tool-calling request with the maintainer's free-tier keys (Actions secrets). The catalog records `verified`, `broken` or `recovered`.
 

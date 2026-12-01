@@ -983,7 +983,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - one entry per model served by several providers, failing over only within that model
   - sticky sessions (a conversation stays on one model for 30 minutes)
   - an optional handoff note when a conversation must switch models
-  - rate limits learned per key from provider headers
+  - rate limits learned per key and model from provider headers and from quota answers (a 429 that names its quota and limit, as Gemini's do)
   - monthly caps per key enforced
 - **Done:** router unit tests for each.
 

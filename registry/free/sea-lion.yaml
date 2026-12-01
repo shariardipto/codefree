@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: model
+rule: named
+ids: [aisingapore/Qwen-SEA-LION-v4.5-27B-IT, aisingapore/Llama-SEA-LION-v3.5-70B-R]
+limits: { rpm: 10 }
+note: A trial API key, one per user.
+source:
+  - https://docs.sea-lion.ai/guides/inferencing/api
+checked: 2026-12-02

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: model
+rule: named
+ids: ["*:free", kilo-auto/free]
+keyless: true
+limits: { rph: 200 }
+note: >-
+  Free models work without a key, at 200 requests an hour per IP address. They may send prompts to providers that log
+  them, so send nothing personal or confidential.
+source:
+  - https://kilo.ai/docs/gateway
+  - https://kilo.ai/docs/gateway/usage-and-billing
+checked: 2026-12-02

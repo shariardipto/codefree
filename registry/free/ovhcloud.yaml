@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: all
+keyless: true
+limits: { rpm: 2 }
+billing_note: Use it without a key. Requests with a key are billed to your Public Cloud project.
+note: Without a key, each model allows 2 requests a minute per IP address.
+source:
+  - https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-getting-started
+checked: 2026-12-02
