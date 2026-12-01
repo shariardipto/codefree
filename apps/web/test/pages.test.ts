@@ -77,7 +77,7 @@ const PATHS: Record<string, string> = {
   Providers: '/providers',
   Keys: '/keys',
   Profiles: '/profiles',
-  Tools: '/setup',
+  Tools: '/tools',
   Devices: '/devices',
   Settings: '/settings',
 };
@@ -85,7 +85,7 @@ const PATHS: Record<string, string> = {
 /** In-app navigation, as a person clicks it; a page load from pages without the menu (/device, /connect). */
 async function nav(link: string, title: string = link) {
   const menu = page.getByRole('navigation', { name: 'Main' });
-  if ((await menu.count()) === 0) return go(PATHS[link] ?? '/', title);
+  if ((await menu.count()) === 0) return go(PATHS[link] ?? '/dashboard', title);
   await menu.getByRole('link', { name: link, exact: true }).click();
   await heading(title).waitFor();
 }
@@ -110,7 +110,7 @@ describe('the account pages', () => {
     await expectAccessible('privacy');
     await go('/terms', 'Terms');
     await expectAccessible('terms');
-    await go('/', 'Sign in to Codefree');
+    await go('/signin', 'Sign in to Codefree');
     await expectAccessible('sign in');
   });
 

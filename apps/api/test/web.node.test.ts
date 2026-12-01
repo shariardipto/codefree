@@ -24,7 +24,9 @@ afterAll(() => {
 function webApp(headersFile?: string) {
   const dir = mkdtempSync(join(tmpdir(), 'codefree-web-'));
   dirs.push(dir);
-  writeFileSync(join(dir, 'index.html'), '<!doctype html><div id="root"></div>');
+  // The website's landing page at `/`, and the app (app.html) for every other page (src/site.ts in apps/web).
+  writeFileSync(join(dir, 'index.html'), '<!doctype html><h1>Landing</h1>');
+  writeFileSync(join(dir, 'app.html'), '<!doctype html><div id="root"></div>');
   writeFileSync(join(dir, 'app.js'), 'export {};');
   if (headersFile !== undefined) writeFileSync(join(dir, '_headers'), headersFile);
   const app = createApp(() => deps);
@@ -43,6 +45,7 @@ describe('mountWeb', () => {
       expect(res.headers.get('x-content-type-options'), path).toBe('nosniff');
     }
     expect(await (await get('/keys')).text()).toContain('id="root"');
+    expect(await (await get('/')).text()).toContain('Landing');
     expect((await get('/_headers')).status).toBe(404);
     const api = await get('/api/v1/health');
     expect(api.headers.get('content-security-policy')).toBeNull();

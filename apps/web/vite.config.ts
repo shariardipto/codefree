@@ -9,6 +9,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { parse } from 'yaml';
 import { buildRegistrySite, type SiteCatalog, type SiteInput } from './src/registry-site.js';
+import { APP_ROUTES, buildSite } from './src/site.js';
 
 /**
  * Provider origins the Playground may call, from the catalog the deploy ships (CODEFREE_CATALOG, a
@@ -54,6 +55,39 @@ function registrySite(): Plugin {
   };
 }
 
+/**
+ * The website (src/site.ts): the landing, download and setup pages, and a copy of the app's page at each of its
+ * routes, so every page is a static file. In development, pages that aren't files get the app.
+ */
+function website(): Plugin {
+  return {
+    name: 'codefree-website',
+    // After Vite's own HTML step, which writes app.html.
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      if (this.meta.watchMode) return;
+      for (const [fileName, source] of buildSite({ repoUrl: REPO_URL }))
+        this.emitFile({ type: 'asset', fileName, source });
+      const shell = bundle['app.html'];
+      if (shell?.type !== 'asset') throw new Error('The build has no app.html.');
+      for (const route of APP_ROUTES)
+        this.emitFile({ type: 'asset', fileName: `${route}.html`, source: shell.source });
+    },
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        const path = req.url?.split('?')[0] ?? '/';
+        if (
+          req.headers.accept?.includes('text/html') &&
+          !/\.[a-z0-9]+$/i.test(path) &&
+          !path.startsWith('/api/')
+        )
+          req.url = '/app.html';
+        next();
+      });
+    },
+  };
+}
+
 function securityHeaders(): Plugin {
   return {
     name: 'codefree-security-headers',
@@ -69,13 +103,17 @@ function securityHeaders(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), securityHeaders(), registrySite()],
+  plugins: [react(), tailwindcss(), securityHeaders(), registrySite(), website()],
   // Only the browser tests set this: a catalog key to trust instead of the built-in ones (src/lib/catalog.ts).
   define: { __CODEFREE_TEST_CATALOG_KEY__: JSON.stringify(process.env.CODEFREE_TEST_CATALOG_KEY ?? '') },
   build: {
     target: 'es2023',
     // No data: URLs for fonts or scripts: the CSP allows data: for images only.
     assetsInlineLimit: 0,
+    // The app's page is app.html: `/` is the website's landing page (src/site.ts).
+    rollupOptions: {
+      input: { app: new URL('./app.html', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1') },
+    },
   },
   server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
 });

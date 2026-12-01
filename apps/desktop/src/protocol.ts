@@ -48,8 +48,8 @@ async function isFile(path: string): Promise<boolean> {
 }
 
 /**
- * The app:// handler. A path without an extension that isn't a file is a page of the app (index.html); a missing
- * file with an extension is a 404, never HTML.
+ * The app:// handler. `/`, and a path without an extension that isn't a file, is a page of the app (app.html: the
+ * website's landing page is never shown here); a missing file with an extension is a 404, never HTML.
  */
 export function appHandler(
   webDir: string,
@@ -72,7 +72,15 @@ export function appHandler(
     if (path.includes('\0') || path === '/_headers') return notFound();
     const file = resolve(root, `.${path}`);
     if (file !== root && !file.startsWith(root + sep)) return notFound();
-    const target = (await isFile(file)) ? file : extname(path) ? null : join(root, 'index.html');
+    const shell = join(root, 'app.html');
+    const target =
+      path === '/' || path === '/index.html'
+        ? shell
+        : (await isFile(file))
+          ? file
+          : extname(path)
+            ? null
+            : shell;
     if (!target) return notFound();
     const body = request.method === 'HEAD' ? null : await readFile(target);
     return new Response(body, {

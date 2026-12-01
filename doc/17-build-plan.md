@@ -707,7 +707,7 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
   - `codefree usage` shows totals and what remains where known
 - **Done:** tests cover the upload, a missed day caught up, and a balance shown and uploaded.
 
-### P5-08 [ ] Website: landing, downloads and setup
+### P5-08 [x] Website: landing, downloads and setup
 
 - **Read:** 07-clients (UX rules); 09-hosting (static assets).
 - **Make:**

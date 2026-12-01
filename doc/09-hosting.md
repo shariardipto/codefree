@@ -7,7 +7,7 @@ Hosting costs $0: Cloudflare Workers Free and free GitHub features only. There's
 | Piece | Service |
 | --- | --- |
 | API | Worker `codefree` at `codefree.<subdomain>.workers.dev` |
-| Web files, catalog, Privacy and Terms pages, the registry site (`/registry/`) | Static assets on the same Worker. These are free, unlimited and not counted as requests; `run_worker_first` covers only `/api/*` |
+| Web files (the website's landing, download and setup pages, the app at each of its routes), catalog, Privacy and Terms pages, the registry site (`/registry/`) | Static assets on the same Worker. These are free, unlimited and not counted as requests; `run_worker_first` covers only `/api/*` |
 | Database | D1 `codefree` |
 | Live pings | Durable Object class `SyncHub` (SQLite-backed) |
 | Housekeeping | A daily Cron job purges tombstones, expired codes and old audit rows |

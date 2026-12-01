@@ -3,9 +3,17 @@
 //  - Privacy and Terms are public;
 //  - approving a CLI code and connecting an editor need a session, but not the vault;
 //  - everything else needs the vault unlocked.
-import { createRootRoute, createRoute, createRouter, Outlet, useLocation } from '@tanstack/react-router';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Navigate,
+  Outlet,
+  useLocation,
+} from '@tanstack/react-router';
 import { Shell } from '../components/shell.js';
 import { Button, Card, Notice } from '../components/ui.js';
+import { desktopBridge } from '../lib/desktop.js';
 import { ConnectEditorPage, DeviceApprovePage, DevicesPage } from '../pages/devices.js';
 import { HomePage } from '../pages/home.js';
 import { KeysPage } from '../pages/keys.js';
@@ -58,7 +66,20 @@ function Gate() {
 
 const rootRoute = createRootRoute({ component: Gate });
 
+// On the website, `/` is the static landing page (src/site.ts); the app starts at /dashboard. The desktop app
+// serves the app at `/` too.
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage });
+const dashboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/dashboard',
+  component: HomePage,
+});
+/** Sign in and Sign up: the gate shows the sign-in page; once signed in, the dashboard. */
+const signInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/signin',
+  component: () => <Navigate to="/dashboard" />,
+});
 const providersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/providers',
@@ -75,7 +96,7 @@ const profilesRoute = createRoute({
   path: '/profiles',
   component: ProfilesPage,
 });
-const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: '/setup', component: SetupPage });
+const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: '/tools', component: SetupPage });
 const devicesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/devices',
@@ -106,9 +127,12 @@ const termsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/terms'
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     homeRoute,
+    dashboardRoute,
+    signInRoute,
     providersRoute,
     keysRoute,
-    playgroundRoute,
+    // The website runs no AI (ADR-040): the chat is the desktop app's alone.
+    ...(desktopBridge() ? [playgroundRoute] : []),
     profilesRoute,
     setupRoute,
     devicesRoute,

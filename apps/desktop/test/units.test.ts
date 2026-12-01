@@ -25,7 +25,9 @@ const FAKE_CLI = fileURLToPath(new URL('./support/fake-cli.mjs', import.meta.url
 const root = mkdtempSync(join(tmpdir(), 'codefree-desktop-'));
 const web = join(root, 'web');
 mkdirSync(join(web, 'assets'), { recursive: true });
-writeFileSync(join(web, 'index.html'), '<!doctype html><title>Codefree</title>');
+// The website's landing page, and the app (app.html), which is all the desktop app ever shows.
+writeFileSync(join(web, 'index.html'), '<!doctype html><title>Landing</title>');
+writeFileSync(join(web, 'app.html'), '<!doctype html><title>Codefree</title>');
 writeFileSync(join(web, 'assets', 'app.js'), 'console.log(1)');
 writeFileSync(join(web, 'assets', 'argon2.wasm'), new Uint8Array([0, 97, 115, 109]));
 writeFileSync(
@@ -52,8 +54,9 @@ describe('app:// file server', () => {
     expect((await get('/assets/argon2.wasm')).headers.get('content-type')).toBe('application/wasm');
   });
 
-  it("answers the app's pages with index.html, and a missing file with 404, never HTML", async () => {
+  it("answers the app's pages with app.html, never the landing page, and a missing file with 404", async () => {
     expect(await (await get('/playground')).text()).toContain('<title>Codefree</title>');
+    expect(await (await get('/index.html')).text()).toContain('<title>Codefree</title>');
     expect((await get('/assets/missing.js')).status).toBe(404);
   });
 

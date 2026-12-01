@@ -11,7 +11,10 @@ import type { AppEnv } from './http.js';
 
 export { parseHeadersFile };
 
-/** Serves `webDir` (a built apps/web) after the API routes, with the SPA fallback to index.html. */
+/**
+ * Serves `webDir` (a built apps/web) after the API routes: the website's files (the landing page at `/`), and the
+ * app (app.html) for any other page that isn't a file.
+ */
 export function mountWeb(app: Hono<AppEnv>, webDir: string): void {
   let headers = webSecurityHeaders();
   try {
@@ -27,5 +30,5 @@ export function mountWeb(app: Hono<AppEnv>, webDir: string): void {
   });
   app.get('/_headers', (c) => c.notFound()); // build metadata, not a page
   app.use('*', serveStatic({ root: webDir }));
-  app.get('*', serveStatic({ root: webDir, path: 'index.html' }));
+  app.get('*', serveStatic({ root: webDir, path: 'app.html' }));
 }

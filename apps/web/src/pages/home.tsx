@@ -11,7 +11,7 @@ export function HomePage() {
   const steps = [
     { done: count('connection') > 0, to: '/providers', text: 'Connect a provider and add its key' },
     { done: count('profile') > 0, to: '/profiles', text: 'Make a profile, like codefree/coding' },
-    { done: false, to: '/setup', text: 'Set up a tool with the CLI' },
+    { done: false, to: '/tools', text: 'Set up a tool with the CLI' },
   ] as const;
 
   return (

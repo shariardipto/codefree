@@ -2,9 +2,17 @@
 
 All clients share packages/sdk, sync, crypto, adapters and agent.
 
+## Website (Phase 5; ADR-040; `apps/web/src/site.ts`)
+
+The website is a product page, a download portal and the account's dashboard. It runs no AI.
+
+- **Public pages** are static HTML the web build writes (`src/site.ts`, through `vite.config.ts`): the landing page at `/` (what Codefree is, the five steps, where it runs, Sign in and Sign up), `/download/` (the desktop app, the CLI's install commands, the editor extension) and a setup page per client under `/setup/<client>/` (desktop, cli, vscode, agents, mcp, editors). No script; the web CSP as for every page. The Worker never runs for them (09-hosting).
+- **The app** is `app.html`, the dashboard (below). The build copies it to each of its routes (`<route>.html`, `src/site.ts` `APP_ROUTES`), so a visit or a reload is a static file too; the Docker server falls back to `app.html` for any page that isn't a file. Sign in and Sign up (`/signin`) are the same Google or GitHub sign-in; it comes back to `/dashboard`.
+- **The chat** (the former Playground) is the desktop app's alone: the app registers it only inside the desktop (`desktopBridge()`).
+
 ## Web app (apps/web)
 
-The web app is the account hub and the Playground, nothing more. The API Worker serves its static files from the same origin. Users must sign in and unlock.
+The web app is the account hub (since Phase 5, the website's dashboard: no Playground, ADR-040). The API Worker serves its static files from the same origin. Users must sign in and unlock.
 
 **How it's built** (apps/web):
 
@@ -200,7 +208,7 @@ One binary per OS, for x64 and arm64.
 ## Desktop (apps/desktop, P3)
 
 - **What it is:** an Electron app with the web UI and the CLI built in (`apps/desktop`).
-- **The window** shows the built web UI from `app://codefree`, served by the main process from the app's files (`src/protocol.ts`) with the web build's `_headers`, so it sends the same CSP as the web. Pages that aren't files get `index.html`; paths can't leave the web folder. `/api/v1/*` goes through the CLI (below); `POST /api/auth/sign-out` runs `codefree logout`; anything else under `/api` is a 404.
+- **The window** shows the built web UI's app (`app.html`, at `/` and every page that isn't a file; never the website's landing page) from `app://codefree`, served by the main process from the app's files (`src/protocol.ts`) with the web build's `_headers`, so it sends the same CSP as the web. Pages that aren't files get `index.html`; paths can't leave the web folder. `/api/v1/*` goes through the CLI (below); `POST /api/auth/sign-out` runs `codefree logout`; anything else under `/api` is a 404.
 - **The CLI** runs as a sidecar (`src/sidecar.ts`): the binary in the app's `resources/bin`, else `codefree` on PATH (`CODEFREE_DESKTOP_CLI`, a JSON array, overrides it for development and tests; an installed app ignores it, and `CODEFREE_DESKTOP_USER_DATA`, so nothing in its environment can swap the CLI or move its profile). No shell, `CI=true` so it never prompts, killed after 30 s.
 - **The account API** goes through `codefree bridge --stdio` (`apps/cli/src/commands/bridge.ts`, `apps/desktop/src/bridge.ts`), one process for the app's life. The CLI adds its session, so neither the page nor the app's process holds a token. It reaches only `/api/v1/*` on the CLI's server, and answers 401 without a request when the CLI is signed out. After the app pushes a change, the CLI pulls it and a running gateway reloads: the app and the CLI are one device, so no live ping comes (one pull per push, as a ping would cost).
 - **Sign-in** reuses the CLI's (05-accounts-sync): "Sign in with the CLI" runs `codefree login`, shows its code, and opens the approval page in the user's browser. The page asks the app every 1.5 s (a local check, never the server) and reloads once the CLI holds a session. Signing the CLI out signs the app out.

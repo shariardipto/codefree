@@ -68,7 +68,7 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     const context = await world.browser.newContext();
     await routeGitHubAuthorize(context);
     web = await context.newPage();
-    await web.goto(world.origin);
+    await web.goto(`${world.origin}/signin`);
     await signInWithGitHub(web);
     await web.getByRole('heading', { name: 'Create your vault' }).waitFor();
     await createVaultIn(web, PASSPHRASE);

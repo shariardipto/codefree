@@ -4,6 +4,7 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useApp } from '../app/state.js';
+import { desktopBridge } from '../lib/desktop.js';
 import { Palette } from './palette.js';
 import { Button } from './ui.js';
 
@@ -12,11 +13,14 @@ const NAV = [
   ['/providers', 'Providers'],
   ['/keys', 'Keys'],
   ['/profiles', 'Profiles'],
-  ['/playground', 'Playground'],
-  ['/setup', 'Tools'],
+  ['/tools', 'Tools'],
   ['/devices', 'Devices'],
   ['/settings', 'Settings'],
 ] as const;
+
+/** The desktop app adds its chat (ADR-040); the website runs no AI. */
+const navFor = () =>
+  desktopBridge() ? [...NAV.slice(0, 3), ['/playground', 'Chat'] as const, ...NAV.slice(3)] : NAV;
 
 function SyncBanner() {
   const { sync, online, syncNow } = useApp();
@@ -59,7 +63,7 @@ export function Shell({ children }: { children: ReactNode }) {
           Codefree
         </Link>
         <nav aria-label="Main" className="flex flex-wrap gap-1 text-sm">
-          {NAV.map(([to, label]) => (
+          {navFor().map(([to, label]) => (
             <Link
               key={to}
               to={to}

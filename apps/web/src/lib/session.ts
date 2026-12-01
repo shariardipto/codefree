@@ -33,8 +33,8 @@ export async function signIn(provider: SignInProvider): Promise<void> {
   const { url } = await api<{ url?: string }>('/api/auth/sign-in/social', {
     body: {
       provider,
-      callbackURL: back.startsWith('/') && !back.startsWith('//') ? back : '/',
-      errorCallbackURL: '/',
+      callbackURL: back.startsWith('/') && !back.startsWith('//') && back !== '/' ? back : '/dashboard',
+      errorCallbackURL: '/signin',
     },
   });
   if (typeof url !== 'string' || new URL(url).protocol !== 'https:')

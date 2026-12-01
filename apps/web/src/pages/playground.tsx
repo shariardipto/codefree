@@ -502,7 +502,7 @@ export function PlaygroundPage() {
                     <li key={c.itemId}>{c.data.label}</li>
                   ))}
                 </ul>
-                <Link to="/setup" className="text-sm underline">
+                <Link to="/tools" className="text-sm underline">
                   Use it through the CLI
                 </Link>
               </Panel>

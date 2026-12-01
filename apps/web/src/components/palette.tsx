@@ -4,6 +4,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app/state.js';
+import { desktopBridge } from '../lib/desktop.js';
 
 interface Command {
   label: string;
@@ -24,8 +25,9 @@ export function Palette() {
       { label: 'Providers', hint: 'Page', run: go('/providers') },
       { label: 'Keys', hint: 'Page', run: go('/keys') },
       { label: 'Profiles', hint: 'Page', run: go('/profiles') },
-      { label: 'Playground', hint: 'Page', run: go('/playground') },
-      { label: 'Tools', hint: 'Page', run: go('/setup') },
+      // The chat is the desktop app's alone (ADR-040).
+      ...(desktopBridge() ? [{ label: 'Chat', hint: 'Page', run: go('/playground') }] : []),
+      { label: 'Tools', hint: 'Page', run: go('/tools') },
       { label: 'Devices', hint: 'Page', run: go('/devices') },
       { label: 'Settings', hint: 'Page', run: go('/settings') },
       { label: 'Sync now', hint: 'Action', run: () => app.syncNow() },

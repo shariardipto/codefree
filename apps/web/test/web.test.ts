@@ -60,6 +60,9 @@ describe('the web shell', () => {
     expect(deep.headers()['content-security-policy']).toBe(CSP);
     expect(await deep.text()).toContain('<div id="root">');
     expect((await page.request.get(`${world.origin}/_headers`)).status()).toBe(404);
+    // `/` is the website's landing page (src/site.ts); the app starts at /signin and /dashboard.
+    await heading('Your AI keys, connected once.').waitFor();
+    await page.goto(`${world.origin}/signin`);
     await heading('Sign in to Codefree').waitFor();
   });
 

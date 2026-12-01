@@ -46,9 +46,9 @@ describe('Gate B', () => {
     5 * MINUTES,
   );
   it(
-    'B3 Playground: streams answers from 3 browser-enabled providers (P1-14)',
+    'B3 Playground: streams answers from 3 browser-enabled providers (P1-14; superseded by ADR-040: the website runs no AI, so the check is that it has none)',
     () => {
-      const r = vitest('@codefree/web', ['test/playground.test.ts']);
+      const r = vitest('@codefree/web', ['test/site.test.ts', '-t', 'no AI']);
       expect(r.code, r.tail).toBe(0);
     },
     10 * MINUTES,
