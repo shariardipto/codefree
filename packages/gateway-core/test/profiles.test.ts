@@ -149,7 +149,7 @@ describe('errors that say exactly what is wrong', () => {
     );
     expect(message('codefree/empty')).toMatch(/lists no models/);
     expect(message('codefree/keyless')).toBe(
-      "invalid_request: Profile 'keyless' has no usable model: none of gpt-x is enabled on a connection with a key.",
+      "invalid_request: Profile 'keyless' has no usable model: none of gpt-x is a free model enabled on a connection with a key.",
     );
   });
 
@@ -214,5 +214,47 @@ describe('resolver in the gateway', () => {
     expect(res.headers.get('x-codefree-route')).toBe('groq/qwen-coder; fallbacks=groq/qwen-coder');
     expect(calls).toEqual(['groq.example Bearer groq-secret-1', 'groq.example Bearer groq-secret-2']);
     expect(await res.json()).toMatchObject({ type: 'message', content: [{ type: 'text', text: 'ok' }] });
+  });
+});
+
+describe('paid models (ADR-045, R13)', () => {
+  const mixed: ResolverData = {
+    connections: [
+      connection('groq', [facts('free-a', { quality: 0.5 }), facts('paid-b', { quality: 0.9, paid: true })]),
+      connection('cerebras', [facts('paid-b', { paid: true }), facts('free-c')]),
+    ],
+    profiles: [
+      { name: 'auto', mode: 'auto', models: [] },
+      { name: 'pinned', mode: 'pinned', models: [{ model: 'paid-b' }, { model: 'free-a' }] },
+      { name: 'paid-only', mode: 'pinned', models: [{ model: 'paid-b' }] },
+    ],
+    aliases: [{ name: 'best', target: { kind: 'model', name: 'paid-b' } }],
+  };
+
+  it('refuses a paid model by name, bare or provider-scoped, with a 403', () => {
+    for (const name of ['paid-b', 'groq/paid-b']) {
+      let error: unknown;
+      try {
+        resolveName(mixed, name);
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(GatewayError);
+      expect((error as GatewayError).type).toBe('permission'); // 403
+      expect((error as GatewayError).message).toMatch(/paid model/);
+    }
+  });
+
+  it('never falls back to a paid model: profiles and auto pools hold only free ones', () => {
+    const auto = resolveName(mixed, 'codefree/auto').upstreams.map((u) => u.route.model);
+    expect(new Set(auto)).toEqual(new Set(['free-a', 'free-c']));
+    expect(resolveName(mixed, 'codefree/pinned').upstreams.map((u) => u.route.model)).toEqual(['free-a']);
+    expect(() => resolveName(mixed, 'codefree/paid-only')).toThrow(/no usable model.*free model/);
+    expect(() => resolveName(mixed, 'best')).toThrow(/paid model/);
+  });
+
+  it('lists only free models', () => {
+    expect(modelIds(mixed)).not.toContain('paid-b');
+    expect(modelIds(mixed)).toEqual(expect.arrayContaining(['free-a', 'free-c']));
   });
 });

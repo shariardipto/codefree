@@ -44,6 +44,8 @@ export async function signedCatalog(
   groqProbe?: Liveness,
   /** More manifest fields for groq, such as a free tier. */
   groqExtra: Record<string, unknown> = {},
+  /** Free-list tests: groq's free models by name, and a catalog provider without a free rule. */
+  free: { groqIds?: string[]; withPaidProvider?: boolean } = {},
 ) {
   const groq = PROVIDERS.find((p) => p.id === 'groq');
   const body = serializeCatalog(
@@ -60,11 +62,34 @@ export async function signedCatalog(
           status: 'unverified',
           ...groqExtra,
         },
+        ...(free.withPaidProvider
+          ? [
+              {
+                id: 'cerebras',
+                name: 'Cerebras',
+                protocol: 'openai-chat',
+                base_url: 'https://api.cerebras.ai/v1',
+                auth: { type: 'bearer' },
+                discovery: { type: 'openai-models' },
+                status: 'unverified' as const,
+              },
+            ]
+          : []),
       ],
       modelsDev: {
         groq: { models: { 'qwen-coder': { tool_call: true, limit: { context, output: 8192 } } } },
       },
       ...(groqProbe ? { liveness: { groq: groqProbe } } : {}),
+      // Every groq model in the test world is free, so the fixtures route (ADR-045).
+      freeRules: {
+        groq: {
+          kind: 'plan',
+          ...(free.groqIds ? { rule: 'named' as const, ids: free.groqIds } : { rule: 'all' as const }),
+          billing_note: 'Keep billing off.',
+          source: ['https://example.com/groq'],
+          checked: '2026-11-29',
+        },
+      },
       generatedAt: '2026-11-29T03:00:00.000Z',
     }),
   );

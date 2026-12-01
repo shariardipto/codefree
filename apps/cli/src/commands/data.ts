@@ -15,7 +15,7 @@ import { reloadGateway } from '../gateway-reload.js';
 import { ask } from '../io.js';
 import { getMeta } from '../local.js';
 import { isLocalProvider, localProviders } from '../manifests.js';
-import { endpointFor, providerInfo } from '../resolver-data.js';
+import { endpointFor, freeKind, isFreeModel, providerInfo } from '../resolver-data.js';
 import {
   cachedSettings,
   changeSettings,
@@ -72,16 +72,28 @@ async function providersAdd(ctx: Ctx, providerId: string | undefined): Promise<v
     }
   }
   const name = info?.name ?? 'Custom endpoint';
-  const secret = endpoint.auth.type === 'none' ? undefined : await readKey(ctx, name);
+  const db = await ctx.services.db();
+  const { catalog } =
+    info && !fromManifest ? await loadCliCatalog(ctx.services, ctx.args) : { catalog: null };
+  // Only free models are connected (ADR-045): a registry provider needs a rule on the free list.
+  const own = !info || local || fromManifest;
+  const listed = catalogProvider(catalog, providerId);
+  // A provider the catalog lists without a free rule has no free model. Without the catalog nothing is known to
+  // be free yet: the connection is saved, and its models route once the catalog says they're free.
+  if (!own && listed && !listed.free)
+    throw new CliError(
+      `${name} has no free models on Codefree's free list, so Codefree doesn't connect it.`,
+      ExitCode.usage,
+      'not_free',
+    );
+  const keyless = endpoint.auth.type === 'none' || listed?.free?.keyless === true;
+  const secret = keyless ? undefined : await readKey(ctx, name);
   const requested = flagAll(ctx.args, 'model');
   // --embedding <id>: an embedding model, for /v1/embeddings (the catalog marks the ones it knows).
   const embeddings = flagAll(ctx.args, 'embedding');
   const discovered = has(ctx.args, 'no-test') ? [] : await discover(ctx, endpoint, secret);
   const modelIds = [...new Set([...(requested.length > 0 ? requested : discovered), ...embeddings])];
   if (modelIds.length === 0) throw usageError('No models found. Name them with --model <id>.');
-  const db = await ctx.services.db();
-  const { catalog } =
-    info && !fromManifest ? await loadCliCatalog(ctx.services, ctx.args) : { catalog: null };
   // The catalog lists a known provider's models on every device; anything else names its models in the document.
   const inCatalog = catalogProvider(catalog, providerId) !== undefined;
   const connection: Connection = {
@@ -107,10 +119,18 @@ async function providersAdd(ctx: Ctx, providerId: string | undefined): Promise<v
     [{ op: 'connect', connection }],
     secret ? { set: [{ ref: connection.id, value: secret }] } : {},
   );
+  const free = own ? modelIds : modelIds.filter((id) => isFreeModel(listed, id));
+  const note = listed?.free?.kind === 'plan' ? listed.free.billing_note : undefined;
   emit(
     ctx,
-    { id: connection.id, provider: connection.provider, models: modelIds.length },
-    () => `Added ${connection.label} with ${modelIds.length} models (${connection.id}).`,
+    {
+      id: connection.id,
+      provider: connection.provider,
+      models: free.length,
+      ...(note ? { billing_note: note } : {}),
+    },
+    () =>
+      `Added ${connection.label} with ${free.length} free models (${connection.id}).${note ? `\n${note}` : ''}`,
   );
 }
 
@@ -234,31 +254,46 @@ async function useModel(ctx: Ctx, model: string | undefined): Promise<void> {
   );
 }
 
+const FREE_LABEL = { model: 'free model', plan: 'free plan', own: 'your server' } as const;
+
 export async function models(ctx: Ctx, action?: string, target?: string): Promise<void> {
   if (action === 'use') return useModel(ctx, target);
   if (action !== undefined && action !== 'list')
     throw usageError('Usage: codefree models [list] | models use <model>');
   const db = await ctx.services.db();
   const rows = await db.select().from(c.connection);
+  const added = await localProviders(db);
+  const { catalog } = await loadCliCatalog(ctx.services, ctx.args);
+  // Only free models are listed (ADR-045): the free list's kind, or `own` for the user's own servers and URLs.
   const list = rows.flatMap((r) => {
-    const facts = (r.discovery as { models?: ModelEntry[] } | null)?.models ?? [];
-    return r.enabledModels.map((model) => {
+    const discovery = r.discovery as { models?: ModelEntry[]; local?: boolean } | null;
+    const facts = discovery?.models ?? [];
+    const info = providerInfo(r.providerId ?? '', added);
+    const own = !info || isLocalProvider(info) || info.local === true || discovery?.local === true;
+    const listed = catalogProvider(catalog, r.providerId ?? '');
+    return r.enabledModels.flatMap((model) => {
+      const free: keyof typeof FREE_LABEL | undefined = own ? 'own' : freeKind(listed, model);
+      if (!free) return [];
       const f = facts.find((m) => m.id === model);
-      return {
-        model,
-        provider: r.providerId,
-        connection: r.id,
-        context_window: f?.context_window ?? null,
-        tools: f?.tools ?? null,
-        assumed: f?.assumed === true,
-      };
+      return [
+        {
+          model,
+          provider: r.providerId,
+          connection: r.id,
+          free,
+          context_window: f?.context_window ?? null,
+          tools: f?.tools ?? null,
+          assumed: f?.assumed === true,
+        },
+      ];
     });
   });
   emit(ctx, list, () =>
     list.length
       ? list
           .map(
-            (m) => `${m.provider}/${m.model}${m.assumed ? '  (facts assumed: not in the catalog yet)' : ''}`,
+            (m) =>
+              `${m.provider}/${m.model}  ${FREE_LABEL[m.free]}${m.assumed ? '  (facts assumed: not in the catalog yet)' : ''}`,
           )
           .join('\n')
       : 'No models yet.',

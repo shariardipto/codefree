@@ -2,7 +2,14 @@
 // Builds the gateway's ResolverData from the projection: connections with their keys, profiles and aliases.
 
 import type { AuthSpec, ProviderEndpoint } from '@codefree/adapters';
-import { type Catalog, catalogProvider, isDisabled, type ToolCallingStatus } from '@codefree/catalog';
+import {
+  type Catalog,
+  type CatalogProvider,
+  catalogProvider,
+  freeStatus,
+  isDisabled,
+  type ToolCallingStatus,
+} from '@codefree/catalog';
 import { type ClientDb, clientSchema as c } from '@codefree/db/client';
 import type { Connection, ModelFacts, ResolverData } from '@codefree/gateway-core';
 import { PROVIDERS, type ProviderInfo } from '@codefree/registry';
@@ -53,6 +60,8 @@ const factsOf = (m: ModelEntry, probed?: ToolCallingStatus): ModelFacts => ({
   ...(m.dimensions !== undefined ? { dimensions: m.dimensions } : {}),
 });
 
+const markPaid = (free: boolean, facts: ModelFacts): ModelFacts => (free ? facts : { ...facts, paid: true });
+
 /** A media model, as the provider's manifest names it (images, speech or transcription). */
 const withMedia = (
   media: ReadonlyArray<{ id: string; kind: NonNullable<ModelFacts['media']> }> | undefined,
@@ -65,6 +74,20 @@ const withMedia = (
 /** A model that fills in the middle: every model of a FIM provider, or the ones its manifest names. */
 const withFim = (fim: { models?: string[] } | undefined, facts: ModelFacts): ModelFacts =>
   fim && (!fim.models || fim.models.includes(facts.id)) ? { ...facts, fim: true } : facts;
+
+/**
+ * Whether the free list makes a model free (ADR-045): the catalog's mark for a model it knows, else the provider's
+ * rule applied to the id. Without the catalog nothing counts as free, since nothing says so (R13).
+ */
+export function freeKind(provider: CatalogProvider | undefined, id: string): 'model' | 'plan' | undefined {
+  if (!provider) return undefined;
+  const known = provider.models.find((m) => m.id === id);
+  if (known) return known.free;
+  return freeStatus(provider.free, { id })?.kind;
+}
+
+export const isFreeModel = (provider: CatalogProvider | undefined, id: string): boolean =>
+  freeKind(provider, id) !== undefined;
 
 export async function loadResolverData(
   db: ClientDb,
@@ -87,7 +110,13 @@ export async function loadResolverData(
     if (discovery.enabled === false) continue; // turned off in the settings
     const local = discovery.local === true || info?.local === true;
     const mine = credentials.filter((cr) => cr.connectionId === conn.id);
-    const keyless = endpoint.auth.type === 'none';
+    const listedEarly = catalogProvider(catalog, conn.providerId ?? '');
+    // A provider the free list marks keyless serves its free models without a key (ADR-046).
+    const keyless =
+      endpoint.auth.type === 'none' || (listedEarly?.free?.keyless === true && mine.length === 0);
+    // The user's own servers and URLs aren't on the free list; they bill nobody through Codefree.
+    const own = !info || local || isLocalProvider(info);
+    const listed = listedEarly;
     const keySet: Connection['keys'] = keyless
       ? [{ id: `${conn.id}:none`, secret: async () => undefined }]
       : keys
@@ -102,16 +131,15 @@ export async function loadResolverData(
       // The catalog's nightly probe: a provider that failed it is skipped until it passes.
       ...(isDisabled(catalogProvider(catalog, conn.providerId ?? '') ?? {}) ? { disabled: true } : {}),
       // Registry providers are trusted URLs; custom, local and manifest-added ones go through the URL guard.
-      ...(!info || local || isLocalProvider(info) ? { custom: { allowPrivate: local } } : {}),
+      ...(own ? { custom: { allowPrivate: local } } : {}),
       models: (discovery.models ?? []).map((m) =>
-        withMedia(
-          info?.mediaModels,
-          withFim(
-            info?.fim,
-            factsOf(
-              m,
-              catalogProvider(catalog, conn.providerId ?? '')?.models.find((known) => known.id === m.id)
-                ?.tool_calling?.status,
+        markPaid(
+          own || isFreeModel(listed, m.id),
+          withMedia(
+            info?.mediaModels,
+            withFim(
+              info?.fim,
+              factsOf(m, listed?.models.find((known) => known.id === m.id)?.tool_calling?.status),
             ),
           ),
         ),

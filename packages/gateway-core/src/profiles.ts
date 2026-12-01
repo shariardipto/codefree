@@ -32,6 +32,8 @@ export interface ModelFacts {
   speedHint?: number;
   costPerMTokens?: number;
   limits?: Limits;
+  /** Not on the free list: never routed, listed or used as a fallback (ADR-045, R13). */
+  paid?: boolean;
 }
 
 export interface Connection {
@@ -128,7 +130,7 @@ function upstreamsFor(data: ResolverData, modelId: string, connectionId?: string
   for (const connection of data.connections) {
     if (connectionId && connection.id !== connectionId) continue;
     const facts = connection.models.find((m) => m.id === modelId);
-    if (!facts) continue;
+    if (!facts || facts.paid) continue;
     for (const key of connection.keys) {
       out.push({
         route: routeFor(connection, facts, key.id),
@@ -159,7 +161,9 @@ function resolveProfile(data: ResolverData, profile: Profile): Resolution {
     profile.models.length > 0
       ? profile.models
       : profile.mode === 'auto'
-        ? data.connections.flatMap((c) => c.models.map((m) => ({ model: m.id, connectionId: c.id })))
+        ? data.connections.flatMap((c) =>
+            c.models.filter((m) => !m.paid).map((m) => ({ model: m.id, connectionId: c.id })),
+          )
         : [];
   if (entries.length === 0) {
     throw new GatewayError(
@@ -172,7 +176,7 @@ function resolveProfile(data: ResolverData, profile: Profile): Resolution {
     const missing = [...new Set(entries.map((e) => e.model))].join(', ');
     throw new GatewayError(
       'invalid_request',
-      `Profile '${profile.name}' has no usable model: none of ${missing} is enabled on a connection with a key.`,
+      `Profile '${profile.name}' has no usable model: none of ${missing} is a free model enabled on a connection with a key.`,
     );
   }
   return { upstreams, policy: policyFor(profile) };
@@ -188,9 +192,23 @@ function resolveModel(data: ResolverData, modelId: string): Resolution | undefin
       ? upstreamsFor(data, modelId.slice(slash + 1)).filter((u) => u.route.provider === provider)
       : [];
   const upstreams = direct.length > 0 ? direct : scoped;
-  if (upstreams.length === 0) return undefined;
+  if (upstreams.length === 0) {
+    const bare = provider ? modelId.slice(slash + 1) : modelId;
+    const paid = data.connections.some((c) =>
+      c.models.some((m) => m.paid && (m.id === modelId || (c.provider === provider && m.id === bare))),
+    );
+    if (paid) throw paidModel(modelId);
+    return undefined;
+  }
   return { upstreams, policy: { strategy: 'ordered', explore: false } };
 }
+
+/** A request that names a paid model, even one a connection lists: refused, never routed or replaced (R13). */
+export const paidModel = (name: string) =>
+  new GatewayError(
+    'permission',
+    `'${name}' is a paid model. Codefree routes only free models: pick one from /v1/models.`,
+  );
 
 function unknownName(data: ResolverData, name: string): GatewayError {
   const profiles = data.profiles.map((p) => `${PROFILE_PREFIX}${p.name}`);
@@ -241,7 +259,7 @@ export function modelIds(data: ResolverData): string[] {
   const ids = [
     ...data.profiles.map((p) => `${PROFILE_PREFIX}${p.name}`),
     ...data.aliases.filter((a) => !a.name.includes('*')).map((a) => a.name),
-    ...data.connections.flatMap((c) => c.models.map((m) => m.id)),
+    ...data.connections.flatMap((c) => c.models.filter((m) => !m.paid).map((m) => m.id)),
   ];
   return [...new Set(ids)];
 }

@@ -14,7 +14,7 @@ import {
 import { createGateway, type LocalControl, type TokenStore } from '@codefree/gateway-core/server';
 import { eq, like } from 'drizzle-orm';
 import { parseArgs } from './args.js';
-import { cachedCatalog } from './catalog.js';
+import { loadCliCatalog } from './catalog.js';
 import { sessionToken } from './commands/common.js';
 import { loadLocalKeys } from './local-key.js';
 import { CliMcpHub } from './mcp/hub.js';
@@ -67,13 +67,12 @@ export async function createLocalGateway(
   const adminToken = await gatewayAdminToken(services);
   const now = () => services.clock.now();
 
-  let data: ResolverData = await loadResolverData(
-    db,
-    await loadLocalKeys(services),
-    await cachedCatalog(services),
-  );
+  // The catalog says which models are free (ADR-045), so the gateway loads it: the copy kept here, refreshed at most
+  // daily, or the last good one when the server can't be reached.
+  const catalog = async () => (await loadCliCatalog(services, { positionals: [], flags: new Map() })).catalog;
+  let data: ResolverData = await loadResolverData(db, await loadLocalKeys(services), await catalog());
   const reload = async () => {
-    data = await loadResolverData(db, await loadLocalKeys(services), await cachedCatalog(services));
+    data = await loadResolverData(db, await loadLocalKeys(services), await catalog());
   };
 
   const health = new MemoryHealthStore();

@@ -36,6 +36,7 @@ export {
   PROFILE_PREFIX,
   type Profile,
   type ProfileFilters,
+  paidModel,
   type ResolverData,
   resolveName,
 } from './profiles.js';

@@ -26,7 +26,9 @@ describe('the catalog on a machine', () => {
     expect(await a.run('catalog', '--json')).toBe(ExitCode.ok);
     expect(a.io.json()).toMatchObject({ source: 'cache', providers: 1, models: 1, problem: null });
     expect(await a.run('models')).toBe(ExitCode.ok);
-    expect(a.io.stdout.at(-1)).toContain('groq/llama-3.3-70b  (facts assumed: not in the catalog yet)');
+    expect(a.io.stdout.at(-1)).toContain(
+      'groq/llama-3.3-70b  free plan  (facts assumed: not in the catalog yet)',
+    );
   });
 
   it('refuses a tampered catalog, then takes the next good one with --refresh', async () => {
@@ -34,8 +36,9 @@ describe('the catalog on a machine', () => {
     world.catalog.body = good.body.replace('131072', '999999999'); // the signature no longer matches
     const b = world.device({ interactive: false, stdin: `${GROQ_KEY}\n` });
     expect(await b.run('providers', 'add', 'groq', '--key-stdin')).toBe(ExitCode.ok);
+    // Without a good catalog no model is known to be free, so none is listed or routed (ADR-045).
     expect(await b.run('models', '--json')).toBe(ExitCode.ok);
-    expect(facts(b.io.json())['qwen-coder']).toEqual({ context: 128_000, assumed: true });
+    expect(b.io.json()).toEqual([]);
     expect(await b.run('catalog', '--json')).toBe(ExitCode.ok);
     expect(b.io.json()).toMatchObject({ source: 'none', providers: 0, problem: 'bad_signature' });
     expect(await b.run('doctor', '--json')).toBe(ExitCode.error);
@@ -76,7 +79,12 @@ describe('the catalog on a machine', () => {
         ...(groq.models[0] as (typeof groq.models)[number]),
         tool_calling: { status: 'broken', checked: '2026-11-30' },
       },
-      { id: 'llama-3.3-70b', tools: true, tool_calling: { status: 'verified', checked: '2026-11-30' } },
+      {
+        id: 'llama-3.3-70b',
+        tools: true,
+        free: 'plan',
+        tool_calling: { status: 'verified', checked: '2026-11-30' },
+      },
     ];
     const data = await loadResolverData(a.db, await loadLocalKeys(a.services), catalog);
     const facts = Object.fromEntries(
@@ -92,6 +100,26 @@ describe('the catalog on a machine', () => {
       ['llama-3.3-70b', true, undefined],
       ['qwen-coder', true, undefined],
     ]);
+  });
+
+  it('connects and routes only free models: no free rule is refused, a paid model by name gets a 403 (ADR-045)', async () => {
+    Object.assign(
+      world.catalog,
+      await signedCatalog(131_072, undefined, {}, { groqIds: ['qwen-coder'], withPaidProvider: true }),
+    );
+    try {
+      const d = world.device({ interactive: false, stdin: `${GROQ_KEY}\n` });
+      expect(await d.run('providers', 'add', 'cerebras', '--key-stdin', '--json')).toBe(ExitCode.usage);
+      expect(d.io.json()).toMatchObject({ error: { code: 'not_free' } });
+      expect(await d.run('providers', 'add', 'groq', '--key-stdin')).toBe(ExitCode.ok);
+      expect(d.io.stdout.join('\n')).toContain('Keep billing off.');
+      expect(await d.run('models', '--json')).toBe(ExitCode.ok);
+      expect(d.io.json()).toEqual([expect.objectContaining({ model: 'qwen-coder', free: 'plan' })]);
+      expect(await d.run('chat', 'hello', '--model', 'groq/llama-3.3-70b', '--json')).toBe(ExitCode.error);
+      expect(d.io.json()).toMatchObject({ error: { message: expect.stringContaining('paid model') } });
+    } finally {
+      Object.assign(world.catalog, await signedCatalog());
+    }
   });
 
   it('skips a provider the nightly probe disabled, and says so in providers list, doctor and the gateway', async () => {
