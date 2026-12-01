@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Routes (TanStack Router, code-based) and the gate in front of them:
-//  - Privacy and Terms are public;
-//  - approving a CLI code and connecting an editor need a session, but not the vault;
-//  - everything else needs the vault unlocked.
+// Routes (TanStack Router, code-based) and the gate in front of them: Privacy and Terms are public; everything else
+// needs a session, nothing more (no vault or unlock since Phase 5: ADR-041).
 import {
   createRootRoute,
   createRoute,
@@ -17,15 +15,14 @@ import { desktopBridge } from '../lib/desktop.js';
 import { ChatPage } from '../pages/chat.js';
 import { ConnectEditorPage, DeviceApprovePage, DevicesPage } from '../pages/devices.js';
 import { HomePage } from '../pages/home.js';
-import { KeysPage } from '../pages/keys.js';
 import { PrivacyPage, TermsPage } from '../pages/legal.js';
+import { ModelsPage } from '../pages/models.js';
 import { ProfilesPage } from '../pages/profiles.js';
 import { ProvidersPage } from '../pages/providers.js';
 import { SettingsPage } from '../pages/settings.js';
 import { SetupPage } from '../pages/setup.js';
 import { SignInPage } from '../pages/sign-in.js';
-import { UnlockPage } from '../pages/unlock.js';
-import { VaultSetupPage } from '../pages/vault-setup.js';
+import { UsagePage } from '../pages/usage.js';
 import { useApp } from './state.js';
 
 const PUBLIC = new Set(['/privacy', '/terms']);
@@ -55,8 +52,6 @@ function Gate() {
       return <SignInPage />;
   }
   if (SESSION_ONLY.has(pathname)) return <Outlet />;
-  if (app.phase === 'no-vault') return <VaultSetupPage />;
-  if (app.phase === 'locked') return <UnlockPage />;
   return (
     <Shell>
       <Outlet />
@@ -86,7 +81,8 @@ const providersRoute = createRoute({
   component: ProvidersPage,
 });
 const chatRoute = createRoute({ getParentRoute: () => rootRoute, path: '/chat', component: ChatPage });
-const keysRoute = createRoute({ getParentRoute: () => rootRoute, path: '/keys', component: KeysPage });
+const modelsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/models', component: ModelsPage });
+const usageRoute = createRoute({ getParentRoute: () => rootRoute, path: '/usage', component: UsagePage });
 const profilesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/profiles',
@@ -126,7 +122,8 @@ export const router = createRouter({
     dashboardRoute,
     signInRoute,
     providersRoute,
-    keysRoute,
+    modelsRoute,
+    usageRoute,
     // The website runs no AI (ADR-040): the chat is the desktop app's alone.
     ...(desktopBridge() ? [chatRoute] : []),
     profilesRoute,

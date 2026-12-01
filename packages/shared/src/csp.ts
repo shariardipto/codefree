@@ -1,46 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // The web app's security headers (doc/10-security.md, web app CSP). REVIEW REQUIRED: CSP changes need the
-// maintainer. One definition for both hosts: the Worker serves them from the static `_headers` file the web build
-// writes, and the Docker server adds them to every HTML response.
+// maintainer. One definition for every host: the Worker serves them from the static `_headers` file the web build
+// writes, the Docker server adds them to every HTML response, and the desktop app sends them from app://.
+//
+// Since Phase 5 the website runs no AI (ADR-040): pages talk to their own origin only. No provider origins, no
+// loopback gateway (the desktop app's chat goes through its own origin), and no `'wasm-unsafe-eval'`: Argon2id left
+// the browser with the vault (ADR-041).
 
-export interface WebHeadersOptions {
-  /** Provider origins the Playground may call directly (catalog `browser.cors: true`), e.g. https://api.x.ai. */
-  connectOrigins?: readonly string[];
-}
-
-/** Only https origins with no path; anything else is dropped rather than widening the policy. */
-function cleanOrigins(origins: readonly string[]): string[] {
-  const out = new Set<string>();
-  for (const origin of origins) {
-    try {
-      const url = new URL(origin);
-      if (url.protocol === 'https:' && !url.username && !url.password) out.add(url.origin);
-    } catch {
-      // not a URL
-    }
-  }
-  return [...out].sort();
-}
-
-/**
- * The codefree gateway on the user's own computer, for the Playground once paired (doc/04-gateway.md, Pairing). By
- * address, never by name, on any port, since the user picks the gateway's port. The gateway answers only pages it
- * paired with, and only with their own token.
- */
-export const LOOPBACK_GATEWAY = 'http://127.0.0.1:*';
-
-/**
- * The policy. `'wasm-unsafe-eval'` lets Argon2id (hash-wasm) compile its WebAssembly; it allows no JS eval
- * (ADR-025).
- */
-export function webCsp(options: WebHeadersOptions = {}): string {
-  const connect = ["'self'", LOOPBACK_GATEWAY, ...cleanOrigins(options.connectOrigins ?? [])].join(' ');
+/** The policy: everything from the page's own origin, nothing inline, no eval, Trusted Types with no policies. */
+export function webCsp(): string {
   return [
     "default-src 'self'",
-    "script-src 'self' 'wasm-unsafe-eval'",
+    "script-src 'self'",
     "style-src 'self'",
     "img-src 'self' data:",
-    `connect-src ${connect}`,
+    "connect-src 'self'",
     "frame-ancestors 'none'",
     "base-uri 'none'",
     "form-action 'self'",
@@ -51,9 +25,9 @@ export function webCsp(options: WebHeadersOptions = {}): string {
 }
 
 /** Every header the web app's HTML responses carry. */
-export function webSecurityHeaders(options: WebHeadersOptions = {}): Record<string, string> {
+export function webSecurityHeaders(): Record<string, string> {
   return {
-    'content-security-policy': webCsp(options),
+    'content-security-policy': webCsp(),
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
     'cross-origin-opener-policy': 'same-origin',
@@ -73,7 +47,7 @@ export function parseHeadersFile(text: string): Record<string, string> {
 }
 
 /** The same headers as a Cloudflare static-assets `_headers` file, for every path. */
-export function webHeadersFile(options: WebHeadersOptions = {}): string {
-  const lines = Object.entries(webSecurityHeaders(options)).map(([name, value]) => `  ${name}: ${value}`);
+export function webHeadersFile(): string {
+  const lines = Object.entries(webSecurityHeaders()).map(([name, value]) => `  ${name}: ${value}`);
   return `/*\n${lines.join('\n')}\n`;
 }

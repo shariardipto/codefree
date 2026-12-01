@@ -716,7 +716,7 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
   - the Playground, compare and the gateway pairing UI removed from the website
 - **Done:** browser tests open each page with the web CSP and run axe; the Worker's routes leave them to static files; no Playground route remains.
 
-### P5-09 [ ] Website: the dashboard
+### P5-09 [x] Website: the dashboard
 
 - **Read:** 07-clients (web app); 14-decisions (ADR-040, ADR-043).
 - **Make:**

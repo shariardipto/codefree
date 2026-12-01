@@ -1,48 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-// The web app's CSP (doc/10-security.md): what it allows, and that provider origins can't widen it.
+// The web app's CSP (doc/10-security.md): since Phase 5 (ADR-040, ADR-041) pages talk to their own origin only.
 import { describe, expect, it } from 'vitest';
-import { LOOPBACK_GATEWAY, webCsp, webHeadersFile, webSecurityHeaders } from '../src/index.js';
+import { webCsp, webHeadersFile, webSecurityHeaders } from '../src/index.js';
 
 describe('web security headers', () => {
-  it('is strict by default', () => {
+  it('is strict: the page’s own origin only, nothing inline, no eval', () => {
     const csp = webCsp();
     expect(csp).toBe(
-      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; " +
-        "connect-src 'self' http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; " +
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; " +
         "require-trusted-types-for 'script'; trusted-types",
     );
-    // The only wildcard is the loopback gateway's port.
-    expect(csp.replace(LOOPBACK_GATEWAY, '')).not.toMatch(/'unsafe-inline'|'unsafe-eval'|\*/);
-  });
-
-  it('reaches the paired local gateway by address only, never a local name or another host', () => {
-    expect(LOOPBACK_GATEWAY).toBe('http://127.0.0.1:*');
-    const connect =
-      webCsp()
-        .split('; ')
-        .find((d) => d.startsWith('connect-src')) ?? '';
-    expect(connect.split(' ').filter((s) => s.startsWith('http:'))).toEqual([LOOPBACK_GATEWAY]);
-    expect(connect).not.toContain('localhost');
-  });
-
-  it('adds only clean https provider origins to connect-src', () => {
-    const csp = webCsp({
-      connectOrigins: [
-        'https://api.x.ai/v1/chat',
-        'https://api.x.ai',
-        'http://insecure.test',
-        "https://evil.test; script-src 'unsafe-inline'",
-        'https://user:pw@creds.test',
-        'not a url',
-        'https://api.anthropic.com',
-      ],
-    });
-    expect(csp).toContain(
-      "connect-src 'self' http://127.0.0.1:* https://api.anthropic.com https://api.x.ai;",
-    );
-    expect(csp).not.toContain('insecure.test');
-    expect(csp).not.toContain('creds.test');
-    expect(csp).not.toContain("'unsafe-inline'");
+    expect(csp).not.toMatch(/'unsafe-inline'|'unsafe-eval'|'wasm-unsafe-eval'|\*|https?:/);
   });
 
   it('writes the same headers as a static _headers file', () => {

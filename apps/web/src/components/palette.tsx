@@ -23,15 +23,14 @@ export function Palette() {
     const go = (to: string) => () => void navigate({ to });
     return [
       { label: 'Providers', hint: 'Page', run: go('/providers') },
-      { label: 'Keys', hint: 'Page', run: go('/keys') },
+      { label: 'Models', hint: 'Page', run: go('/models') },
+      { label: 'Usage', hint: 'Page', run: go('/usage') },
       { label: 'Profiles', hint: 'Page', run: go('/profiles') },
       // The chat is the desktop app's alone (ADR-040).
       ...(desktopBridge() ? [{ label: 'Chat', hint: 'Page', run: go('/chat') }] : []),
       { label: 'Tools', hint: 'Page', run: go('/tools') },
       { label: 'Devices', hint: 'Page', run: go('/devices') },
       { label: 'Settings', hint: 'Page', run: go('/settings') },
-      { label: 'Sync now', hint: 'Action', run: () => app.syncNow() },
-      { label: 'Lock now', hint: 'Action', run: () => void app.lock() },
       { label: 'Sign out', hint: 'Action', run: () => void app.signOut() },
     ];
   }, [navigate, app]);

@@ -48,7 +48,7 @@ There are no dates. Phase N+1 starts once gate N passes. A gate is an automated 
 **Gate B**
 
 1. End-to-end run:
-   1. Sign in on the web, set a passphrase, and add Groq and Gemini keys.
+   1. Sign in on the web, set a passphrase, and add Groq and Gemini keys (since Phase 5, no passphrase: ADR-041).
    2. On two CI machines, run `login`, `unlock`, `setup claude-code` and `setup codex` (since Phase 5, no passphrase or `unlock`: ADR-041).
    3. Both tools complete a request through the local gateway with no key re-entry.
 2. A key added on machine A works on machine B within 10 s. Since Phase 5 (ADR-042): on B's first request that needs it, with no live server.

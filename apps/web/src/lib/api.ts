@@ -12,21 +12,23 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; headers?: Record<string, string> } = {},
+): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
       method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
-      headers: init.body === undefined ? {} : { 'content-type': 'application/json' },
+      headers: {
+        ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...init.headers,
+      },
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
       credentials: 'same-origin',
     });
   } catch {
-    throw new ApiError(
-      0,
-      'offline',
-      "Can't reach Codefree. Check your connection; your changes are saved here.",
-    );
+    throw new ApiError(0, 'offline', "Can't reach Codefree. Check your connection and try again.");
   }
   if (!res.ok) {
     let code = `http_${res.status}`;

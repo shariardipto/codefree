@@ -28,12 +28,13 @@ The server knows nothing, the gateway is local, and the web app is locked down. 
 
 ## Web app CSP (sent with every HTML response)
 
-`default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:* <browser-enabled provider origins, from the catalog at build>; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; require-trusted-types-for 'script'; trusted-types`
+`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; require-trusted-types-for 'script'; trusted-types`
+
+Since Phase 5 (ADR-040, ADR-041) pages talk to their own origin only: the website runs no AI, so no provider origins; the desktop chat reaches the gateway through the app, so no loopback address; and Argon2id left the browser with the vault, so no `'wasm-unsafe-eval'` (ADR-025 no longer applies).
 
 - **Source:** `webCsp` in `packages/shared/src/csp.ts`, with `x-content-type-options: nosniff`, `referrer-policy: no-referrer`, `cross-origin-opener-policy: same-origin` and a `permissions-policy` that turns off the camera, microphone, location, payment and USB.
-- **`'wasm-unsafe-eval'`:** lets Argon2id (hash-wasm) compile its WebAssembly. It allows no JS eval (ADR-025).
 - **`trusted-types` with no names:** no Trusted Types policy can be made, so every HTML or script sink is blocked. zod's eval probe is turned off (`apps/web/src/no-eval.ts`), because the probe alone is a violation.
-- **connect-src:** https origins only, from providers with `browser.cors: true` in the catalog the deploy ships (`CODEFREE_CATALOG` at build). Anything else is dropped. Plus the local gateway, `http://127.0.0.1:*` (ADR-032): by address, never a name like `localhost`, on any port, since the user picks the gateway's port. The gateway answers only pages it paired with.
+- **connect-src:** `'self'` only. The page reaches the API on its own origin; the desktop app answers `/api/*` and `/gateway/*` itself.
 - **Delivery:** the web build writes `dist/_headers`. Cloudflare's static assets send it on the Worker. The Docker server reads the same file (`mountWeb` in `apps/api/src/web.ts`). The browser tests fail on any CSP violation.
 
 - **Banned:** inline scripts, eval, and third-party scripts, fonts, analytics or CDNs.

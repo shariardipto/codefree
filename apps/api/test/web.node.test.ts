@@ -36,8 +36,8 @@ function webApp(headersFile?: string) {
 
 describe('mountWeb', () => {
   it("sends the build's headers with pages, files and the single-page fallback, but not with the API", async () => {
-    const policy = webCsp({ connectOrigins: ['https://api.x.ai'] });
-    const get = webApp(webHeadersFile({ connectOrigins: ['https://api.x.ai'] }));
+    const policy = webCsp();
+    const get = webApp(webHeadersFile());
     for (const path of ['/', '/app.js', '/keys/deep/link']) {
       const res = await get(path);
       expect(res.status, path).toBe(200);

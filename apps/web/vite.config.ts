@@ -11,21 +11,6 @@ import { parse } from 'yaml';
 import { buildRegistrySite, type SiteCatalog, type SiteInput } from './src/registry-site.js';
 import { APP_ROUTES, buildSite } from './src/site.js';
 
-/**
- * Provider origins the Playground may call, from the catalog the deploy ships (CODEFREE_CATALOG, a
- * catalog.json whose signature the deploy already checked): those with `browser.cors: true`.
- */
-function connectOrigins(): string[] {
-  const file = process.env.CODEFREE_CATALOG;
-  if (!file) return [];
-  const catalog = JSON.parse(readFileSync(file, 'utf8')) as {
-    providers?: Array<{ base_url?: string; browser?: { cors?: boolean } }>;
-  };
-  return (catalog.providers ?? [])
-    .filter((p) => p.browser?.cors === true && p.base_url && !p.base_url.includes('{'))
-    .map((p) => new URL(p.base_url as string).origin);
-}
-
 /** The manifests in one registry folder, as parsed. */
 function manifests<T>(folder: string): T[] {
   const dir = new URL(`../../registry/${folder}/`, import.meta.url);
@@ -96,7 +81,7 @@ function securityHeaders(): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: '_headers',
-        source: webHeadersFile({ connectOrigins: connectOrigins() }),
+        source: webHeadersFile(),
       });
     },
   };

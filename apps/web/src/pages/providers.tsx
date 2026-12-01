@@ -1,97 +1,185 @@
 // SPDX-License-Identifier: Apache-2.0
-// Providers (doc/07-clients.md, web app): the signed catalog with filters, each provider's facts, "Get a key" and
-// Connect, and the user's own connections with a Test button where the provider allows browser calls.
-import { type AuthSpec, listModels } from '@codefree/adapters';
-import type { ConnectionData } from '@codefree/sync';
+// Providers (doc/07-clients.md, dashboard; ADR-040, ADR-041): your connections, each with its key's last four
+// characters, Turn off or on, Replace key and Disconnect; and the signed catalog, to connect one with your key. The
+// key goes to Codefree once, sealed there; the page never gets it back.
+import type { Connection } from '@codefree/sync';
 import { keyHint } from '@codefree/sync';
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useMemo, useState } from 'react';
-import { useApp, useItems } from '../app/state.js';
+import { useChange, useSettings } from '../app/state.js';
 import { Badge, Button, Field, Notice, Page, Panel } from '../components/ui.js';
 import {
   type CatalogProvider,
   disabledNotice,
   fetchCatalog,
-  modelEntry,
+  isFree,
   visibleProviders,
-  worksInBrowser,
 } from '../lib/catalog.js';
-import { removeItem, saveItem } from '../lib/items.js';
-
-const authOf = (p: CatalogProvider): AuthSpec =>
-  p.auth.type === 'header' || p.auth.type === 'query'
-    ? { type: p.auth.type, name: p.auth.name ?? '' }
-    : p.auth.type === 'none'
-      ? { type: 'none' }
-      : { type: 'bearer' };
-
-function priceRange(p: CatalogProvider): string | null {
-  const inputs = p.models.map((m) => m.pricing?.input).filter((v): v is number => v !== undefined);
-  if (inputs.length === 0) return null;
-  const low = Math.min(...inputs);
-  const high = Math.max(...inputs);
-  const usd = (n: number) => (n === 0 ? 'free' : `$${n}`);
-  return low === high ? `${usd(low)} per 1M input tokens` : `${usd(low)}–${usd(high)} per 1M input tokens`;
-}
+import { problemText } from '../lib/settings.js';
 
 export function useCatalog() {
   return useQuery({ queryKey: ['catalog'], queryFn: fetchCatalog, staleTime: 60 * 60 * 1000 });
 }
 
-function ConnectForm({ provider, onDone }: { provider: CatalogProvider; onDone: () => void }) {
-  const app = useApp();
-  const params = provider.base_url_params ?? [];
-  const [label, setLabel] = useState(provider.name);
-  const [secret, setSecret] = useState('');
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [models, setModels] = useState(provider.models.map((m) => m.id).join('\n'));
+/** One of your connections. */
+function Connected({
+  connection,
+  hint,
+  provider,
+}: {
+  connection: Connection;
+  hint?: string;
+  provider?: CatalogProvider;
+}) {
+  const change = useChange();
+  const [replacing, setReplacing] = useState(false);
+  const [key, setKey] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const needsKey = provider.auth.type !== 'none';
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+    } catch (e) {
+      setError(problemText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const notice = disabledNotice(provider);
+  return (
+    <li className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+      <div className="flex flex-wrap items-center gap-2">
+        <strong>{connection.label}</strong>
+        <span className="text-sm text-zinc-600 dark:text-zinc-400">{connection.provider}</span>
+        {!connection.enabled && <Badge>Turned off</Badge>}
+        <span className="text-sm">
+          {hint ? `Key …${hint}` : provider?.auth.type === 'none' ? 'No key needed' : 'No key yet'}
+        </span>
+        {connection.model && <span className="text-sm">Model: {connection.model}</span>}
+      </div>
+      {notice && <Notice tone="warning">{notice}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() =>
+            void run(() => change([{ op: 'enable', id: connection.id, enabled: !connection.enabled }]))
+          }
+        >
+          {connection.enabled ? 'Turn off' : 'Turn on'}
+        </Button>
+        <Button variant="secondary" disabled={busy} onClick={() => setReplacing(!replacing)}>
+          {hint ? 'Replace key' : 'Add key'}
+        </Button>
+        <Button
+          variant="danger"
+          disabled={busy}
+          onClick={() =>
+            void run(() => change([{ op: 'disconnect', id: connection.id }], { remove: [connection.id] }))
+          }
+        >
+          Disconnect
+        </Button>
+      </div>
+      {replacing && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const value = key.trim();
+            if (!value) return;
+            void run(async () => {
+              await change([{ op: 'set_key_hint', id: connection.id, hint: keyHint(value) }], {
+                set: [{ ref: connection.id, value }],
+              });
+              setKey('');
+              setReplacing(false);
+            });
+          }}
+        >
+          <Field
+            label={`API key for ${connection.label}`}
+            type="password"
+            autoComplete="off"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+          />
+          <Button type="submit" disabled={busy || !key.trim()}>
+            Save key
+          </Button>
+        </form>
+      )}
+      {error && <Notice tone="error">{error}</Notice>}
+    </li>
+  );
+}
+
+/** Connect a catalog provider, or any OpenAI-compatible address (`provider` undefined). */
+function ConnectForm({ provider, onDone }: { provider?: CatalogProvider; onDone: () => void }) {
+  const change = useChange();
+  const params = provider?.base_url_params ?? [];
+  const [label, setLabel] = useState(provider?.name ?? 'My endpoint');
+  const [baseUrl, setBaseUrl] = useState('');
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [key, setKey] = useState('');
+  const [models, setModels] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const needsKey = provider?.auth.type !== 'none';
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!app.keys) return;
-    const ids = [...new Set(models.split(/[\s,]+/).filter(Boolean))];
-    if (ids.length === 0) return setError('Name at least one model.');
+    setError(null);
     if (params.some((p) => !values[p]?.trim())) return setError('Fill in every field.');
+    if (!provider && !/^https?:\/\//.test(baseUrl.trim()))
+      return setError('Give the address, starting with https://.');
+    const ids = [...new Set(models.split(/[\s,]+/).filter(Boolean))];
+    if (!provider && ids.length === 0) return setError('Name at least one model this address serves.');
+    const url = provider
+      ? params.reduce(
+          (u, p) => u.replace(`{${p}}`, encodeURIComponent(values[p]?.trim() ?? '')),
+          provider.base_url,
+        )
+      : baseUrl.trim();
+    const secret = key.trim();
+    const connection: Connection = {
+      id: crypto.randomUUID(),
+      provider: provider?.id ?? 'custom',
+      label: label.trim() || provider?.name || 'My endpoint',
+      ...(provider && params.length === 0 ? {} : { base_url: url }),
+      ...(provider?.local ? { local: true } : {}),
+      enabled: true,
+      ...(ids.length > 0 ? { models: ids, model: ids[0] } : {}),
+      ...(secret ? { key_hint: keyHint(secret) } : {}),
+    };
     setBusy(true);
     try {
-      const baseUrl = params.reduce(
-        (url, p) => url.replace(`{${p}}`, encodeURIComponent(values[p]?.trim() ?? '')),
-        provider.base_url,
+      await change(
+        [{ op: 'connect', connection }],
+        secret ? { set: [{ ref: connection.id, value: secret }] } : {},
       );
-      const data: ConnectionData = {
-        provider: provider.id,
-        label: label.trim() || provider.name,
-        ...(params.length > 0 ? { base_url: baseUrl } : {}),
-        models: ids.map((id) => {
-          const known = provider.models.find((m) => m.id === id);
-          return known ? modelEntry(known) : { id, context_window: 128_000, tools: true, assumed: true };
-        }),
-        ...(provider.local ? { local: true } : {}),
-      };
-      const connectionId = await saveItem(app.keys, app.deviceId, 'connection', data);
-      if (needsKey && secret) {
-        await saveItem(app.keys, app.deviceId, 'credential', {
-          connection_id: connectionId,
-          secret,
-          hint: keyHint(secret),
-        });
-      }
-      setSecret('');
-      app.changed();
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemText(e));
       setBusy(false);
     }
   };
 
   return (
-    <Panel title={`Connect ${provider.name}`}>
+    <Panel title={provider ? `Connect ${provider.name}` : 'Connect another address'}>
       <form className="flex flex-col gap-4" onSubmit={save}>
         <Field label="Name" value={label} onChange={(e) => setLabel(e.target.value)} />
+        {!provider && (
+          <Field
+            label="Address"
+            placeholder="https://api.example.com/v1"
+            value={baseUrl}
+            onChange={(e) => setBaseUrl(e.target.value)}
+            hint="Any OpenAI-compatible API."
+          />
+        )}
         {params.map((p) => (
           <Field
             key={p}
@@ -105,30 +193,32 @@ function ConnectForm({ provider, onDone }: { provider: CatalogProvider; onDone: 
             label="API key"
             type="password"
             autoComplete="off"
-            value={secret}
-            onChange={(e) => setSecret(e.target.value)}
-            hint="Encrypted here before it's saved. You can add it later on the Keys page."
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            hint={
+              <>
+                Stored encrypted; only your own apps get it back.{' '}
+                {provider?.auth.key_url && (
+                  <a className="underline" href={provider.auth.key_url} rel="noreferrer" target="_blank">
+                    Get a key
+                  </a>
+                )}
+              </>
+            }
           />
         )}
-        <div className="flex flex-col gap-1">
-          <label htmlFor="connect-models" className="text-sm font-medium">
-            Models
-          </label>
-          <textarea
-            id="connect-models"
-            rows={4}
+        {!provider && (
+          <Field
+            label="Models"
             value={models}
             onChange={(e) => setModels(e.target.value)}
-            className="rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            hint="Separated by commas."
           />
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            One per line. The catalog's facts are used where it knows a model.
-          </p>
-        </div>
+        )}
         {error && <Notice tone="error">{error}</Notice>}
         <div className="flex gap-2">
           <Button type="submit" disabled={busy}>
-            {busy ? 'Saving…' : 'Save connection'}
+            {busy ? 'Connecting…' : 'Connect'}
           </Button>
           <Button variant="ghost" onClick={onDone}>
             Cancel
@@ -139,206 +229,91 @@ function ConnectForm({ provider, onDone }: { provider: CatalogProvider; onDone: 
   );
 }
 
-function YourConnections({ catalog }: { catalog: CatalogProvider[] }) {
-  const app = useApp();
-  const items = useItems();
-  const [results, setResults] = useState<Record<string, string>>({});
-  const connections = items.data?.of('connection') ?? [];
-  const credentials = items.data?.of('credential') ?? [];
-  if (connections.length === 0) return <p className="text-sm">No connections yet. Pick a provider below.</p>;
-
-  const test = async (connectionId: string, provider: CatalogProvider, baseUrl: string) => {
-    const credential = credentials.find((c) => c.data.connection_id === connectionId);
-    setResults((r) => ({ ...r, [connectionId]: 'Testing…' }));
-    try {
-      const models = await listModels(
-        {
-          protocol: provider.protocol as never,
-          baseUrl,
-          auth: authOf(provider),
-          ...(provider.browser?.extra_headers ? { headers: provider.browser.extra_headers } : {}),
-        },
-        credential ? { apiKey: credential.data.secret } : {},
-      );
-      setResults((r) => ({ ...r, [connectionId]: `Works: ${models.length} models.` }));
-    } catch (e) {
-      setResults((r) => ({ ...r, [connectionId]: `Failed: ${e instanceof Error ? e.message : String(e)}` }));
-    }
-  };
-
-  const remove = async (connectionId: string) => {
-    for (const c of credentials.filter((c) => c.data.connection_id === connectionId))
-      await removeItem(app.deviceId, c.itemId);
-    await removeItem(app.deviceId, connectionId);
-    app.changed();
-  };
-
-  return (
-    <ul className="flex flex-col gap-2" aria-label="Your connections">
-      {connections.map((conn) => {
-        const provider = catalog.find((p) => p.id === conn.data.provider);
-        const key = credentials.find((c) => c.data.connection_id === conn.itemId);
-        const browser = provider ? worksInBrowser(provider) : false;
-        return (
-          <li
-            key={conn.itemId}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800"
-          >
-            <div>
-              <p className="font-medium">{conn.data.label}</p>
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                {conn.data.models.length} model{conn.data.models.length === 1 ? '' : 's'} ·{' '}
-                {key ? `key ${key.data.hint}` : 'no key'}
-              </p>
-              {disabledNotice(provider) && <Notice tone="warning">{disabledNotice(provider)}</Notice>}
-              {results[conn.itemId] && (
-                <p role="status" className="text-sm">
-                  {results[conn.itemId]}
-                </p>
-              )}
-            </div>
-            <div className="flex gap-2">
-              {provider && browser ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => void test(conn.itemId, provider, conn.data.base_url ?? provider.base_url)}
-                >
-                  Test
-                </Button>
-              ) : (
-                <span className="text-sm text-zinc-600 dark:text-zinc-400">
-                  Test it with <code>codefree providers test</code>
-                </span>
-              )}
-              <Button variant="ghost" onClick={() => void remove(conn.itemId)}>
-                Remove
-              </Button>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 export function ProvidersPage() {
+  const settings = useSettings();
   const catalog = useCatalog();
   const [query, setQuery] = useState('');
-  const [onlyBrowser, setOnlyBrowser] = useState(false);
-  const [onlyLocal, setOnlyLocal] = useState(false);
   const [onlyFree, setOnlyFree] = useState(false);
-  const [protocol, setProtocol] = useState('');
-  const [connecting, setConnecting] = useState<CatalogProvider | null>(null);
-  const all = catalog.data?.catalog?.providers ?? [];
-  const protocols = useMemo(() => [...new Set(all.map((p) => p.protocol))].sort(), [all]);
-  const shown = visibleProviders(all, { query, onlyBrowser, onlyLocal, onlyFree, protocol });
+  const [connecting, setConnecting] = useState<CatalogProvider | 'custom' | null>(null);
+  const providers = catalog.data?.catalog?.providers ?? [];
+  const shown = useMemo(
+    () =>
+      visibleProviders(providers, {
+        query,
+        onlyFree,
+        onlyBrowser: false,
+        onlyLocal: false,
+        protocol: '',
+      }).slice(0, 60),
+    [providers, query, onlyFree],
+  );
+  const connections = settings.data?.settings.connections ?? [];
+  const hints = new Map(settings.data?.keys.map((k) => [k.ref, k.hint]));
 
   return (
     <Page title="Providers">
-      <Panel title="Your connections">
-        <YourConnections catalog={all} />
-      </Panel>
-      {connecting && <ConnectForm provider={connecting} onDone={() => setConnecting(null)} />}
-      <search className="flex flex-wrap items-end gap-4">
-        <Field
-          label="Search providers"
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <div className="flex flex-col gap-1">
-          <label htmlFor="protocol" className="text-sm font-medium">
-            Protocol
-          </label>
-          <select
-            id="protocol"
-            value={protocol}
-            onChange={(e) => setProtocol(e.target.value)}
-            className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-          >
-            <option value="">Any</option>
-            {protocols.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
+      {settings.isError && <Notice tone="error">{problemText(settings.error)}</Notice>}
+      <Panel title="Your providers">
+        {connections.length === 0 ? (
+          <p className="text-sm">None yet. Pick one below and paste your key.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {connections.map((c) => (
+              <Connected
+                key={c.id}
+                connection={c}
+                {...(hints.get(c.id) ? { hint: hints.get(c.id) as string } : {})}
+                {...(providers.find((p) => p.id === c.provider)
+                  ? { provider: providers.find((p) => p.id === c.provider) as CatalogProvider }
+                  : {})}
+              />
             ))}
-          </select>
-        </div>
-        {(
-          [
-            ['Works in the browser', onlyBrowser, setOnlyBrowser],
-            ['Runs on my machine', onlyLocal, setOnlyLocal],
-            ['Has a free tier', onlyFree, setOnlyFree],
-          ] as const
-        ).map(([label, value, set]) => (
-          <label key={label} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={value} onChange={(e) => set(e.target.checked)} />
-            {label}
-          </label>
-        ))}
-      </search>
-      {catalog.isPending && <p role="status">Loading the catalog…</p>}
-      {catalog.data?.problem === 'bad_signature' && (
-        <Notice tone="warning">A newer catalog failed its signature check and was ignored.</Notice>
-      )}
-      {catalog.data && !catalog.data.catalog && (
-        <Notice tone="warning">The catalog can't be loaded right now. Your connections still work.</Notice>
-      )}
-      <ul className="grid gap-3 sm:grid-cols-2" aria-label="Catalog">
-        {shown.map((p) => {
-          const price = priceRange(p);
-          return (
-            <li
-              key={p.id}
-              className="flex flex-col gap-2 rounded-md border border-zinc-200 p-4 dark:border-zinc-800"
-            >
-              <h2 className="font-semibold">{p.name}</h2>
-              <div className="flex flex-wrap gap-1">
-                <Badge>{p.protocol}</Badge>
-                {worksInBrowser(p) ? (
-                  <Badge tone="good">Works in the browser</Badge>
-                ) : (
-                  <Badge>CLI only</Badge>
-                )}
-                {p.local && <Badge>Runs on your machine</Badge>}
-                {p.data_policy?.trains_on_inputs === false && (
-                  <Badge tone="good">Doesn't train on inputs</Badge>
-                )}
-                {p.data_policy?.trains_on_inputs === true && <Badge tone="warn">May train on inputs</Badge>}
-                {p.status === 'unverified' && <Badge>Unverified</Badge>}
-              </div>
-              <p className="text-sm text-zinc-700 dark:text-zinc-300">
-                {p.models.length > 0
-                  ? `${p.models.length} models in the catalog`
-                  : 'Models are found when you connect'}
-                {price ? ` · ${price}` : ''}
-              </p>
-              {p.free_tier && (
-                <p className="text-sm">
-                  Free tier
-                  {p.free_tier.rpd !== undefined ? `: ${p.free_tier.rpd} requests a day` : ''}
-                  {p.free_tier.verified ? ` (checked ${p.free_tier.verified})` : ''}
-                </p>
-              )}
-              <div className="mt-auto flex gap-2">
-                {p.auth.key_url && (
-                  <a
-                    className="inline-flex items-center rounded-md px-3 py-2 text-sm underline"
-                    href={p.auth.key_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Get a key
-                  </a>
-                )}
+          </ul>
+        )}
+      </Panel>
+      {connecting ? (
+        <ConnectForm
+          {...(connecting === 'custom' ? {} : { provider: connecting })}
+          onDone={() => setConnecting(null)}
+        />
+      ) : (
+        <Panel title="Add a provider">
+          <div className="flex flex-wrap items-end gap-4">
+            <Field label="Search providers" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} />
+              Free tier only
+            </label>
+            <Button variant="secondary" onClick={() => setConnecting('custom')}>
+              Another address
+            </Button>
+          </div>
+          {catalog.isPending && <p role="status">Loading the catalog…</p>}
+          {catalog.data && !catalog.data.catalog && (
+            <Notice tone="warning">
+              The provider list isn't available yet. You can still connect any address.
+            </Notice>
+          )}
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {shown.map((p) => (
+              <li
+                key={p.id}
+                className="flex items-center justify-between gap-2 rounded-md border border-zinc-200 p-2 dark:border-zinc-800"
+              >
+                <span>
+                  {p.name}
+                  {isFree(p) && (
+                    <span className="ml-2 text-sm text-emerald-700 dark:text-emerald-400">free tier</span>
+                  )}
+                </span>
                 <Button variant="secondary" onClick={() => setConnecting(p)}>
-                  Connect {p.name}
+                  Connect
                 </Button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
     </Page>
   );
 }

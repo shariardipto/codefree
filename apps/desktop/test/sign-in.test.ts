@@ -13,17 +13,11 @@ import { fileURLToPath } from 'node:url';
 import { serverSchema } from '@codefree/db';
 import { type ElectronApplication, _electron as electron, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  createVaultIn,
-  createWebWorld,
-  routeGitHubAuthorize,
-  signInWithGitHub,
-} from '../../web/test/world.js';
+import { createWebWorld, routeGitHubAuthorize, signInWithGitHub } from '../../web/test/world.js';
 
 const APP_DIR = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const CLI_MAIN = fileURLToPath(new URL('../../cli/src/main.ts', import.meta.url));
 const ELECTRON = createRequire(import.meta.url)('electron') as string;
-const PASSPHRASE = 'meadow quartz signal harbor 52';
 const noDisplay = process.platform === 'linux' && !process.env.DISPLAY;
 
 /** Bun's own executable, so the app can run the CLI from source without a shell. */
@@ -70,8 +64,7 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     web = await context.newPage();
     await web.goto(`${world.origin}/signin`);
     await signInWithGitHub(web);
-    await web.getByRole('heading', { name: 'Create your vault' }).waitFor();
-    await createVaultIn(web, PASSPHRASE);
+    await web.getByRole('heading', { name: /^Welcome/ }).waitFor();
 
     const bun = bunExecutable();
     const home = mkdtempSync(join(tmpdir(), 'codefree-desktop-home-'));
@@ -135,8 +128,9 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     }, code);
     expect(approved).toBe(200);
 
-    // The CLI stores its session; the app notices, reloads, and the account comes through the bridge.
-    await page.getByRole('heading', { name: 'Unlock your vault' }).waitFor({ timeout: 60_000 });
+    // The CLI stores its session; the app notices, reloads, and the account comes through the bridge: straight to
+    // the dashboard, with nothing to unlock (ADR-041).
+    await page.getByRole('heading', { name: /^Welcome/ }).waitFor({ timeout: 60_000 });
     const devices = await world.deps.db.select().from(serverSchema.device);
     expect(devices.map((d) => d.kind).sort()).toEqual(['cli', 'web']);
     expect(JSON.parse(await runCli('whoami', '--json'))).toMatchObject({ email: 'ada@example.com' });
@@ -145,8 +139,6 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
   it('drives the gateway from the tray, and opens the chat through it', async () => {
     const page = (await app?.firstWindow()) as Page;
     const electronApp = app as ElectronApplication;
-    await page.getByLabel('Passphrase').fill(PASSPHRASE);
-    await page.getByRole('button', { name: 'Unlock', exact: true }).click();
     await page.getByRole('navigation', { name: 'Main' }).waitFor();
 
     const labels = () =>

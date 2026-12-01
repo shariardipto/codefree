@@ -165,6 +165,8 @@ export async function createWebWorld() {
     secret: 'test-secret-0123456789-0123456789-0123456789',
     baseURL: origin,
     github: { clientId: 'gh-test', clientSecret: 'gh-test-secret' },
+    // A test-only key-encryption key (ADR-041).
+    keyEncryptionKey: 'k1:Ae6s1Q0V9mHq3xT2bY7cW4nR8pK5jL0dF1gS6hU2vZw',
   });
   const app = createApp(() => deps);
   mountWeb(app, webDir);
@@ -204,17 +206,4 @@ export async function routeGitHubAuthorize(context: import('playwright').Browser
     back.searchParams.set('state', url.searchParams.get('state') ?? '');
     await route.fulfill({ status: 302, headers: { location: back.toString() } });
   });
-}
-
-/** Vault setup with the type-back confirmation. Returns the recovery key. */
-export async function createVaultIn(page: Page, passphrase: string): Promise<string> {
-  await page.getByLabel('Passphrase', { exact: true }).fill(passphrase);
-  await page.getByLabel('Confirm passphrase').fill(passphrase);
-  await page.getByText('Strong enough.').waitFor();
-  await page.getByRole('button', { name: 'Create vault' }).click();
-  const recoveryKey = (await page.getByLabel('Recovery key').textContent()) ?? '';
-  await page.getByLabel('Or type its last group').fill(recoveryKey.split('-').at(-1) ?? '');
-  await page.getByRole('button', { name: "I've saved it: finish" }).click();
-  await page.getByRole('heading', { name: /^Welcome/ }).waitFor();
-  return recoveryKey;
 }

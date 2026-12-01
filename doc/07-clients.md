@@ -10,75 +10,33 @@ The website is a product page, a download portal and the account's dashboard. It
 - **The app** is `app.html`, the dashboard (below). The build copies it to each of its routes (`<route>.html`, `src/site.ts` `APP_ROUTES`), so a visit or a reload is a static file too; the Docker server falls back to `app.html` for any page that isn't a file. Sign in and Sign up (`/signin`) are the same Google or GitHub sign-in; it comes back to `/dashboard`.
 - **The chat** (the former Playground) is the desktop app's alone: the app registers it only inside the desktop (`desktopBridge()`).
 
-## Web app (apps/web)
+## Dashboard (apps/web; Phase 5)
 
-The web app is the account hub (since Phase 5, the website's dashboard: no Playground, ADR-040). The API Worker serves its static files from the same origin. Users must sign in and unlock.
+The signed-in part of the website, and the same screens in the desktop app. It manages the account; it runs no AI (ADR-040). Sign in is all it takes: no vault, passphrase or unlock (ADR-041).
 
 **How it's built** (apps/web):
 
-- React, TanStack Router and Query, and Tailwind, built by Vite (`--configLoader runner`, so the config can import workspace packages). No runtime style injection, and text never goes in as HTML, so the CSP holds.
-- **The gate:** loading, then signed out (Sign in), no vault (Vault setup), locked (Unlock), then ready (the pages).
-- **Bootstrap:** one call on load (`?since=` the browser's last revision), for the account, the vault state and the first page of changes. Sync uses that page for its first pull when it's under a minute old, so a page load costs one counted request (R9).
-- **The vault key:** a non-extractable CryptoKey kept in IndexedDB (`meta.vault_key`, bound to the user and key version) until Lock. Raw bytes are wiped as soon as the key is imported.
-- **Vault setup** uploads the wraps only after the recovery key is downloaded or its last group typed back.
-- **Strength check:** zxcvbn-ts, loaded on the setup page only. Scores are capped at 1 when the passphrase contains the user's email or name.
-- **Sign-out:** clears every IndexedDB store.
-- **Items:** the same formats as the CLI (`packages/sync/src/items.ts`). They're decrypted in memory to render pages and written as pending records.
-- **Pages:**
-  - Providers lists the signed catalog from this origin (no mirror, because of the CSP). A connection made here gets the catalog's model facts. Test calls the provider from the browser only when the catalog marks it browser-enabled; otherwise the page says to use `codefree providers test`.
-  - Profiles reorder with Up and Down buttons, so the keyboard works.
-  - `/device` and `/connect/vscode` need a session, not the vault. `/connect/vscode?state=&challenge=[&editor=vscode-insiders]` calls `POST /api/v1/connect/start` and shows the code with an "Open the editor" link to `vscode://codefree.codefree/connect?code=&state=` (the P2 extension's id). The browser asks before opening it.
-  - Settings has the passphrase change and a new recovery key (both unwrap with the current passphrase and upload new wraps), Lock, the theme (system, light or dark), and account deletion (type the email). English is the only language so far. **Rotate vault key** asks for the passphrase and shows the new recovery key (doc/06, change and recovery).
-  - Privacy and Terms are public and describe what the code does. The maintainer reviews the wording.
-  - **Ctrl+K** (Cmd+K) opens a palette, a native `<dialog>`, to jump to a page or to sync, lock or sign out.
-- **Tests:** Playwright drives every page under the production CSP, with an axe check on each (WCAG 2.2 AA; no serious or critical findings).
-- **Sync:** `IndexedDbSyncStore` plus `HttpSyncTransport` with the session cookie. It pulls on load, on focus at most once every 5 min, and when the browser comes back online, and pushes the outbox after a 2 s pause. A banner shows when the browser is offline or sync is paused, and says the changes are saved.
+- React, TanStack Router and Query, and Tailwind, built by Vite (`--configLoader runner`). No runtime style injection, and text never goes in as HTML, so the CSP holds (10-security, web app CSP: `connect-src 'self'` only).
+- **The gate:** loading, signed out (Sign in), then the pages. `/device` and `/connect/vscode` need a session only.
+- **Data** (`src/app/state.tsx`, `src/lib/settings.ts`): `/api/v1/bootstrap` once on load for the account; the settings document (`GET /api/v1/settings`, the keys' hints only) on load and on focus at most every 10 minutes (ADR-042); usage (`GET /api/v1/usage`). A change sends any key first (`PUT /api/v1/keys/<connection>`), then the document with the version it read, re-applying after a 412. The page never receives a key's value.
+- **Sign-out** drops the account's data from the page; the browser keeps only the catalog's cache.
+- **Tests:** Playwright drives every page under the production CSP, with an axe check on each (WCAG 2.2 AA; no serious or critical findings), and checks that no API answer the page got carries a key.
 
 | Page | Contents |
 | --- | --- |
-| Sign in | Google and GitHub buttons. Links to Privacy and Terms |
-| Vault | Create a passphrase and save the recovery key, or unlock |
-| Providers | Catalog search with filters: free or paid, local, protocol, capability, data policy, works in browser. Each card shows limits, pricing, "Get a key" and Connect. The user's own connections show health and a Test button |
-| Keys | Credentials shown as hints. Add, rotate, delete |
-| Profiles | Ordered models (drag to reorder), pinned or auto, strategy, filters |
-| Playground | See below |
-| Setup | CLI install command per OS. A `codefree setup <tool>` command for each tool, with a copy button. VS Code links |
+| Sign in (`/signin`) | Google and GitHub; Sign up is the same. Comes back to `/dashboard` |
+| Dashboard | The steps (provider, key, model, use) and what's done; providers connected, the model in use, the last week's tokens |
+| Providers | Your connections: the key's last four characters, Turn off or on, Replace key, Disconnect, the nightly check's notice. The signed catalog with search and a free-tier filter, Connect with a key ("Get a key" link), and any OpenAI-compatible address |
+| Models | The models your enabled providers offer (the catalog's, or a custom address's own list); Use picks one: the connection's chosen model and the default profile's only model, as `codefree models use` does |
+| Usage | Totals for 7, 30 or 90 days, by model and by day, from the devices' daily uploads (ADR-043); what's left: balances providers report, and free-tier allowances from the catalog |
+| Profiles | Your profiles (`codefree/<name>`), pinned or auto; add or remove |
+| Tools (`/tools`) | The CLI's install command per OS and a `codefree setup <tool>` command per tool |
 | Devices | List with last-seen time, revoke. Approve CLI codes (`/device`) and IDE connect (`/connect/vscode`) |
-| Settings | Linked providers, passphrase, recovery key, lock, rotate vault key, theme, language, delete account |
-| Privacy, Terms | Static pages (Google requires them) |
+| Settings | Linked sign-ins, theme, language, delete the account (type the email) |
+| Chat (desktop only) | See Desktop |
+| Privacy, Terms | Public pages (Google requires them) |
 
-### Playground
-
-- **MVP:**
-  - Only connections with `browser.cors: true`.
-  - System prompt and multi-turn messages. Temperature, top-p, max tokens, stop sequences.
-  - Streaming with Markdown and code highlighting, and a Stop button.
-  - Token counts, time to first token, total time.
-  - Copy as curl, JavaScript or Python.
-  - History in IndexedDB only.
-- **P2:** image attachments (see How it's built).
-- **P3:**
-  - Side-by-side compare (`src/pages/playground-compare.tsx`): Chat or Compare at the top. One prompt goes to two or three models at once, each lane with its own connection, model, answer and stats; follow-ups go to every lane. The system prompt and parameters are shared. Text only: images stay in Chat. A compare is one history entry (`SavedChat.compare`, every lane), encrypted like a chat.
-  - Routing through the local gateway after pairing (04-gateway, Pairing): the page shows a code, the user types it into `codefree gateway pair`, and the page gets a token that works only from its origin. A paired gateway is one more entry in the Connection list, "Local gateway (every connection)", with the gateway's model names (profiles such as `codefree/coding`), so providers that block browsers work too.
-  - **Local Network Access (answers Q10):** Chrome and Edge ask before a public page reaches 127.0.0.1. Without the user's yes, the request is stopped in the browser and never reaches the gateway; with it, pairing and chat work. Checked in Edge 158 (`apps/web/test/gateway.test.ts` makes the page's address public with `--ip-address-space-overrides`). Current browsers send no private-network preflight. The Playground reads the permission: when it's denied, it says to allow local network access in the site's settings.
-- **How a request runs:**
-  1. Decrypt the credential in memory.
-  2. Build the call with `packages/adapters`.
-  3. Send it directly to the provider's host.
-  4. Through the gateway instead: OpenAI Chat to `http://127.0.0.1:<port>/v1` with the page's token, which is kept in this browser encrypted with the vault key and never synced (`src/lib/gateway.ts`). The gateway calls the provider from the user's computer (R1).
-- **Provider blocks browser calls:** show "Use it through the CLI" with a link to Setup.
-- **How it's built** (`apps/web/src/pages/playground.tsx`, `src/lib/playground.ts`):
-  - The endpoint comes from the catalog entry, with the browser's extra headers (Anthropic's) and the quirks.
-  - Answers render through `src/lib/markdown.tsx`. It builds React elements only, shows raw HTML as text, links http(s) only and draws no images. Code fences get a small highlighter. An unclosed fence mid-stream renders as code.
-  - Reasoning shows under "Thinking". Stats: time to first token, total time, and input and output tokens when the provider reports them.
-  - Copy as curl, JavaScript or Python puts `CODEFREE_API_KEY` from the environment where the key goes, never the key itself.
-  - Images: pick (Attach image), paste or drop PNG, JPEG, WebP or GIF, up to 4 at a time and 5 MB each. They go only to a model whose connection marks it `vision` (the catalog's fact); for any other model the page refuses them and says why. They're sent as base64 image parts before the text, shown as `data:` thumbnails, and saved with the chat in the encrypted history.
-  - History: each chat is one IndexedDB `playground_history` row, encrypted with the vault key (kind `playground_chat`). It isn't synced, and sign-out clears it.
-  - The browser test replays the recorded streams in `packages/canonical/test/fixtures`, one per protocol (Gate B check 3).
-- **Offline:**
-  - Encrypted items stay in IndexedDB, and a "Sync paused" banner shows.
-  - Edits go to the outbox.
-  - The Playground keeps working.
+- **Ctrl+K** (Cmd+K) opens a palette, a native `<dialog>`, to jump to a page or sign out.
 
 ## CLI (apps/cli, `codefree`)
 

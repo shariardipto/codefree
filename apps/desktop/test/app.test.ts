@@ -77,7 +77,8 @@ describe.skipIf(noDisplay)('the desktop app', () => {
     expect(page.url()).toBe('app://codefree/');
     const csp = await page.evaluate(async () => (await fetch('/')).headers.get('content-security-policy'));
     expect(csp).toContain("default-src 'self'");
-    expect(csp).toContain("connect-src 'self' http://127.0.0.1:*");
+    // The page talks to its own origin only: the chat reaches the gateway through the app (ADR-040).
+    expect(csp).toContain("connect-src 'self';");
   });
 
   it('reaches the CLI sidecar through the preload, and nothing else', async () => {
