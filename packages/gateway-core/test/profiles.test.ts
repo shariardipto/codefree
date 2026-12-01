@@ -7,6 +7,7 @@ import {
   type ModelFacts,
   matchAlias,
   modelIds,
+  planRoute,
   type ResolverData,
   resolveName,
 } from '../src/index.js';
@@ -256,5 +257,66 @@ describe('paid models (ADR-045, R13)', () => {
   it('lists only free models', () => {
     expect(modelIds(mixed)).not.toContain('paid-b');
     expect(modelIds(mixed)).toEqual(expect.arrayContaining(['free-a', 'free-c']));
+  });
+});
+
+describe('Auto and Manual (ADR-048)', () => {
+  const sized: ResolverData = {
+    connections: [
+      connection('groq', [
+        facts('small-8b', { size: 'small', quality: 0.99 }),
+        facts('big-120b', { size: 'large', quality: 0.1 }),
+        facts('paid-x', { size: 'frontier', paid: true }),
+      ]),
+      connection('nvidia', [
+        facts('ultra-550b', { size: 'frontier', quality: 0.2 }),
+        facts('mid-27b', { size: 'medium' }),
+      ]),
+    ],
+    profiles: [],
+    aliases: [],
+  };
+  const order = (data: ResolverData, name = 'codefree/coding') => {
+    const { upstreams, policy } = resolveName(data, name);
+    const plan = planRoute(
+      upstreams.map((u) => u.route),
+      { inputTokens: 10, maxOutputTokens: 10 },
+      policy,
+      new MemoryHealthStore(),
+      { now: 0, random: () => 0.5 },
+    );
+    return plan.routes.map((r) => r.model);
+  };
+
+  it('Auto, the default, uses every free model best first: size class, then score', () => {
+    expect(order(sized)).toEqual(['ultra-550b', 'big-120b', 'mid-27b', 'small-8b']);
+    expect(order(sized, 'codefree/auto')).toEqual(['ultra-550b', 'big-120b', 'mid-27b', 'small-8b']);
+    expect(modelIds(sized)).toContain('codefree/coding');
+  });
+
+  it('Manual follows the user’s on/off choices and order exactly', () => {
+    const manual: ResolverData = {
+      ...sized,
+      mode: {
+        kind: 'manual',
+        entries: [
+          { connectionId: 'groq', model: 'small-8b', on: true },
+          { connectionId: 'nvidia', model: 'ultra-550b', on: false },
+          { connectionId: 'nvidia', model: 'mid-27b', on: true },
+          { connectionId: 'groq', model: 'paid-x', on: true },
+        ],
+      },
+    };
+    expect(order(manual)).toEqual(['small-8b', 'mid-27b']);
+    const none = { ...manual, mode: { kind: 'manual' as const, entries: [] } };
+    expect(() => resolveName(none, 'codefree/coding')).toThrow(/no free model turned on/);
+  });
+
+  it('a profile of the default name stays the user’s own', () => {
+    const own: ResolverData = {
+      ...sized,
+      profiles: [{ name: 'coding', mode: 'pinned', models: [{ model: 'mid-27b' }] }],
+    };
+    expect(order(own)).toEqual(['mid-27b']);
   });
 });

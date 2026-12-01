@@ -827,7 +827,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - CPU time within the free plan on the largest recorded list
   - the rows each call reads and writes
 
-### P6-06 [ ] Auto and Manual
+### P6-06 [x] Auto and Manual
 
 - **Read:** 04-gateway (profiles, strategy); 14-decisions (ADR-048).
 - **Make:**

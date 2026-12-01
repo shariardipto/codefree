@@ -15,7 +15,7 @@ import { reloadGateway } from '../gateway-reload.js';
 import { ask } from '../io.js';
 import { getMeta } from '../local.js';
 import { isLocalProvider, localProviders } from '../manifests.js';
-import { endpointFor, freeKind, isFreeModel, providerInfo } from '../resolver-data.js';
+import { endpointFor, freeKind, isFreeModel, loadResolverData, providerInfo } from '../resolver-data.js';
 import {
   cachedSettings,
   changeSettings,
@@ -256,10 +256,82 @@ async function useModel(ctx: Ctx, model: string | undefined): Promise<void> {
 
 const FREE_LABEL = { model: 'free model', plan: 'free plan', own: 'your server' } as const;
 
+const MODES_USAGE =
+  'Usage: codefree models [list] | use <model> | mode auto|manual | enable <model>… | disable <model>… | order <model>…';
+
+/**
+ * `models mode auto|manual`, `enable|disable <model>…` and `order <model>…` (ADR-048). Auto, the default, uses every
+ * free model best first; Manual uses the models turned on, in the user's order. A model is `provider/model` or a model
+ * id. The default profile follows the mode, so a pinned profile of that name gives way when the mode is set.
+ */
+async function modelMode(ctx: Ctx, action: string, names: readonly string[]): Promise<void> {
+  const db = await ctx.services.db();
+  const { settings } = await cachedSettings(db);
+  const routing = settings.routing ?? { mode: 'auto' as const, manual: [] };
+  const preferred = settings.preferences.default_profile;
+  const fallback = typeof preferred === 'string' ? preferred : 'coding';
+  const data = await loadResolverData(db, undefined, (await loadCliCatalog(ctx.services, ctx.args)).catalog);
+  const free = data.connections.flatMap((c) =>
+    c.models
+      .filter((m) => !m.paid && !m.embedding && !m.media)
+      .map((m) => ({ connection_id: c.id, provider: c.provider, model: m.id })),
+  );
+  const find = (name: string) => {
+    const found = free.find((f) => f.model === name || `${f.provider}/${f.model}` === name);
+    if (!found) throw usageError(`No free model called '${name}'. See \`codefree models\`.`);
+    return found;
+  };
+  const same = (a: { connection_id: string; model: string }, b: { connection_id: string; model: string }) =>
+    a.connection_id === b.connection_id && a.model === b.model;
+  const changes: SettingsChange[] = [];
+  let mode = routing.mode;
+  let entries = [...routing.manual];
+  if (action === 'mode') {
+    const wanted = names[0];
+    if (wanted !== 'auto' && wanted !== 'manual') throw usageError(MODES_USAGE);
+    mode = wanted;
+    changes.push({ op: 'set_mode', mode });
+    if (mode === 'manual' && entries.length === 0) {
+      entries = free.slice(0, 60).map((f) => ({ connection_id: f.connection_id, model: f.model, on: true }));
+      changes.push({ op: 'set_manual', entries });
+    }
+    if (settings.profiles.some((p) => p.name === fallback))
+      changes.push({ op: 'remove_profile', name: fallback });
+  } else {
+    if (names.length === 0) throw usageError(MODES_USAGE);
+    const picked = names.map(find);
+    if (action === 'order') {
+      const first = picked.map((p) => ({
+        connection_id: p.connection_id,
+        model: p.model,
+        on: entries.find((e) => same(e, p))?.on ?? true,
+      }));
+      entries = [...first, ...entries.filter((e) => !picked.some((p) => same(e, p)))];
+    } else {
+      for (const p of picked) {
+        const entry = { connection_id: p.connection_id, model: p.model, on: action === 'enable' };
+        const at = entries.findIndex((e) => same(e, p));
+        if (at >= 0) entries[at] = entry;
+        else entries.push(entry);
+      }
+    }
+    entries = entries.slice(0, 60);
+    changes.push({ op: 'set_manual', entries });
+  }
+  await changeSettings(ctx, changes);
+  const on = entries.filter((e) => e.on);
+  emit(ctx, { mode, manual: entries }, () =>
+    mode === 'auto'
+      ? `Mode: Auto. Tools set up for codefree/${fallback} use every free model, best first.`
+      : `Mode: Manual. ${on.length} model${on.length === 1 ? '' : 's'} on, in this order: ${on.map((e) => e.model).join(' → ') || 'none yet'}.`,
+  );
+}
+
 export async function models(ctx: Ctx, action?: string, target?: string): Promise<void> {
   if (action === 'use') return useModel(ctx, target);
-  if (action !== undefined && action !== 'list')
-    throw usageError('Usage: codefree models [list] | models use <model>');
+  if (action === 'mode' || action === 'enable' || action === 'disable' || action === 'order')
+    return modelMode(ctx, action, ctx.args.positionals.slice(2));
+  if (action !== undefined && action !== 'list') throw usageError(MODES_USAGE);
   const db = await ctx.services.db();
   const rows = await db.select().from(c.connection);
   const added = await localProviders(db);

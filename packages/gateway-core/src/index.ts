@@ -31,6 +31,7 @@ export {
   type Connection,
   createResolver,
   type ModelFacts,
+  type ModelMode,
   matchAlias,
   modelIds,
   PROFILE_PREFIX,

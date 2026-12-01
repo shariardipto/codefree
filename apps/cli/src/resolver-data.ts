@@ -13,9 +13,11 @@ import {
 import { type ClientDb, clientSchema as c } from '@codefree/db/client';
 import type { Connection, ModelFacts, ResolverData } from '@codefree/gateway-core';
 import { PROVIDERS, type ProviderInfo } from '@codefree/registry';
+import type { Settings } from '@codefree/sync';
 import { asc } from 'drizzle-orm';
 import { pendingMarks } from './free-marks.js';
 import { credentialSecret, type ModelEntry } from './items.js';
+import { getMeta } from './local.js';
 import type { ItemKeys } from './local-key.js';
 import { isLocalProvider, localProviders } from './manifests.js';
 
@@ -61,7 +63,8 @@ const factsOf = (m: ModelEntry, probed?: ToolCallingStatus): ModelFacts => ({
   ...(m.dimensions !== undefined ? { dimensions: m.dimensions } : {}),
 });
 
-const markPaid = (free: boolean, facts: ModelFacts): ModelFacts => (free ? facts : { ...facts, paid: true });
+const markPaid = (free: boolean, facts: ModelFacts, size?: ModelFacts['size']): ModelFacts =>
+  free ? (size ? { ...facts, size } : facts) : { ...facts, paid: true };
 
 /** A media model, as the provider's manifest names it (images, speech or transcription). */
 const withMedia = (
@@ -89,6 +92,11 @@ export function freeKind(provider: CatalogProvider | undefined, id: string): 'mo
 
 export const isFreeModel = (provider: CatalogProvider | undefined, id: string): boolean =>
   freeKind(provider, id) !== undefined;
+
+/** The free list's size class for a model (ADR-048): the catalog's, else from its provider's rule. */
+const sizeOf = (provider: CatalogProvider | undefined, id: string) =>
+  provider?.models.find((m) => m.id === id)?.size ??
+  (provider ? freeStatus(provider.free, { id })?.size : undefined);
 
 export async function loadResolverData(
   db: ClientDb,
@@ -154,13 +162,33 @@ export async function loadResolverData(
               factsOf(m, listed?.models.find((known) => known.id === m.id)?.tool_calling?.status),
             ),
           ),
+          sizeOf(listed, m.id),
         ),
       ),
       keys: keySet,
     });
   }
 
+  // The model mode and the default profile's name, from the settings document (ADR-048).
+  const doc = (await getMeta<{ settings: Settings }>(db, 'settings'))?.settings;
+  const preferred = doc?.preferences.default_profile;
   return {
+    ...(doc?.routing
+      ? {
+          mode:
+            doc.routing.mode === 'manual'
+              ? {
+                  kind: 'manual' as const,
+                  entries: doc.routing.manual.map((e) => ({
+                    connectionId: e.connection_id,
+                    model: e.model,
+                    on: e.on,
+                  })),
+                }
+              : { kind: 'auto' as const },
+        }
+      : {}),
+    ...(typeof preferred === 'string' ? { defaultProfile: preferred } : {}),
     connections: resolved,
     profiles: profiles.map((p) => ({
       name: p.name,

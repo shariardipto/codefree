@@ -27,6 +27,8 @@ export {
   type PreferenceValue,
   type Profile,
   ProfileSchema,
+  type Routing,
+  RoutingSchema,
   SETTINGS_FORMAT,
   SETTINGS_MAX_BYTES,
   type Settings,

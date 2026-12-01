@@ -53,7 +53,16 @@ export interface Route extends RouteRef {
   /** Catalog speed hint in [0, 1], used until latency has been observed. */
   speedHint?: number;
   limits?: Limits;
+  /** The free list's size class: Auto mode ranks by it first (ADR-048). */
+  size?: 'frontier' | 'large' | 'medium' | 'small';
 }
+
+const SIZE_RANK: Readonly<Record<NonNullable<Route['size']>, number>> = {
+  frontier: 0,
+  large: 1,
+  medium: 2,
+  small: 3,
+};
 
 export interface RouteRequest {
   /** Estimated input tokens. */
@@ -71,6 +80,8 @@ export interface RouteRequest {
 }
 
 export interface RoutePolicy {
+  /** Auto mode (ADR-048): rank by size class first, best first, then by the strategy's score. */
+  tiered?: boolean;
   strategy?: Strategy;
   /** Default 8, at most 20. */
   maxAttempts?: number;
@@ -196,7 +207,8 @@ export function planRoute(
     };
     return { ...u, score: scoreOf(features, weights) };
   });
-  scored.sort((a, b) => b.score - a.score || a.index - b.index);
+  const tier = (route: Route) => (policy.tiered ? SIZE_RANK[route.size ?? 'medium'] : 0);
+  scored.sort((a, b) => tier(a.route) - tier(b.route) || b.score - a.score || a.index - b.index);
   return { routes: scored.map((s) => s.route), excluded, contextNeeded: need };
 }
 

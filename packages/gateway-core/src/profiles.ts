@@ -34,6 +34,8 @@ export interface ModelFacts {
   limits?: Limits;
   /** Not on the free list: never routed, listed or used as a fallback (ADR-045, R13). */
   paid?: boolean;
+  /** The free list's size class (ADR-048). */
+  size?: 'frontier' | 'large' | 'medium' | 'small';
 }
 
 export interface Connection {
@@ -77,11 +79,46 @@ export interface Alias {
   target: { kind: 'profile' | 'model'; name: string };
 }
 
+/** How the default route picks models (ADR-048): every free model best first, or the user's list in order. */
+export type ModelMode =
+  | { kind: 'auto' }
+  | { kind: 'manual'; entries: Array<{ connectionId: string; model: string; on: boolean }> };
+
 export interface ResolverData {
   connections: Connection[];
   profiles: Profile[];
   aliases: Alias[];
+  /** Auto when absent. */
+  mode?: ModelMode;
+  /** The profile name tools are set up with (`coding` unless the settings say otherwise): without a profile of
+   * that name, it follows the mode, as does `codefree/auto`. */
+  defaultProfile?: string;
 }
+
+/** The default route (ADR-048): Auto ranks every free model by size class, then score; Manual keeps the user's order. */
+function resolveMode(data: ResolverData): Resolution {
+  const mode = data.mode ?? { kind: 'auto' };
+  if (mode.kind === 'manual') {
+    const upstreams = mode.entries
+      .filter((e) => e.on)
+      .flatMap((e) => upstreamsFor(data, e.model, e.connectionId));
+    if (upstreams.length === 0)
+      throw new GatewayError(
+        'invalid_request',
+        'Manual mode has no free model turned on. Turn one on with `codefree models enable`, or switch to Auto.',
+      );
+    return { upstreams, policy: { strategy: 'ordered', explore: false } };
+  }
+  const upstreams = data.connections.flatMap((c) =>
+    c.models.filter((m) => !m.paid).flatMap((m) => upstreamsFor(data, m.id, c.id)),
+  );
+  if (upstreams.length === 0)
+    throw new GatewayError('invalid_request', 'No free model is connected yet. Connect a provider first.');
+  return { upstreams, policy: { strategy: 'balanced', explore: true, tiered: true } };
+}
+
+const isModeName = (data: ResolverData, name: string) =>
+  name === 'auto' || name === (data.defaultProfile ?? 'coding');
 
 const globToRegExp = (pattern: string) =>
   new RegExp(
@@ -121,6 +158,7 @@ function routeFor(connection: Connection, model: ModelFacts, keyId: string): Rou
     ...(model.toolSkill !== undefined ? { toolSkill: model.toolSkill } : {}),
     ...(model.speedHint !== undefined ? { speedHint: model.speedHint } : {}),
     ...(model.limits !== undefined ? { limits: model.limits } : {}),
+    ...(model.size ? { size: model.size } : {}),
   };
 }
 
@@ -225,6 +263,7 @@ export function resolveName(data: ResolverData, name: string): Resolution {
   const asProfile = name.startsWith(PROFILE_PREFIX) ? name.slice(PROFILE_PREFIX.length) : name;
   const profile = data.profiles.find((p) => p.name === asProfile);
   if (profile) return resolveProfile(data, profile);
+  if (name.startsWith(PROFILE_PREFIX) && isModeName(data, asProfile)) return resolveMode(data);
   if (name.startsWith(PROFILE_PREFIX)) throw unknownName(data, name);
 
   const alias = matchAlias(data.aliases, name);
@@ -256,8 +295,10 @@ export function resolveName(data: ResolverData, name: string): Resolution {
 
 /** Ids for /v1/models: profiles, then exact aliases, then every enabled model. */
 export function modelIds(data: ResolverData): string[] {
+  const fallback = data.defaultProfile ?? 'coding';
   const ids = [
     ...data.profiles.map((p) => `${PROFILE_PREFIX}${p.name}`),
+    ...(data.profiles.some((p) => p.name === fallback) ? [] : [`${PROFILE_PREFIX}${fallback}`]),
     ...data.aliases.filter((a) => !a.name.includes('*')).map((a) => a.name),
     ...data.connections.flatMap((c) => c.models.filter((m) => !m.paid).map((m) => m.id)),
   ];

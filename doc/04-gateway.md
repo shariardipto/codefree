@@ -163,6 +163,13 @@ These were left out after reading their pages:
 
 ## Profiles
 
+**Auto and Manual** (ADR-048; `resolveMode` in `packages/gateway-core`): tools are set up with the default profile, `codefree/coding` unless the settings name another. Without a profile of that name, it follows the model mode, as does `codefree/auto`:
+
+- **Auto,** the default, uses every free model of every connected provider. It ranks them by the free list's size class (frontier, large, medium, small), then by the balanced score.
+- **Manual** uses the models the user turned on, in the user's order, with the ordered strategy.
+
+`codefree models mode auto|manual`, `enable`, `disable` and `order` change it. Setting the mode removes a pinned profile of the default name, so the mode applies.
+
 | Mode | Behavior | Default for |
 | --- | --- | --- |
 | pinned | One model plus explicit fallbacks. Sticky for the whole agent session | Coding agents |

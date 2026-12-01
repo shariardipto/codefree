@@ -205,3 +205,16 @@ describe('updateSettings', () => {
     );
   });
 });
+
+describe('the model mode (ADR-048)', () => {
+  it("sets the mode and Manual's list as pure changes, keeping each when the other changes", () => {
+    let s = applyChange(emptySettings(), { op: 'set_mode', mode: 'manual' });
+    expect(s.routing).toEqual({ mode: 'manual', manual: [] });
+    s = applyChange(s, { op: 'set_manual', entries: [{ connection_id: 'c1', model: 'm', on: true }] });
+    expect(s.routing).toEqual({ mode: 'manual', manual: [{ connection_id: 'c1', model: 'm', on: true }] });
+    s = applyChange(s, { op: 'set_mode', mode: 'auto' });
+    expect(s.routing?.manual).toHaveLength(1);
+    const many = Array.from({ length: 61 }, (_, i) => ({ connection_id: 'c1', model: `m${i}`, on: true }));
+    expect(() => applyChange(s, { op: 'set_manual', entries: many })).toThrow();
+  });
+});

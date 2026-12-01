@@ -62,6 +62,12 @@ export const McpServerSchema = z.object({
 
 const preferenceValue = z.union([z.string().max(200), z.number(), z.boolean()]);
 
+/** How the default route picks models (ADR-048): Auto unless set; Manual's list is in the user's order. */
+export const RoutingSchema = z.object({
+  mode: z.enum(['auto', 'manual']),
+  manual: z.array(z.object({ connection_id: id, model: modelId, on: z.boolean() })).max(60),
+});
+
 export const SettingsSchema = z.object({
   format: z.literal(SETTINGS_FORMAT),
   connections: z.array(ConnectionSchema).max(50),
@@ -70,6 +76,7 @@ export const SettingsSchema = z.object({
   mcp_servers: z.array(McpServerSchema).max(30),
   /** Small client preferences, by name: the default profile, the theme and the like. */
   preferences: z.record(z.string().min(1).max(64), preferenceValue),
+  routing: RoutingSchema.optional(),
 });
 
 export type Connection = z.infer<typeof ConnectionSchema>;
@@ -77,6 +84,7 @@ export type Profile = z.infer<typeof ProfileSchema>;
 export type Alias = z.infer<typeof AliasSchema>;
 export type McpServer = z.infer<typeof McpServerSchema>;
 export type Settings = z.infer<typeof SettingsSchema>;
+export type Routing = z.infer<typeof RoutingSchema>;
 export type PreferenceValue = z.infer<typeof preferenceValue>;
 
 export const emptySettings = (): Settings => ({
@@ -139,6 +147,8 @@ export type SettingsChange =
   | { op: 'set_models'; id: string; models: string[] | null }
   | { op: 'set_key_hint'; id: string; hint: string | null }
   | { op: 'mark_paid_model'; id: string; model: string }
+  | { op: 'set_mode'; mode: Routing['mode'] }
+  | { op: 'set_manual'; entries: Routing['manual'] }
   | { op: 'mark_paid_plan'; id: string; since: string; detail: string }
   | { op: 'put_profile'; profile: Profile }
   | { op: 'remove_profile'; name: string }
@@ -209,6 +219,12 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
           ? c
           : { ...c, paid_models: [...(c.paid_models ?? []), change.model].slice(-100) },
       );
+      break;
+    case 'set_mode':
+      next = { ...settings, routing: { mode: change.mode, manual: settings.routing?.manual ?? [] } };
+      break;
+    case 'set_manual':
+      next = { ...settings, routing: { mode: settings.routing?.mode ?? 'auto', manual: change.entries } };
       break;
     case 'mark_paid_plan':
       next = withConnection(settings, change.id, (c) => ({
