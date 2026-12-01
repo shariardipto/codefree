@@ -8,8 +8,8 @@ import type { Connection, ModelFacts, ResolverData } from '@codefree/gateway-cor
 import { PROVIDERS, type ProviderInfo } from '@codefree/registry';
 import { asc } from 'drizzle-orm';
 import { credentialSecret, type ModelEntry } from './items.js';
+import type { ItemKeys } from './local-key.js';
 import { isLocalProvider, localProviders } from './manifests.js';
-import type { ItemKeys } from './vault.js';
 
 /** A provider from the registry, else one added on this device (`added`: manifests.ts, localProviders). */
 export const providerInfo = (id: string, added: readonly ProviderInfo[] = []) =>

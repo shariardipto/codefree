@@ -3,8 +3,6 @@
 import { expect, it } from 'vitest';
 import { checkVectors } from './check-vectors.js';
 
-const isWorkerd = globalThis.navigator?.userAgent === 'Cloudflare-Workers';
-
 it('reproduces the independent Node-crypto vectors', async () => {
-  expect(await checkVectors({ skipArgon2: isWorkerd })).toEqual([]);
+  expect(await checkVectors()).toEqual([]);
 }, 60_000);

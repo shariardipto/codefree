@@ -44,7 +44,7 @@ const exec: Exec = (command, args, stdin) =>
     if (stdin !== undefined) child.stdin?.end(stdin);
   });
 
-/** Reads a line without echoing it (passphrases and keys). */
+/** Reads a line without echoing it (keys). */
 function readHidden(question: string): Promise<string> {
   return new Promise((resolve) => {
     process.stderr.write(question);

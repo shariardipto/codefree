@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // One of the user's MCP servers, run over stdio for the gateway (ADR-027). REVIEW REQUIRED.
 // Started on first use, not before: the hub only creates one for a config this device approved. Its environment is
-// this machine's, without Codefree's own variables (CODEFREE_*: passphrases, tokens), plus the config's.
+// this machine's, without Codefree's own variables (CODEFREE_*: tokens), plus the config's.
 // It stops with its whole process tree.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { statSync } from 'node:fs';

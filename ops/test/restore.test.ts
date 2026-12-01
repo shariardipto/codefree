@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // The restore drill, locally (doc/16-operations.md): an account made through the real API is exported to SQL the
-// way `wrangler d1 export` writes it, loaded into a fresh database, and verify.ts passes, decrypting the test
-// account. Damage it, and verify.ts says what's wrong.
+// way `wrangler d1 export` writes it, loaded into a fresh database, and verify.ts passes, opening the test account's
+// keys. Damage it, and verify.ts says what's wrong.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp, createNodeDeps } from '@codefree/api';
-import { createVault, importVaultKey } from '@codefree/crypto';
+import { newKeyEntry } from '@codefree/crypto';
 import { serverSchema as s } from '@codefree/db';
-import { encryptItemData } from '@codefree/sync';
+import { emptySettings } from '@codefree/sync';
 import Database from 'better-sqlite3';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type SqlReader, verifyRestore } from '../restore/verify.js';
 
-const PASSPHRASE = 'drill passphrase for the test account';
+// A test-only key-encryption key (ADR-041).
+const KEY_ENCRYPTION_KEY = 'k1:Ae6s1Q0V9mHq3xT2bY7cW4nR8pK5jL0dF1gS6hU2vZw';
 const EMAIL = 'restore-drill@example.com';
 const ORIGIN = 'http://localhost:8787';
 const dir = mkdtempSync(join(tmpdir(), 'codefree-drill-'));
@@ -66,6 +67,7 @@ beforeAll(async () => {
     dbPath: file,
     secret: 'test-secret-0123456789-0123456789-0123456789',
     baseURL: ORIGIN,
+    keyEncryptionKey: KEY_ENCRYPTION_KEY,
   });
   const app = createApp(() => deps);
   const now = new Date();
@@ -94,30 +96,39 @@ beforeAll(async () => {
     createdAt: Date.now(),
     lastSeenAt: Date.now(),
   });
-  const call = (path: string, method: string, body: unknown) =>
+  const call = (path: string, method: string, body: unknown, headers: Record<string, string> = {}) =>
     app.request(
       new Request(`${ORIGIN}${path}`, {
         method,
-        headers: { authorization: 'Bearer tok-drill', 'content-type': 'application/json', origin: ORIGIN },
+        headers: {
+          authorization: 'Bearer tok-drill',
+          'content-type': 'application/json',
+          origin: ORIGIN,
+          ...headers,
+        },
         body: JSON.stringify(body),
       }),
     );
-  const vault = await createVault('u-drill', PASSPHRASE);
-  expect((await call('/api/v1/vault', 'PUT', { ...vault.record, previous_key_version: null })).status).toBe(
-    200,
-  );
-  const keys = { key: await importVaultKey(vault.vaultKey), userId: 'u-drill', keyVersion: 1 };
-  const items = [];
-  for (const label of ['Groq', 'Mistral', 'Local']) {
-    const id = crypto.randomUUID();
-    items.push({
-      item_id: id,
-      updated_at: Date.now(),
-      deleted: false,
-      ciphertext: await encryptItemData(keys, id, 'connection', { provider: 'groq', label, models: [] }),
-    });
-  }
-  expect((await call('/api/v1/sync/push', 'POST', { items })).status).toBe(200);
+  const connections = ['groq', 'mistral', 'openrouter'].map((provider) => ({
+    id: `c-${provider}`,
+    provider,
+    label: provider,
+    enabled: true,
+  }));
+  expect(
+    (
+      await call(
+        '/api/v1/settings',
+        'PUT',
+        { settings: { ...emptySettings(), connections } },
+        { 'if-match': '"0"' },
+      )
+    ).status,
+  ).toBe(200);
+  for (const c of connections)
+    expect(
+      (await call(`/api/v1/keys/${c.id}`, 'PUT', { key: `sk-drill-${c.provider}-0123456789` })).status,
+    ).toBe(200);
   deps.close();
   dump = exportSql(file);
 });
@@ -125,34 +136,37 @@ beforeAll(async () => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('the restore drill', () => {
-  it('passes on a clean export and decrypts the test account', async () => {
+  it("passes on a clean export and opens the test account's keys", async () => {
     const report = await verifyRestore(restored(dump), {
-      testAccount: { email: EMAIL, passphrase: PASSPHRASE },
+      testAccount: { email: EMAIL, keyEncryptionKey: KEY_ENCRYPTION_KEY },
     });
     expect(report.problems).toEqual([]);
-    expect(report).toMatchObject({ ok: true, decrypted: { items: 3, failed: 0 } });
-    expect(report.counts).toMatchObject({ user: 1, vault_key: 1, sync_item: 3, sync_counter: 1 });
+    expect(report).toMatchObject({ ok: true, decrypted: { keys: 3, failed: 0 } });
+    expect(report.counts).toMatchObject({ user: 1, user_settings: 1, provider_key: 3 });
   });
 
-  it('reports a wrong passphrase, broken links, counters that disagree, and damaged items', async () => {
+  it('reports a wrong key, broken links, a damaged document and a damaged key', async () => {
     expect(
-      (await verifyRestore(restored(dump), { testAccount: { email: EMAIL, passphrase: 'not it at all' } }))
-        .problems,
-    ).toEqual(["test account: the passphrase didn't unlock its vault"]);
+      (
+        await verifyRestore(restored(dump), {
+          testAccount: { email: EMAIL, keyEncryptionKey: newKeyEntry('k1') },
+        })
+      ).problems,
+    ).toEqual(["test account: 3 of 3 keys didn't open"]);
 
     const damaged = restored(dump);
     damaged.db.exec("DELETE FROM session WHERE id = 's-drill'");
-    damaged.db.exec("UPDATE sync_counter SET items = 7 WHERE user_id = 'u-drill'");
-    damaged.db.exec(
-      "UPDATE sync_item SET ciphertext = X'0102030405' WHERE rowid = (SELECT min(rowid) FROM sync_item)",
-    );
-    const report = await verifyRestore(damaged, { testAccount: { email: EMAIL, passphrase: PASSPHRASE } });
+    damaged.db.exec(`UPDATE user_settings SET document = '{"format":1,"connections":"x"}'`);
+    damaged.db.exec("UPDATE provider_key SET sealed = 'k1.AQID' WHERE ref = 'c-groq'");
+    const report = await verifyRestore(damaged, {
+      testAccount: { email: EMAIL, keyEncryptionKey: KEY_ENCRYPTION_KEY },
+    });
     expect(report.ok).toBe(false);
     expect(report.problems).toEqual(
       expect.arrayContaining([
         'foreign key: a device row points at a missing session',
-        'sync_counter for u-drill: 7 items counted, 3 stored',
-        "test account: 1 items didn't decrypt",
+        expect.stringMatching(/^user_settings for u-drill: /),
+        "test account: 1 of 3 keys didn't open",
       ]),
     );
 

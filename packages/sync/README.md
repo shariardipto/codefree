@@ -1,15 +1,11 @@
 # @codefree/sync
 
-End-to-end-encrypted sync (REVIEW REQUIRED). Spec: `doc/05-accounts-sync.md`.
+The settings document every client shares (ADR-042), and the format the CLI seals values in at rest (REVIEW
+REQUIRED). Spec: `doc/05-accounts-sync.md`, `doc/06-crypto.md`.
 
 | Module | Does |
 | --- | --- |
-| `wire.ts` | The wire format: items, pull, push, live messages (Zod) |
-| `conflict.ts` | `newerThan`: last write wins, a tie goes to the higher device id |
-| `server/` (`@codefree/sync/server`) | `pullChanges` and `pushItems`: one atomic batch, last-write-wins inside the upsert, quotas |
-| `client/engine.ts` | `SyncEngine`: pull pages, push the outbox, merge, reset and restore cases, backoff, debounce, live messages |
-| `client/http.ts` | `HttpSyncTransport`: the API over fetch, with responses validated |
-| `client/live.ts` | `LiveClient`: one socket, reconnect with backoff, a sync on every open |
-| `client/memory-store.ts` | `MemorySyncStore`: the reference store |
+| `settings.ts` | The settings document: its schema, the 8 KB cap, changes as data (`applyChange`), and `updateSettings`, which re-reads and re-applies after a version conflict |
+| `items.ts` | `encryptItemData` and `decryptItemData`: one value sealed under the local master key, bound to its user, id and key version |
 
-Exported from `src/index.ts` and `src/server/index.ts` only.
+Exported from `src/index.ts` only.

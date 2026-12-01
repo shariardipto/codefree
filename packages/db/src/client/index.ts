@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// @codefree/db/client: the client schema (SQLite) and its IndexedDB mirror (doc/08-data-api.md, client tables).
+// @codefree/db/client: the client schema (SQLite) and the website's IndexedDB cache (doc/08-data-api.md, client tables).
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 import type * as schema from './schema.js';
 
@@ -10,7 +10,6 @@ export {
   type ClientRows,
   type ListOptions,
   openClientIdb,
-  type PlaygroundEntry,
   type StoreName,
 } from './idb.js';
 export * as clientSchema from './schema.js';

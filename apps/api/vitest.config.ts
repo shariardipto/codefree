@@ -5,7 +5,7 @@ import { WORKERD_COMPATIBILITY_DATE } from '../../vitest.neutral.js';
 
 const migrations = fileURLToPath(new URL('../../packages/db/migrations/server', import.meta.url));
 
-// One API suite (test/api.suite.ts), two runtimes: workerd with D1 + Durable Objects, and Node with SQLite.
+// One API suite (test/api.suite.ts), two runtimes: workerd with D1, and Node with SQLite.
 export default defineConfig({
   test: {
     projects: [
@@ -18,7 +18,6 @@ export default defineConfig({
             miniflare: {
               compatibilityDate: WORKERD_COMPATIBILITY_DATE,
               d1Databases: ['DB'],
-              durableObjects: { SYNC_HUB: 'SyncHub' },
               ratelimits: { RL_PULL: { namespace_id: '1001', simple: { limit: 20, period: 60 as const } } },
               bindings: {
                 TEST_MIGRATIONS: await readD1Migrations(migrations),

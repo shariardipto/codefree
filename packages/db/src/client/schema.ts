@@ -1,42 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-// Client schema (doc/08-data-api.md, client tables): a local SQLite file (bun:sqlite in the CLI). The web app keeps
-// the same rows in IndexedDB (idb.ts). Migrations are additive only.
+// Client schema (doc/08-data-api.md, client tables): the CLI's local SQLite file (bun:sqlite). The website keeps only
+// its catalog cache, in IndexedDB (idb.ts). Migrations add; a decision that removes a layer drops its tables (0006
+// dropped item sync's records and outbox, and the paired pages' token origin: ADR-040).
 //
-// Two layers:
-//  - sync_record + outbox: what the sync engine moves. Ciphertext only; the item kind is inside it.
-//  - connection, credential, profile, …: the readable projection, rebuilt from records once the vault is unlocked.
-//    Credential secrets are encrypted at rest here too (vault key, or the local master key in local mode).
+// connection, credential, profile, …: rebuilt from the settings document (ADR-042), or kept here in local mode.
+// Credential secrets are sealed at rest under the local master key.
 import { index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-/** Key/value settings of this install: device_id, server_url, user_id, last_rev, vault state. */
+/** Key/value settings of this install: device_id, server_url, user_id, the cached settings document. */
 export const meta = sqliteTable('meta', {
   key: text('key').primaryKey(),
   value: text('value', { mode: 'json' }).notNull(),
 });
 
-export const syncRecord = sqliteTable('sync_record', {
-  itemId: text('item_id').primaryKey(),
-  updatedAt: integer('updated_at').notNull(),
-  deleted: integer('deleted', { mode: 'boolean' }).notNull().default(false),
-  /** base64url, exactly as synced; null for deletions. */
-  ciphertext: text('ciphertext'),
-  deviceId: text('device_id').notNull(),
-});
-
-/** Local changes not yet acknowledged by the server, in the order they were made. */
-export const outbox = sqliteTable(
-  'outbox',
-  {
-    itemId: text('item_id')
-      .primaryKey()
-      .references(() => syncRecord.itemId, { onDelete: 'cascade' }),
-    seq: integer('seq').notNull(),
-  },
-  (t) => [index('outbox_seq_idx').on(t.seq)],
-);
-
 export const connection = sqliteTable('connection', {
-  /** The sync item id. */
+  /** The settings document's connection id. */
   id: text('id').primaryKey(),
   /** A registry provider id, or null for a custom endpoint. */
   providerId: text('provider_id'),
@@ -49,7 +27,7 @@ export const connection = sqliteTable('connection', {
   updatedAt: integer('updated_at').notNull(),
 });
 
-export const KEY_SOURCES = ['vault', 'local'] as const;
+export const KEY_SOURCES = ['local'] as const;
 
 export const credential = sqliteTable(
   'credential',
@@ -58,7 +36,7 @@ export const credential = sqliteTable(
     connectionId: text('connection_id')
       .notNull()
       .references(() => connection.id, { onDelete: 'cascade' }),
-    /** The secret, AES-GCM-encrypted with the key named by `keySource` (doc/06). Never plaintext. */
+    /** The secret, AES-GCM-encrypted under the local master key (doc/06). Never plaintext. */
     secretEnc: text('secret_enc').notNull(),
     keySource: text('key_source', { enum: KEY_SOURCES }).notNull(),
     /** The last 4 characters, for display. */
@@ -166,8 +144,6 @@ export const localToken = sqliteTable('local_token', {
   expiresAt: integer('expires_at'),
   lastUsedAt: integer('last_used_at'),
   revokedAt: integer('revoked_at'),
-  /** A paired web page's token works only from this origin (`codefree gateway pair`). */
-  origin: text('origin'),
 });
 
 /** The router's health snapshot (gateway-core HealthSnapshot). Local only. */

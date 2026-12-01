@@ -2,16 +2,14 @@
 // Builds catalog.json (doc/04-gateway.md, catalog). Sources, newest value winning per field:
 //  1. the manifests in registry/providers;
 //  2. models.dev, for each model's limits, capabilities and prices;
-//  3. the nightly CORS probe, for the `browser` field;
-//  4. the weekly tool-calling probe, for each model's `tool_calling` (a model keeps its last result until the next);
-//  5. the nightly provider probe, for `probe`: a provider that fails is disabled until it passes again.
+//  3. the weekly tool-calling probe, for each model's `tool_calling` (a model keeps its last result until the next);
+//  4. the nightly provider probe, for `probe`: a provider that fails is disabled until it passes again.
 // A manifest's embedding_models are added to its models (replacing a model of the same id), marked as embeddings.
 // When models.dev is unreachable, the last good catalog's model lists stand in, so a build never depends on it.
 
 import { type Liveness, nextLiveness } from './liveness.js';
 import { modelsFromModelsDev } from './models-dev.js';
 import {
-  type BrowserSupport,
   CATALOG_FORMAT,
   type Catalog,
   type CatalogModel,
@@ -36,7 +34,6 @@ export interface ProviderManifest {
   free_tier?: Record<string, number | string>;
   data_policy?: { trains_on_inputs?: boolean; retention_days?: number; source: string };
   terms_url?: string;
-  browser?: BrowserSupport;
   quirks?: string[];
   /** Fill in the middle: the style, and the models that do it (all of them when absent). */
   fim?: { style: 'suffix' | 'mistral' | 'deepseek'; models?: string[] };
@@ -53,8 +50,6 @@ export interface BuildInput {
   modelsDev?: unknown;
   /** The last good catalog. */
   previous?: Catalog | null;
-  /** CORS probe results by provider id. */
-  probes?: Readonly<Record<string, BrowserSupport>>;
   /** Tonight's provider probe results by provider id (none for providers that weren't probed). */
   liveness?: Readonly<Record<string, Liveness>>;
   /** Tool-calling probe results by provider id, then model id. */
@@ -106,7 +101,6 @@ export function buildCatalog(input: BuildInput): Catalog {
         free_tier: m.free_tier,
         data_policy: m.data_policy,
         terms_url: m.terms_url,
-        browser: input.probes?.[m.id] ?? m.browser,
         fim: m.fim,
         probe,
         quirks: m.quirks ?? [],

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Tells a running gateway on this machine to read its routes again after a change here (doc/04-gateway.md, /local).
-// Changes from other devices arrive by live ping, but the sync hub never pings the device that made a change, and
-// the CLI, its gateway and the desktop app (through `codefree bridge`) are one device. Best effort: with no gateway,
-// no admin token (no gateway ever ran here), or no answer within a second, nothing happens.
+// The CLI, its gateway and the desktop app (through `codefree bridge`) are one machine, so a change made here takes
+// effect at once; changes from other devices the gateway reads itself (ADR-044). Best effort: with no gateway, no
+// admin token (no gateway ever ran here), or no answer within a second, nothing happens.
 import type { Services } from './services.js';
 
 export async function reloadGateway(services: Services): Promise<boolean> {

@@ -6,15 +6,12 @@ import {
   ManualScheduler,
   MemoryRateLimiter,
   rateLimiterContract,
-  socketRegistryContract,
 } from '../src/testing/index.js';
 
 rateLimiterContract('memory', () => {
   const clock = new ManualClock(1_700_000_000_000);
   return { limiter: new MemoryRateLimiter(clock), clock };
 });
-
-socketRegistryContract();
 
 describe('webRandom', () => {
   it('returns fresh random bytes and v4 UUIDs', () => {

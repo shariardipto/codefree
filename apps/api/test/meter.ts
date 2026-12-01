@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Metering for workerd tests (doc/09-hosting.md, request budget): Worker requests, Durable Object calls and D1 rows
-// read and written, from D1's result meta. The budget test and the settings tests share it.
+// Metering for workerd tests (doc/09-hosting.md, request budget): Worker requests and D1 rows read and written, from
+// D1's result meta. The budget test and the settings tests share it.
 import { env } from 'cloudflare:workers';
 
 export interface Meter {
   worker: number;
-  durableObject: number;
   rowsRead: number;
   rowsWritten: number;
   routes: string[];
@@ -13,14 +12,13 @@ export interface Meter {
 }
 export const meter = (): Meter => ({
   worker: 0,
-  durableObject: 0,
   rowsRead: 0,
   rowsWritten: 0,
   routes: [],
   inFlight: 0,
 });
 
-/** The Worker's bindings, metered: D1 rows read from each result's meta, and every Durable Object call. */
+/** The Worker's bindings, metered: D1 rows read and written, from each result's meta. */
 export function meteredEnv(m: Meter): typeof env {
   const targets = new WeakMap<object, D1PreparedStatement>();
   const count = <T>(result: T): T => {
@@ -72,27 +70,5 @@ export function meteredEnv(m: Meter): typeof env {
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
-  const SYNC_HUB = new Proxy(env.SYNC_HUB, {
-    get(target, prop) {
-      if (prop === 'get')
-        return (id: DurableObjectId) => {
-          const stub = target.get(id);
-          // Only what the Worker calls, as method calls, so the RPC stub keeps its binding.
-          const call = stub as unknown as Record<'fetch' | 'notify', (...a: unknown[]) => Promise<unknown>>;
-          return {
-            fetch: (...args: unknown[]) => {
-              m.durableObject++;
-              return call.fetch(...args);
-            },
-            notify: (...args: unknown[]) => {
-              m.durableObject++;
-              return call.notify(...args);
-            },
-          };
-        };
-      const value = Reflect.get(target, prop);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
-  return { ...env, DB, SYNC_HUB };
+  return { ...env, DB };
 }

@@ -12,7 +12,7 @@ import { setTheme, storedTheme, type Theme } from '../lib/theme.js';
 interface Me {
   user: { email: string; name: string };
   providers: string[];
-  quota: Record<'items' | 'bytes' | 'devices', { used: number; limit: number }>;
+  quota: { devices: { used: number; limit: number } };
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));

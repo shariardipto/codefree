@@ -16,7 +16,6 @@ const BOOLEAN_FLAGS = new Set([
   'merge',
   'refresh',
   'no-test',
-  'passphrase-stdin',
   'key-stdin',
   'recovery-key',
   'dry-run',

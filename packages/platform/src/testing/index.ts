@@ -53,4 +53,4 @@ export class ManualScheduler implements Scheduler {
   }
 }
 
-export { rateLimiterContract, socketRegistryContract } from './contracts.js';
+export { rateLimiterContract } from './contracts.js';

@@ -739,7 +739,7 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
 - **Make:** sign-in, providers and keys, model choice and usage in the extension, through the settings API or the CLI.
 - **Done:** extension tests connect a provider and pick a model with no passphrase.
 
-### P5-12 [ ] Remove the old layers (review)
+### P5-12 [x] Remove the old layers (review)
 
 - **Read:** 14-decisions (ADR-040 to ADR-042).
 - **Make:**
@@ -747,11 +747,12 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
   - a D1 migration drops the old tables (the test accounts' data is reset)
   - the gate checks that test removed features point to the decision that removed them
 - **Done:** no code, route, table or doc describes a removed layer; the full suite passes.
+- **Landed with it:** the budget test on the new API (the old one ran the removed sync engine), and doc/09's request budget with its measured days; Gate E3 points to ADR-040, so Gate E passes.
 
 ### P5-13 [ ] Capacity for about 10,000 daily users
 
 - **Read:** 09-hosting (budget, headroom); 14-decisions (ADR-044).
-- **Make:** the budget test simulates a day per client mix on the new API; the headroom plan uses the new budget; doc/09 recalculated.
+- **Make:** the budget test simulates a day per client mix on the new API (landed with P5-12); the headroom plan uses the new budget; doc/09 recalculated.
 - **Done:** every simulated day stays within 7 Worker requests, 60 rows read and 5 written per user, and the plan keeps 30% headroom at 10,000 daily users.
 
 ### P5-14 [ ] Gate F

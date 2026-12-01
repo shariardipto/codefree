@@ -41,8 +41,7 @@ function answerGitHub(realFetch: typeof fetch): typeof fetch {
 
 export const GROQ_KEY = 'gsk_test_key_abcdefghijklmnop';
 
-/** A small catalog, signed with a key only this test build trusts: three browser-enabled providers (one per
- * protocol) and a local server. */
+/** A small catalog, signed with a key only this test build trusts: providers of each protocol and a local server. */
 async function testCatalog() {
   const key = await generateSigningKey();
   const body = serializeCatalog(
@@ -56,7 +55,6 @@ async function testCatalog() {
           auth: { type: 'bearer', key_url: 'https://console.groq.com/keys' },
           discovery: { type: 'openai-models' },
           models_source: 'models.dev',
-          browser: { cors: true, verified: '2026-11-29' },
           status: 'unverified',
         },
         {
@@ -66,11 +64,6 @@ async function testCatalog() {
           base_url: 'https://api.anthropic.com/v1',
           auth: { type: 'header', name: 'x-api-key' },
           discovery: { type: 'anthropic-models' },
-          browser: {
-            cors: true,
-            extra_headers: { 'anthropic-dangerous-direct-browser-access': 'true' },
-            verified: '2026-11-29',
-          },
           status: 'unverified',
         },
         {
@@ -80,7 +73,6 @@ async function testCatalog() {
           base_url: 'https://api.openai.com/v1',
           auth: { type: 'bearer' },
           discovery: { type: 'openai-models' },
-          browser: { cors: true, verified: '2026-11-29' },
           status: 'unverified',
         },
         {
@@ -100,7 +92,6 @@ async function testCatalog() {
           base_url: 'https://generativelanguage.googleapis.com/v1beta/openai',
           auth: { type: 'bearer' },
           discovery: { type: 'openai-models' },
-          browser: { cors: false, verified: '2026-11-29' },
           status: 'unverified',
         },
       ],
@@ -132,7 +123,7 @@ export async function createWebWorld() {
   const catalogDir = mkdtempSync(join(tmpdir(), 'codefree-catalog-')); // outside the build's output, which is emptied
   const catalogFile = join(catalogDir, 'catalog.json');
   writeFileSync(catalogFile, catalog.body);
-  process.env.CODEFREE_CATALOG = catalogFile; // connect-src gets the browser-enabled provider
+  process.env.CODEFREE_CATALOG = catalogFile; // the registry site lists its models
   process.env.CODEFREE_TEST_CATALOG_KEY = catalog.publicKey;
   await build({
     root: webRoot,

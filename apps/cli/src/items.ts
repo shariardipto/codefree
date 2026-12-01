@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Keys at rest on this machine: a credential row keeps its key sealed under the local master key (vault.ts), in the
-// same format items used (doc/06-crypto.md), so a secret is only ever decrypted in memory, for one call. Since Phase
-// 5 the rows come from the settings document (settings-sync.ts).
+// Keys at rest on this machine: a credential row keeps its key sealed under the local master key (local-key.ts;
+// doc/06-crypto.md), so a secret is only ever decrypted in memory, for one call. The rows come from the settings
+// document (settings-sync.ts).
 import { type CredentialData, decryptItemData } from '@codefree/sync';
-import type { ItemKeys } from './vault.js';
+import type { ItemKeys } from './local-key.js';
 
 export {
   type ConnectionData,

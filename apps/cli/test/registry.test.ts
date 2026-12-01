@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { clientSchema as c } from '@codefree/db/client';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ExitCode } from '../src/index.js';
-import { API, createWorld, PASSPHRASE } from './harness.js';
+import { API, createWorld } from './harness.js';
 
 const world = createWorld();
 const folder = mkdtempSync(join(tmpdir(), 'codefree-manifests-'));
@@ -209,7 +209,7 @@ describe('codefree registry', () => {
 
   it('makes no call to the API, even signed in: manifests stay on this device (Gate E4)', async () => {
     const webToken = await world.seedAccount('u-manifests', 'manifests@example.com');
-    const d = world.device({ webToken, answers: [PASSPHRASE] });
+    const d = world.device({ webToken });
     expect(await d.run('login', '--json')).toBe(ExitCode.ok);
     const hosted: string[] = [];
     const fetchFn = d.services.fetch;

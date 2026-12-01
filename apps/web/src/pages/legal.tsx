@@ -39,9 +39,17 @@ export function PrivacyPage() {
           browser or app each session started from, so you can spot and revoke one that isn't yours.
         </li>
         <li>
-          Your synced items, encrypted on your device before they are sent. Codefree stores the ciphertext and
-          can't read it. It also stores your vault key wrapped by your passphrase and by your recovery key,
-          which it can't unwrap either.
+          Your settings: the providers you connect and their labels, the models you pick, your profiles and
+          aliases, and the commands of your MCP servers (with the names of their variables, not the values).
+        </li>
+        <li>
+          Your provider keys and MCP variable values, encrypted with a key only the service holds. They are
+          decrypted only to send them to your own signed-in apps (the CLI, the desktop app, VS Code), the
+          website shows only their last four characters, and they are never logged.
+        </li>
+        <li>
+          Daily usage totals your apps send: tokens and requests per day, provider and model, and the balances
+          providers report. They are kept about 90 days.
         </li>
         <li>
           Counters for limits and abuse, such as requests per day. The limit on new accounts per network keeps
@@ -50,10 +58,10 @@ export function PrivacyPage() {
       </ul>
       <H>What Codefree never sees</H>
       <ul className="list-disc pl-6">
-        <li>Your provider keys, your passphrase or your recovery key.</li>
         <li>
           Your prompts and the answers: requests go from your device straight to the provider you chose.
         </li>
+        <li>The tokens your tools use to reach Codefree on your computer.</li>
       </ul>
       <H>Where it runs</H>
       <p>
@@ -62,8 +70,8 @@ export function PrivacyPage() {
       </p>
       <H>Your choices</H>
       <p>
-        You can revoke devices and delete your account in Settings. Deleting it removes your account and
-        synced items from Codefree. The CLI works without an account at all.
+        You can revoke devices and delete your account in Settings. Deleting it removes your account,
+        settings, keys and usage from Codefree. The CLI works without an account at all.
       </p>
       <p>
         Questions: open an issue at{' '}

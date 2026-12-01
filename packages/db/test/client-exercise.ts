@@ -14,12 +14,12 @@ export async function exerciseClientSchema(db: AnyDb): Promise<void> {
 
   await db.insert(c.meta).values([
     { key: 'device_id', value: 'dev-1' },
-    { key: 'last_rev', value: 42 },
+    { key: 'usage_uploaded_day', value: 42 },
   ]);
   const meta = await db.select().from(c.meta);
   assert.deepEqual(Object.fromEntries(meta.map((m) => [m.key, m.value])), {
     device_id: 'dev-1',
-    last_rev: 42,
+    usage_uploaded_day: 42,
   });
 
   // Connections and their encrypted credentials; deleting the connection removes them.
@@ -35,7 +35,7 @@ export async function exerciseClientSchema(db: AnyDb): Promise<void> {
     id: 'cred-1',
     connectionId: 'conn-1',
     secretEnc: 'AQ-encrypted',
-    keySource: 'vault',
+    keySource: 'local',
     hint: 'x9Qz',
     updatedAt: t,
   });
@@ -65,12 +65,6 @@ export async function exerciseClientSchema(db: AnyDb): Promise<void> {
   );
   await db.delete(c.profile).where(eq(c.profile.id, 'p1'));
   assert.equal((await db.select().from(c.profileModel)).length, 0);
-
-  // Synced records and the outbox: removing a record clears its outbox entry.
-  await db.insert(c.syncRecord).values({ itemId: 'i1', updatedAt: t, ciphertext: 'AQID', deviceId: 'dev-1' });
-  await db.insert(c.outbox).values({ itemId: 'i1', seq: 1 });
-  await db.delete(c.syncRecord).where(eq(c.syncRecord.itemId, 'i1'));
-  assert.equal((await db.select().from(c.outbox)).length, 0);
 
   // Local-only tables.
   await db.insert(c.usageLog).values([

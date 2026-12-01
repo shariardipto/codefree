@@ -78,16 +78,6 @@
       }
     },
     "terms_url": { "type": "string", "format": "uri" },
-    "browser": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["cors", "verified"],
-      "properties": {
-        "cors": { "type": "boolean" },
-        "extra_headers": { "type": "object", "additionalProperties": { "type": "string" } },
-        "verified": { "type": "string", "format": "date" }
-      }
-    },
     "fim": {
       "type": "object",
       "additionalProperties": false,

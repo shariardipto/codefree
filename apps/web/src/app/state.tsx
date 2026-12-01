@@ -36,7 +36,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const boot = useQuery({
     queryKey: ['bootstrap'],
-    queryFn: () => fetchBootstrap(0),
+    queryFn: () => fetchBootstrap(),
     staleTime: Number.POSITIVE_INFINITY,
   });
   const [online, setOnline] = useState(() => navigator.onLine);

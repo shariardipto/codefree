@@ -381,7 +381,6 @@ export async function tokens(ctx: Ctx, action: string | undefined, id: string | 
       id: t.hash.slice(0, 12),
       tool: t.tool,
       profile: t.profile,
-      origin: t.origin,
       created_at: t.createdAt,
       last_used_at: t.lastUsedAt,
       revoked: t.revokedAt !== null,
@@ -389,7 +388,7 @@ export async function tokens(ctx: Ctx, action: string | undefined, id: string | 
     emit(ctx, list, () =>
       list.length
         ? list
-            .map((t) => `${t.id}  ${t.tool}  ${t.origin ?? t.profile ?? ''}${t.revoked ? '  (revoked)' : ''}`)
+            .map((t) => `${t.id}  ${t.tool}  ${t.profile ?? ''}${t.revoked ? '  (revoked)' : ''}`)
             .join('\n')
         : 'No tool tokens. `codefree setup <tool>` makes one.',
     );

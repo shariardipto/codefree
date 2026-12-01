@@ -10,11 +10,10 @@ Pin exact versions when scaffolding, using the latest stable release of each at 
 | Local runtime | Bun. The CLI is built with `bun build --compile`, one binary per OS |
 | Self-hosting and tooling | Node 22 LTS |
 | HTTP | Hono + @hono/zod-openapi. The OpenAPI spec and the SDK are generated from Zod |
-| DB | D1 (hosted). A SQLite file in WAL mode: bun:sqlite in the CLI, better-sqlite3 in Docker. IndexedDB through idb or Dexie in the web app |
+| DB | D1 (hosted). A SQLite file in WAL mode: bun:sqlite in the CLI, better-sqlite3 in Docker. IndexedDB (no library) for the website's catalog cache |
 | ORM | Drizzle, SQLite dialect |
-| Live updates | Durable Objects with WebSocket Hibernation. An in-process hub in Docker |
 | Auth | Better Auth: google, github, the device-authorization plugin, bearer sessions. Its Drizzle adapter works on D1 and on better-sqlite3, and the device plugin runs on Workers with D1 (both checked in P0-11) |
-| Crypto | WebCrypto AES-256-GCM. Argon2id through hash-wasm. Ed25519 for the catalog |
+| Crypto | WebCrypto AES-256-GCM. Ed25519 for the catalog |
 | Web | React 19, Vite, TanStack Router and Query, Tailwind 4, shadcn/ui |
 | Agent | Codefree's own engine behind AgentEngine (P2) |
 | IDE | VS Code extension (esbuild, webview) on the Marketplace and Open VSX |

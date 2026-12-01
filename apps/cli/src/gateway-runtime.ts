@@ -11,24 +11,17 @@ import {
   MemoryHealthStore,
   type ResolverData,
 } from '@codefree/gateway-core';
-import {
-  createGateway,
-  generateToolToken,
-  hashToken,
-  type LocalControl,
-  MemoryPairing,
-  type TokenStore,
-} from '@codefree/gateway-core/server';
-import { and, eq, gt, isNotNull, isNull, like, or } from 'drizzle-orm';
+import { createGateway, type LocalControl, type TokenStore } from '@codefree/gateway-core/server';
+import { eq, like } from 'drizzle-orm';
 import { parseArgs } from './args.js';
 import { cachedCatalog } from './catalog.js';
 import { sessionToken } from './commands/common.js';
+import { loadLocalKeys } from './local-key.js';
 import { CliMcpHub } from './mcp/hub.js';
 import { loadResolverData } from './resolver-data.js';
 import type { Services } from './services.js';
 import { cachedSettings, pullSettings } from './settings-sync.js';
 import { uploadUsageIfDue } from './usage-upload.js';
-import { loadItemKeys } from './vault.js';
 
 /** Requests that reach a provider: the ones a missing model or a stale key can fail. */
 const MODEL_PATHS = /^\/v1\/(?:chat\/completions|completions|responses|messages|embeddings|images\/|audio\/)/;
@@ -76,11 +69,11 @@ export async function createLocalGateway(
 
   let data: ResolverData = await loadResolverData(
     db,
-    await loadItemKeys(services),
+    await loadLocalKeys(services),
     await cachedCatalog(services),
   );
   const reload = async () => {
-    data = await loadResolverData(db, await loadItemKeys(services), await cachedCatalog(services));
+    data = await loadResolverData(db, await loadLocalKeys(services), await cachedCatalog(services));
   };
 
   const health = new MemoryHealthStore();
@@ -107,7 +100,6 @@ export async function createLocalGateway(
             scopes: row.scopes,
             expiresAt: row.expiresAt,
             revokedAt: row.revokedAt,
-            origin: row.origin,
           }
         : undefined;
     },
@@ -129,7 +121,6 @@ export async function createLocalGateway(
         id: t.hash.slice(0, 12),
         tool: t.tool,
         profile: t.profile,
-        origin: t.origin,
         revoked: t.revokedAt !== null,
       })),
     revokeToken: async (id) =>
@@ -142,39 +133,6 @@ export async function createLocalGateway(
       ).length === 1,
   };
 
-  // Web pages the user pairs with `codefree gateway pair` (doc/07-clients.md, Playground): each gets a token that
-  // works only from its origin. Requests wait in memory; tokens are kept hashed, like the tools' tokens.
-  const pairing = new MemoryPairing(
-    {
-      mint: async (origin, at) => {
-        const token = generateToolToken();
-        await db.insert(c.localToken).values({
-          hash: await hashToken(token),
-          tool: 'web',
-          profile: null,
-          scopes: ['gateway'],
-          createdAt: at,
-          origin,
-        });
-        return token;
-      },
-      origins: async (at) =>
-        (
-          await db
-            .selectDistinct({ origin: c.localToken.origin })
-            .from(c.localToken)
-            .where(
-              and(
-                isNotNull(c.localToken.origin),
-                isNull(c.localToken.revokedAt),
-                or(isNull(c.localToken.expiresAt), gt(c.localToken.expiresAt, at)),
-              ),
-            )
-        ).map((r) => r.origin as string),
-    },
-    now,
-  );
-
   // /mcp: Codefree's own tools, and the MCP servers this device approved (ADR-027).
   const mcp = new CliMcpHub(services);
   // Set when a provider rejects a key during a request: the settings may hold a newer one.
@@ -183,7 +141,6 @@ export async function createLocalGateway(
     port,
     adminToken,
     tokens,
-    pairing,
     mcp: { hub: mcp, version: services.version },
     resolver: createResolver(() => data),
     health,

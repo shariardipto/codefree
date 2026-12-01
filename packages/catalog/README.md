@@ -6,7 +6,7 @@ Spec: `doc/04-gateway.md` (catalog), ADR-024. Public API: `src/index.ts`.
 
 - `buildCatalog`, `serializeCatalog`: manifests + models.dev facts + probe results → `catalog.json`.
 - `signCatalog`, `verifyCatalog`, `generateSigningKey`: detached Ed25519 (WebCrypto).
-- `probeCors`: the preflight a Playground request would send.
+- `probeLiveness`, `probeToolCalling`: the nightly provider probe and the weekly tool-calling probe.
 - `loadCatalog`: cache, daily refresh, mirror fallback; a copy that fails the signature check is never used.
 - `CATALOG_PUBLIC_KEYS` (`src/keys.ts`): the keys clients trust.
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Small helpers over the client database: the meta table (device id, server, user, vault key version).
+// Small helpers over the client database: the meta table (device id, server, user, the cached settings).
 import { type ClientDb, clientSchema as c } from '@codefree/db/client';
 import { eq } from 'drizzle-orm';
 
@@ -8,7 +8,6 @@ export type MetaKey =
   | 'server_url'
   | 'user_id'
   | 'email'
-  | 'vault_key_version'
   | 'endpoints'
   | 'mode'
   /** The settings document and its version (settings-sync.ts), and the keys sealed under the local master key. */

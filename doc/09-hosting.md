@@ -9,8 +9,7 @@ Hosting costs $0: Cloudflare Workers Free and free GitHub features only. There's
 | API | Worker `codefree` at `codefree.<subdomain>.workers.dev` |
 | Web files (the website's landing, download and setup pages, the app at each of its routes), catalog, Privacy and Terms pages, the registry site (`/registry/`) | Static assets on the same Worker. These are free, unlimited and not counted as requests; `run_worker_first` covers only `/api/*` |
 | Database | D1 `codefree` |
-| Live pings | Durable Object class `SyncHub` (SQLite-backed) |
-| Housekeeping | A daily Cron job purges tombstones, expired codes and old audit rows |
+| Housekeeping | A daily Cron job purges expired codes and sessions, old devices, audit rows and usage months |
 | Code, CI, releases, the GHCR image | Public GitHub repo |
 | Discovery | `ops/endpoints.json` |
 
@@ -30,60 +29,60 @@ These come from Cloudflare's docs (November 2026). They reset at 00:00 UTC. Over
 | D1 storage | 500 MB per database, 5 GB total, 10 databases |
 | D1 queries | 50 per invocation (a batch counts as 1) |
 | D1 Time Travel | 7 days |
-| DO requests | 100k a day. Incoming WebSocket messages count 1 per 20 |
-| DO duration | 13,000 GB-s a day. Hibernated objects use none |
-| DO storage | 5 GB |
 
-## Request budget
+## Request budget (ADR-044)
 
-> Phase 5 replaces this budget and the headroom below (ADR-044): 7 Worker requests, 60 D1 rows read and 5 written per active user a day, no Durable Object, about 10,000 daily users. P5-13 recalculates both sections; until then they describe Phase 4's system.
+**Budget, averaged per active user per day:**
 
-**Targets, averaged per active user per day:**
+- at most 7 Worker requests
+- at most 60 D1 rows read
+- at most 5 D1 rows written
+- no Durable Object requests (there is none: ADR-040)
 
-- at most 15 Worker requests
-- at most 5 DO requests
-- at most 100 D1 rows read (ADR-026)
+At these, the Worker request limit allows about 14,000 daily users. The target is about 10,000, which keeps 30% headroom on every free limit (see Headroom).
 
-At these targets the Worker request limit allows at most about 6,600 daily users. The target is about 4,600, which keeps 30% headroom on every free limit (see Headroom; ADR-036).
-
-| Event | Worker requests | DO requests |
-| --- | --- | --- |
-| Web load (static) | 0 | 0 |
-| Web start: bootstrap | 1 | 0 |
-| Web focus pull (at most once per 5 min) | 1 | 0 |
-| Push (2 s debounce, up to 50 items) | 1 | 1 |
-| CLI or desktop start: bootstrap and socket | 2 | 1 |
-| Desktop push, then the CLI's pull (one device: no ping) | 2 | 1 |
-| Ping, then pull | 1 | 0 |
-| Socket reconnect | 1 | 1 |
-| Web sign-in | About 3 | 0 |
-| CLI login (code, polls every 5 s, token) | About 5–10, once | 0 |
-| Uptime monitor | 48 a day in total | 0 |
+| Event | Worker requests |
+| --- | --- |
+| Website pages, the dashboard's files, the catalog | 0 (static) |
+| Dashboard start: the bootstrap call, then the settings | 2 |
+| Dashboard focus (at most every 10 minutes) | 1 |
+| A change to the settings, or a key | 1 each |
+| The usage page | 1 |
+| A CLI command that uses the settings (at most every 10 minutes; 304 when nothing changed) | 1 |
+| The gateway: a model missing or a key refused (at most every 5 minutes), and every 6 hours while in use | 1 each |
+| Usage upload, once a day per device | 1 |
+| Desktop app | The dashboard's calls through the CLI, and the CLI's read after a change |
+| VS Code | The CLI's calls |
+| Web sign-in | About 3 |
+| CLI login (code, polls every 5 s, token) | About 5–10, once |
+| Uptime monitor | 48 a day in total |
 
 **Rules:**
 
 - **Static paths:** static files and the catalog never go through Worker routes (`run_worker_first: ["/api/*"]`).
 - **Start:** an app start makes one bootstrap call.
-- **No polling:** no timers.
-- **Pushes:** batched, and they don't pull first. The engine pulls only on a start, a focus pull, a ping or a `sync`, and the server's newest-wins rule settles conflicts.
-- **Web start:** the bootstrap call's page of changes answers the first pull (`primeFirstPull` in packages/sync).
-- **Measured** (`apps/api/test/budget.workerd.test.ts`, a simulated day running the real client sync code against the Worker in workerd), per user per day:
+- **No polling:** no timers, except the gateway's 6-hour read while it serves requests. No live server and no sockets.
+- **Reads send the version they have:** an unchanged document is a 304 and a few rows.
+- **Last seen:** a device session writes its last-seen time at most once a day.
+- **Measured** (`apps/api/test/budget.workerd.test.ts`: a simulated day per client mix, making the clients' calls against the Worker in workerd), per user per day:
 
-  | Day | Worker requests | DO requests | D1 rows read | D1 rows written |
-  | --- | --- | --- | --- | --- |
-  | Web only (two visits, focus pulls, six item changes) | 12 | 4 | 82 | 25 |
-  | CLI plus web | 10 | 3 | 70 | 12 |
-  | CLI plus desktop (the app on the CLI's session) | 10 | 3 | 82 | 11 |
-  | CLI plus VS Code | 8 | 4 | 79 | 12 |
+  | Day | Worker requests | D1 rows read | D1 rows written |
+  | --- | --- | --- | --- |
+  | Setup on the website: sign in, connect a provider with its key, pick a model | 5 | 25 | 8 |
+  | Web only: a visit, the usage page, a change, a return | 5 | 30 | 2 |
+  | CLI with the gateway in use all day | 4 | 26 | 3 |
+  | CLI plus web | 6 | 56 | 6 |
+  | CLI plus desktop (the app on the CLI's session) | 6 | 59 | 4 |
+  | CLI plus VS Code | 4 | 43 | 4 |
+  | **Average** | **5** | **40** | **4.5** |
 
-  Phase 4 adds no hosted request: the registry site is static files, and manifests added with `codefree registry add` stay on the device (Gate E4).
-
-  Each item change writes 3 rows: the row and two index entries. A day may write up to 25; more fails the test, so a new write gets planned for. ACP and pairing make no hosted call at all (`apps/cli/test/agent-commands.test.ts` and `pair.test.ts`, signed in).
-- **Sockets:** one per device, with protocol pings only.
-- **Errors:** back off and honor Retry-After.
-- **New hosted calls:** every one must be added to the table above and to `apps/api/test/budget.workerd.test.ts`. That test simulates a day for four user types (web only, CLI plus web, CLI plus desktop, CLI plus VS Code) and fails if any target is exceeded.
+  The days must average within the budget, and no day may pass 7 requests, 80 rows read or 10 written; more fails the test, so a new call, read or write gets planned for. A settings write is 2 rows (the row and its index), a key 4 (and the version), a usage upload 2. ACP and the agent make no hosted call (`apps/cli/test/agent-commands.test.ts`, signed in).
+- **Errors:** a failed read keeps the cached settings, with no retry loop; 429s honor Retry-After.
+- **New hosted calls:** every one must be added to the table above and to `apps/api/test/budget.workerd.test.ts`.
 
 ## Headroom (Gate D4; ADR-036)
+
+> P5-13 recalculates this section for ADR-044's budget (about 10,000 daily users); until then it shows the earlier plan.
 
 At the target of about 4,600 daily users, the planned use of every daily free limit stays at or under 70%, the line quota-watch alerts at (`ops/monitor/headroom.ts`, checked by `ops/test/headroom.test.ts`):
 
@@ -131,8 +130,11 @@ At the target of about 4,600 daily users, the planned use of every daily free li
       "migrations_dir": "../packages/db/migrations/server"
     }
   ],
-  "durable_objects": { "bindings": [{ "name": "SYNC_HUB", "class_name": "SyncHub" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncHub"] }],
+  // v2 deleted the live pings' Durable Object class (ADR-040).
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SyncHub"] },
+    { "tag": "v2", "deleted_classes": ["SyncHub"] }
+  ],
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true }
 }
@@ -164,7 +166,7 @@ At the target of about 4,600 daily users, the planned use of every daily free li
 | --- | --- | --- |
 | ci.yml | PR, push | Lint, typecheck, unit tests, API tests in workerd plus the same tests against the Docker build, Playwright, provider fixtures, budget test |
 | deploy.yml | CI passing on main, or by hand | Fetch and check the last good catalog, build the web app with it, apply D1 migrations, `wrangler deploy`, health check. Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (without them it skips with a warning) |
-| catalog.yml | Nightly, or by hand | Build the catalog, run probes (CORS, and the provider probe that disables a provider that fails), sign, update `catalog-latest`, deploy as static, record CORS changes in the manifests. Secrets: `CATALOG_SIGNING_KEY`; `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the deploy (without them only the mirror is updated) |
+| catalog.yml | Nightly, or by hand | Build the catalog, run the provider probe (a provider that fails is disabled), sign, update `catalog-latest`, deploy as static. Secrets: `CATALOG_SIGNING_KEY`; `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the deploy (without them only the mirror is updated) |
 | release.yml | Tag `v*` | See below |
 | tool-probe.yml | Weekly (Monday), or by hand | The tool-calling probe (ADR-028) on the published catalog, with up to 5 models per provider. It uploads `tool-probes.json` to `catalog-latest`, and catalog.yml adds the results. Secrets: `PROBE_KEY_<PROVIDER>` (GROQ, CEREBRAS, GOOGLE_GEMINI, MISTRAL, OPENROUTER, GITHUB_MODELS, SAMBANOVA, NVIDIA, HUGGINGFACE, COHERE, CHUTES); a provider without one is skipped |
 | uptime.yml, quota-watch.yml | Schedule | See 16-operations.md. They read `ops/endpoints.json` and `ops/monitor/quota.ts` |

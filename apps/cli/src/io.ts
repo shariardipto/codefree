@@ -7,7 +7,7 @@ export interface CliIo {
   err(text: string): void;
   /** Interactive only (a TTY, and CI isn't set). */
   prompt(question: string, options?: { secret?: boolean }): Promise<string>;
-  /** All of stdin, for --passphrase-stdin and --key-stdin. */
+  /** All of stdin, for --key-stdin. */
   readStdin(): Promise<string>;
   interactive: boolean;
   openUrl?(url: string): Promise<void>;
@@ -28,7 +28,7 @@ export class MemoryIo implements CliIo {
   readonly asked: string[] = [];
   constructor(
     private readonly answers: string[] = [],
-    /** What --passphrase-stdin and --key-stdin read; tests change it between commands. */
+    /** What --key-stdin reads; tests change it between commands. */
     public stdin = '',
     readonly interactive = true,
   ) {}

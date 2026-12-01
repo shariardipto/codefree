@@ -202,10 +202,9 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     await page.getByText('No models yet').waitFor({ timeout: 30_000 });
     const tokens = JSON.parse(await runCli('tokens', 'list', '--json')) as Array<{
       tool: string;
-      origin: string | null;
       revoked: boolean;
     }>;
-    expect(tokens).toContainEqual(expect.objectContaining({ tool: 'desktop', origin: null, revoked: false }));
+    expect(tokens).toContainEqual(expect.objectContaining({ tool: 'desktop', revoked: false }));
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('cfk_');
 
     // Connect a model server on this computer from the app's own Providers page, and pick its model.

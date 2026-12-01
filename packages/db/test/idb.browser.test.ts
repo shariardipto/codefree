@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// The web app's IndexedDB store, in a real browser.
+// The website's IndexedDB store, in a real browser.
 import { afterEach, describe, expect, it } from 'vitest';
-import { CLIENT_IDB_STORES, type ClientIdb, openClientIdb } from '../src/client/index.js';
+import { CLIENT_IDB_STORES, CLIENT_IDB_VERSION, type ClientIdb, openClientIdb } from '../src/client/index.js';
 
 const T = 1_795_900_000_000;
 let opened: ClientIdb | undefined;
@@ -22,94 +22,74 @@ afterEach(async () => {
 });
 
 describe('client IndexedDB', () => {
-  it('creates every store the schema lists', async () => {
+  it('creates only the stores the schema lists: the catalog cache and meta', async () => {
     const db = await fresh();
     expect([...db.db.objectStoreNames].sort()).toEqual(Object.keys(CLIENT_IDB_STORES).sort());
+    expect(Object.keys(CLIENT_IDB_STORES).sort()).toEqual(['catalog_cache', 'meta']);
   });
 
-  it('reads, writes, updates and deletes rows with the SQLite row shapes', async () => {
-    const db = await fresh();
-    await db.put('connection', {
-      id: 'conn-1',
-      providerId: 'groq',
-      baseUrl: null,
-      label: 'Groq',
-      enabledModels: ['llama'],
-      discovery: { models: 3 },
-      health: null,
-      updatedAt: T,
+  it('drops the old stores (vault, items, Playground) when a version 1 database upgrades', async () => {
+    name = `codefree-test-${crypto.randomUUID()}`;
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(name, 1);
+      request.onupgradeneeded = () => {
+        for (const store of ['meta', 'sync_record', 'outbox', 'credential', 'playground_history'])
+          request.result.createObjectStore(store, { keyPath: 'id' });
+      };
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+      request.onerror = () => reject(request.error);
     });
-    expect(await db.get('connection', 'conn-1')).toMatchObject({ label: 'Groq', enabledModels: ['llama'] });
-    await db.put('connection', { ...(await db.get('connection', 'conn-1'))!, label: 'Groq (work)' });
-    expect((await db.get('connection', 'conn-1'))?.label).toBe('Groq (work)');
-    await db.delete('connection', 'conn-1');
-    expect(await db.get('connection', 'conn-1')).toBeUndefined();
+    opened = await openClientIdb(name);
+    expect(opened.db.version).toBe(CLIENT_IDB_VERSION);
+    expect([...opened.db.objectStoreNames].sort()).toEqual(['catalog_cache', 'meta']);
   });
 
-  it('queries by index, keeps unique names unique, and numbers usage rows itself', async () => {
+  it('reads, writes, lists and clears rows with the SQLite row shapes', async () => {
     const db = await fresh();
-    for (const [itemId, seq] of [
-      ['b', 2],
-      ['a', 1],
-      ['c', 3],
-    ] as const) {
-      await db.put('outbox', { itemId, seq });
-    }
-    expect((await db.list('outbox', { index: 'seq', limit: 2 })).map((o) => o.itemId)).toEqual(['a', 'b']);
-    expect((await db.list('outbox', { index: 'seq', direction: 'prev', limit: 1 }))[0]?.seq).toBe(3);
-
-    const profile = { mode: 'auto' as const, strategy: null, filters: null, updatedAt: T };
-    await db.put('profile', { id: 'p1', name: 'coding', ...profile });
-    await expect(db.put('profile', { id: 'p2', name: 'coding', ...profile })).rejects.toBeTruthy();
-
-    await db.put('profile_model', {
-      profileId: 'p1',
-      position: 0,
-      connectionId: null,
-      model: 'a',
-      weight: null,
+    await db.put('catalog_cache', {
+      id: 'catalog',
+      etag: '"v1"',
+      body: '{}',
+      signature: 'sig',
+      fetchedAt: T,
     });
-    expect(await db.get('profile_model', ['p1', 0])).toMatchObject({ model: 'a' });
-
-    await db.put('usage_log', {
-      at: T,
-      tool: null,
-      provider: 'groq',
-      model: 'm',
-      inputTokens: 1,
-      outputTokens: 1,
-      costUsd: null,
-      latencyMs: 10,
-      errorKind: null,
-    });
-    expect((await db.list('usage_log'))[0]?.id).toBe(1);
+    expect(await db.get('catalog_cache', 'catalog')).toMatchObject({ etag: '"v1"', fetchedAt: T });
+    await db.put('meta', { key: 'theme', value: 'dark' });
+    expect((await db.list('meta')).map((m) => m.key)).toEqual(['theme']);
+    await db.delete('meta', 'theme');
+    expect(await db.get('meta', 'theme')).toBeUndefined();
+    await db.clear('catalog_cache');
+    expect(await db.list('catalog_cache')).toEqual([]);
   });
 
   it('commits a multi-store change entirely or not at all', async () => {
     const db = await fresh();
-    await db.atomic(['sync_record', 'outbox'], (tx) => {
-      tx.objectStore('sync_record').put({
-        itemId: 'i1',
-        updatedAt: T,
-        deleted: false,
-        ciphertext: 'AQ',
-        deviceId: 'd',
+    await db.atomic(['meta', 'catalog_cache'], (tx) => {
+      tx.objectStore('meta').put({ key: 'catalog_checked', value: T });
+      tx.objectStore('catalog_cache').put({
+        id: 'catalog',
+        etag: null,
+        body: '{}',
+        signature: 'sig',
+        fetchedAt: T,
       });
-      tx.objectStore('outbox').put({ itemId: 'i1', seq: 1 });
     });
-    expect(await db.get('outbox', 'i1')).toEqual({ itemId: 'i1', seq: 1 });
+    expect(await db.get('meta', 'catalog_checked')).toEqual({ key: 'catalog_checked', value: T });
     await expect(
-      db.atomic(['sync_record', 'outbox'], (tx) => {
-        tx.objectStore('sync_record').put({
-          itemId: 'i2',
-          updatedAt: T,
-          deleted: false,
-          ciphertext: 'AQ',
-          deviceId: 'd',
-        });
-        tx.objectStore('outbox').add({ itemId: 'i1', seq: 2 }); // duplicate key: the whole transaction aborts
+      db.atomic(['meta', 'catalog_cache'], (tx) => {
+        tx.objectStore('meta').put({ key: 'other', value: 1 });
+        tx.objectStore('catalog_cache').add({
+          id: 'catalog',
+          etag: null,
+          body: '{}',
+          signature: 'sig',
+          fetchedAt: T,
+        }); // duplicate key
       }),
     ).rejects.toBeTruthy();
-    expect(await db.get('sync_record', 'i2')).toBeUndefined();
+    expect(await db.get('meta', 'other')).toBeUndefined();
   });
 });

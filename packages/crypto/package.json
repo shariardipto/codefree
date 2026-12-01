@@ -6,16 +6,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./params": "./src/kdf-params.ts",
     "./encoding": "./src/encoding.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:bun": "npx -y bun@1.4.5 test/vectors.bun.ts"
-  },
-  "dependencies": {
-    "hash-wasm": "4.13.0"
   },
   "devDependencies": {
     "@vitest/browser-playwright": "5.1.2",

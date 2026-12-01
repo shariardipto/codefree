@@ -44,12 +44,11 @@ One binary per OS, for x64 and arm64.
 
 | Command | Phase |
 | --- | --- |
-| `login`, `logout`, `whoami` (`unlock` and `lock` went with the vault in Phase 5) | 1 |
+| `login`, `logout`, `whoami` (no unlock: ADR-041) | 1 |
 | `providers add\|list\|test\|enable\|disable\|remove`, `models [list]\|use <model>`, `profiles` | 1, 5 |
 | `chat` (one-shot or interactive) | 1 |
 | `setup <tool>`, `launch <tool>` | 1 |
 | `gateway start\|stop\|status` | 1 |
-| `gateway pair [--code <code>]` | 3 |
 | `bridge --stdio` (for the desktop app) | 3 |
 | `tokens list\|revoke`, `sync`, `doctor`, `usage`, `catalog` | 1 |
 | `code`, `run "<task>" --json`, `serve --stdio` | 2 |
@@ -69,10 +68,10 @@ One binary per OS, for x64 and arm64.
 **How the CLI keeps things** (apps/cli):
 
 - **Config folder:** `%APPDATA%\codefree`, `~/Library/Application Support/codefree` or `$XDG_CONFIG_HOME/codefree` (override with `CODEFREE_HOME`). It holds the SQLite file (bun:sqlite, WAL).
-- **Secrets:** the session token, vault key, local master key and gateway admin token go in the OS keychain (macOS `security`, Linux `secret-tool`). Otherwise they go in a 0600 `secrets.json`, which is the case on Windows for now. `doctor` says which.
-- **Items:** every connection, credential, profile and alias is an encrypted sync item. The key is the vault key when signed in, or the local master key in local mode (`keySource` on the credential row). The readable tables are rebuilt from items whenever the vault is unlocked. A credential row keeps its item's ciphertext, so a key is decrypted only in memory, for one call.
-- **Login:** the device grant. The CLI prints the code, opens the browser, and polls at the server's interval. A different account on the same install starts sync fresh. After local mode, login merges this machine's items (05-accounts-sync.md): `--merge` uploads without asking, and `--prefer local|server` settles conflicts.
-- **Passphrases:** a hidden prompt, `--passphrase-stdin`, or `CODEFREE_PASSPHRASE` in CI. Never in argv.
+- **Secrets:** the session token, the local master key and the gateway admin token go in the OS keychain (macOS `security`, Linux `secret-tool`). Otherwise they go in a 0600 `secrets.json`, which is the case on Windows for now. `doctor` says which.
+- **Settings and keys:** the cached settings document, and the keys sealed under the machine's local master key, signed in or not (06-crypto.md). The connection, credential, profile and alias tables are rebuilt from them. A credential row keeps the sealed key, so a key is decrypted only in memory, for one call.
+- **Login:** the device grant. The CLI prints the code, opens the browser, and polls at the server's interval. A different account on the same install starts fresh. After local mode, login adds this machine's settings and keys to the account (05-accounts-sync.md), and `--prefer local|server` settles same-named ones.
+- **Keys:** a hidden prompt or `--key-stdin`. Never in argv.
 - **Embedding models:** `providers add <id> --embedding <model>` adds a model as an embedding model, for `/v1/embeddings`. The catalog marks the ones it knows.
 - **New models:** take their facts from the signed catalog. A model it doesn't know is assumed to have 128k context and tool calling, and is marked as assumed (`models` shows which). `catalog [--refresh]` shows which catalog this machine trusts. With `--refresh` it fetches one now and updates assumed models it now knows. `doctor` checks the catalog too.
 
@@ -169,7 +168,7 @@ One binary per OS, for x64 and arm64.
 - **What it is:** an Electron app with the web UI and the CLI built in (`apps/desktop`).
 - **The window** shows the built web UI's app (`app.html`, at `/` and every page that isn't a file; never the website's landing page) from `app://codefree`, served by the main process from the app's files (`src/protocol.ts`) with the web build's `_headers`, so it sends the same CSP as the web. Pages that aren't files get `index.html`; paths can't leave the web folder. `/api/v1/*` goes through the CLI (below); `POST /api/auth/sign-out` runs `codefree logout`; anything else under `/api` is a 404.
 - **The CLI** runs as a sidecar (`src/sidecar.ts`): the binary in the app's `resources/bin`, else `codefree` on PATH (`CODEFREE_DESKTOP_CLI`, a JSON array, overrides it for development and tests; an installed app ignores it, and `CODEFREE_DESKTOP_USER_DATA`, so nothing in its environment can swap the CLI or move its profile). No shell, `CI=true` so it never prompts, killed after 30 s.
-- **The account API** goes through `codefree bridge --stdio` (`apps/cli/src/commands/bridge.ts`, `apps/desktop/src/bridge.ts`), one process for the app's life. The CLI adds its session, so neither the page nor the app's process holds a token. It reaches only `/api/v1/*` on the CLI's server, and answers 401 without a request when the CLI is signed out. The page's `If-Match` and `If-None-Match` pass through when they hold a settings version, and the `ETag` comes back; every other request header is dropped. After the app pushes a change, the CLI pulls it and a running gateway reloads: the app and the CLI are one device, so no live ping comes (one pull per push, as a ping would cost).
+- **The account API** goes through `codefree bridge --stdio` (`apps/cli/src/commands/bridge.ts`, `apps/desktop/src/bridge.ts`), one process for the app's life. The CLI adds its session, so neither the page nor the app's process holds a token. It reaches only `/api/v1/*` on the CLI's server, and answers 401 without a request when the CLI is signed out. The page's `If-Match` and `If-None-Match` pass through when they hold a settings version, and the `ETag` comes back; every other request header is dropped. After the app changes the settings or a key, the CLI reads them and a running gateway reloads.
 - **Sign-in** reuses the CLI's (05-accounts-sync): "Sign in with the CLI" runs `codefree login`, shows its code, and opens the approval page in the user's browser. The page asks the app every 1.5 s (a local check, never the server) and reloads once the CLI holds a session. Signing the CLI out signs the app out.
 - **What a CLI session can't do:** read the account summary, delete the account or revoke devices. Settings and Devices say so and point to the website. Everything else on the dashboard works in the app: providers and keys, models, usage, profiles (the same screens, through the CLI's session).
 - **The preload** gives the page `window.codefreeDesktop.status()` (the app's and the CLI's versions, whether the CLI is signed in, and the gateway's state) and `signIn()`, nothing else.
@@ -185,7 +184,7 @@ One binary per OS, for x64 and arm64.
 A public page for every provider, tool and MCP server in `registry/` (`apps/web/src/registry-site.ts`). The web build writes it into `dist/registry/`, so deploy.yml ships it with the web app as static files: the Worker never runs for it, and it adds no requests (09-hosting).
 
 - **Index:** every entry by kind, with each provider's state, and how many passed the nightly probe in the shipped catalog. A filter shows once its script runs; without it, the whole list shows.
-- **Provider page:** the probe's result and date (or that it hasn't run, or that it's a local server or a user's own address), the API address, the key link, the free tier, whether the Playground can call it directly (CORS), its data policy and terms, the catalog's models, and `codefree providers add <id>`.
+- **Provider page:** the probe's result and date (or that it hasn't run, or that it's a local server or a user's own address), the API address, the key link, the free tier, its data policy and terms, the catalog's models, and `codefree providers add <id>`.
 - **Tool page:** what `codefree setup` changes in which file, or the fields it prints for a manual tool, and what `launch` runs.
 - **MCP page:** the command, source, license, the settings it reads, and the `codefree mcp add --from` line.
 - **Every page** links to its manifest on GitHub and to the issue forms (`.github/ISSUE_TEMPLATE`: add a provider, a tool or an MCP server, or report a broken entry, which the page fills in). The index links the guide, `registry/CONTRIBUTING.md`; `.github/pull_request_template.md` asks for the registry's checks.
@@ -195,7 +194,7 @@ A public page for every provider, tool and MCP server in `registry/` (`apps/web/
 
 1. A first answer within 2 minutes of sign-up.
 2. Show the route (`X-Codefree-Route`) in the CLI and IDE.
-3. Show data-policy badges, free-tier limits with the date they were checked, and "Encrypted on your device".
+3. Show data-policy badges, and free-tier limits with the date they were checked. Show a key only by its last four characters.
 4. Use the same words in every client: Providers → Keys → Profiles → Tools → Devices.
 5. A Ctrl+K palette on the web, and consistent CLI verbs.
 6. Errors say what to do. Example: "Sync paused until 00:00 UTC (daily limit). Your changes are saved."

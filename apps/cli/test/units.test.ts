@@ -47,12 +47,12 @@ describe('secret stores', () => {
     const store = new FileSecretStore(path);
     expect(await store.get('session')).toBeUndefined();
     await store.set('session', 'tok');
-    await store.set('vault-key', 'key');
+    await store.set('local-master-key', 'key');
     expect(await store.get('session')).toBe('tok');
     if (process.platform !== 'win32') expect((await stat(path)).mode & 0o777).toBe(0o600);
     await store.delete('session');
     expect(await store.get('session')).toBeUndefined();
-    expect(await store.get('vault-key')).toBe('key');
+    expect(await store.get('local-master-key')).toBe('key');
   });
 
   it('the keychain store calls the OS tools, and the secret never appears in argv on Linux', async () => {
@@ -70,10 +70,10 @@ describe('secret stores', () => {
       stdin: 'super-secret',
     });
     const mac = new KeychainSecretStore('darwin', exec);
-    await mac.delete('vault-key');
+    await mac.delete('local-master-key');
     expect(calls.at(-1)).toEqual({
       command: 'security',
-      args: ['delete-generic-password', '-s', 'codefree', '-a', 'vault-key'],
+      args: ['delete-generic-password', '-s', 'codefree', '-a', 'local-master-key'],
     });
   });
 

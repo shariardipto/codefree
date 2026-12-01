@@ -17,7 +17,7 @@ const provider = (id: string, extra: Partial<CatalogProvider> = {}): CatalogProv
   models: [],
   ...extra,
 });
-const filters = { query: '', onlyBrowser: false, onlyLocal: false, onlyFree: false, protocol: '' };
+const filters = { query: '', onlyLocal: false, onlyFree: false, protocol: '' };
 
 describe('disabled providers', () => {
   const down = provider('down', {

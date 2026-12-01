@@ -6,7 +6,6 @@ export const ERROR_STATUS = {
   forbidden: 403,
   not_found: 404,
   invalid_request: 400,
-  stale_vault: 409,
   /** A write carried a version that's no longer current (If-Match): read again and re-apply (ADR-042). */
   version_conflict: 412,
   item_too_large: 413,

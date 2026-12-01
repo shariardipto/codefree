@@ -2,7 +2,7 @@
 // The daily housekeeping job (doc/09-hosting.md, what runs where): purges what the retention rules say has expired.
 // Runs from the Worker's cron trigger, or a daily timer in the Node server.
 import { purgeCountersQuery, runAtomic, type ServerDb, serverSchema as s } from '@codefree/db';
-import { and, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { and, isNotNull, isNull, lt } from 'drizzle-orm';
 import { firstKeptMonth } from './routes/usage.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -12,19 +12,7 @@ export const DEVICE_RETENTION_MS = 90 * DAY;
 const SHORT_RETENTION_MS = 2 * DAY;
 
 export async function runHousekeeping(db: ServerDb, now: number): Promise<void> {
-  const tombstoneCutoff = now - s.TOMBSTONE_RETENTION_MS;
-  const oldTombstone = and(eq(s.syncItem.deleted, true), lt(s.syncItem.updatedAt, tombstoneCutoff));
   await runAtomic(db, [
-    // Record the purge point first, so clients that synced before it know to resync from 0.
-    db
-      .update(s.syncCounter)
-      .set({
-        purgedRev: sql`max(${s.syncCounter.purgedRev}, coalesce((select max(${s.syncItem.rev}) from ${s.syncItem} where ${s.syncItem.userId} = ${s.syncCounter.userId} and ${s.syncItem.deleted} = 1 and ${s.syncItem.updatedAt} < ${tombstoneCutoff}), 0))`,
-      })
-      .where(
-        sql`exists (select 1 from ${s.syncItem} where ${s.syncItem.userId} = ${s.syncCounter.userId} and ${s.syncItem.deleted} = 1 and ${s.syncItem.updatedAt} < ${tombstoneCutoff})`,
-      ),
-    db.delete(s.syncItem).where(oldTombstone),
     db.delete(s.connectCode).where(lt(s.connectCode.expiresAt, now - SHORT_RETENTION_MS)),
     db.delete(s.auditLog).where(lt(s.auditLog.createdAt, now - s.AUDIT_RETENTION_MS)),
     db.delete(s.session).where(lt(s.session.expiresAt, new Date(now))),

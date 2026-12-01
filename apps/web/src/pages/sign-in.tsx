@@ -96,8 +96,8 @@ function WebSignIn() {
       title="Sign in to Codefree"
       footer={
         <p className="text-zinc-600 dark:text-zinc-400">
-          Your provider keys are encrypted on your device; Codefree never sees them. The CLI works without an
-          account.{' '}
+          Your provider keys are stored encrypted, and only your own apps get them back. Your prompts and
+          answers never reach Codefree. The CLI works without an account.{' '}
           <a className="underline" href="/privacy">
             Privacy
           </a>{' '}

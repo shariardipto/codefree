@@ -73,7 +73,6 @@ export function disabledNotice(p: CatalogProvider | undefined): string | undefin
 
 export interface CatalogFilters {
   query: string;
-  onlyBrowser: boolean;
   onlyLocal: boolean;
   onlyFree: boolean;
   protocol: string;
@@ -85,7 +84,6 @@ export function visibleProviders(all: readonly CatalogProvider[], f: CatalogFilt
     (p) =>
       !isDisabled(p) &&
       (!f.query || `${p.name} ${p.id}`.toLowerCase().includes(f.query.toLowerCase())) &&
-      (!f.onlyBrowser || worksInBrowser(p)) &&
       (!f.onlyLocal || p.local === true) &&
       (!f.onlyFree || isFree(p)) &&
       (!f.protocol || p.protocol === f.protocol),
@@ -94,7 +92,5 @@ export function visibleProviders(all: readonly CatalogProvider[], f: CatalogFilt
 
 export const isFree = (p: CatalogProvider) =>
   p.free_tier !== undefined || p.models.some((m) => m.pricing?.input === 0 && m.pricing?.output === 0);
-
-export const worksInBrowser = (p: CatalogProvider) => p.browser?.cors === true;
 
 export type { CatalogProvider };

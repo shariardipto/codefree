@@ -11,7 +11,6 @@ import {
   modelsFromModelsDev,
   type ProviderManifest,
   parseCatalog,
-  probeCors,
   serializeCatalog,
   signCatalog,
   verifyCatalog,
@@ -27,7 +26,6 @@ const manifests: ProviderManifest[] = [
     discovery: { type: 'openai-models' },
     models_source: 'models.dev',
     models_dev_id: 'zeta-ai',
-    browser: { cors: false, verified: '2026-11-01' },
     quirks: ['no_seed'],
     status: 'unverified',
   },
@@ -104,26 +102,23 @@ describe('building', () => {
     expect(modelsFromModelsDev('nonsense', 'zeta-ai')).toEqual([]);
   });
 
-  it('merges manifests, model facts and probe results into a stable, sorted catalog', () => {
-    const probes = { zeta: { cors: true, verified: '2026-11-29' } };
-    const catalog = buildCatalog({ manifests, modelsDev, probes, generatedAt: '2026-11-29T03:00:00.000Z' });
+  it('merges manifests and model facts into a stable, sorted catalog', () => {
+    const catalog = buildCatalog({ manifests, modelsDev, generatedAt: '2026-11-29T03:00:00.000Z' });
     expect(catalog.providers.map((p) => p.id)).toEqual(['alpha-local', 'zeta']);
     expect(catalog.providers[1]).toMatchObject({
-      browser: { cors: true, verified: '2026-11-29' },
       quirks: ['no_seed'],
       models: [{ id: 'zeta-large' }, { id: 'zeta-small' }],
     });
     expect(catalog.providers[0]).toMatchObject({ local: true, models: [] });
     const text = serializeCatalog(catalog);
-    expect(
-      serializeCatalog(buildCatalog({ manifests, modelsDev, probes, generatedAt: catalog.generated_at })),
-    ).toBe(text);
+    expect(serializeCatalog(buildCatalog({ manifests, modelsDev, generatedAt: catalog.generated_at }))).toBe(
+      text,
+    );
     expect(parseCatalog(text)).toEqual(catalog);
 
     // models.dev down: the last good catalog's model lists stand in.
     const offline = buildCatalog({ manifests, previous: catalog, generatedAt: '2026-11-30T03:00:00.000Z' });
     expect(offline.providers[1]?.models).toEqual(catalog.providers[1]?.models);
-    expect(offline.providers[1]?.browser).toEqual({ cors: false, verified: '2026-11-01' });
   });
 
   it('adds a manifest’s embedding models with their vector size, replacing a listed model of the same id', () => {
@@ -164,82 +159,6 @@ describe('building', () => {
   it('fails the build on a manifest clients would reject', () => {
     const bad = { ...manifests[0], status: 'maybe' } as unknown as ProviderManifest;
     expect(() => buildCatalog({ manifests: [bad], generatedAt: 'x' })).toThrow();
-  });
-});
-
-describe('the CORS probe', () => {
-  const origin = 'https://codefree.example.dev';
-  const answer =
-    (headers: Record<string, string>, status = 204): typeof fetch =>
-    async () =>
-      new Response(null, { status, headers });
-  const target = (over: Partial<ProviderManifest> = {}) => ({
-    ...(manifests[0] as ProviderManifest),
-    ...over,
-  });
-
-  it('reads the preflight answer', async () => {
-    let sent: Request | undefined;
-    const ok: typeof fetch = async (input, init) => {
-      sent = new Request(input, init);
-      return new Response(null, {
-        status: 204,
-        headers: {
-          'access-control-allow-origin': '*',
-          'access-control-allow-headers': 'Authorization, Content-Type',
-          'access-control-allow-methods': 'GET, POST, OPTIONS',
-        },
-      });
-    };
-    expect(await probeCors(target(), ok, { origin, today: '2026-11-29' })).toEqual({
-      cors: true,
-      verified: '2026-11-29',
-    });
-    expect(sent?.method).toBe('OPTIONS');
-    expect(sent?.url).toBe('https://api.zeta.test/v1/chat/completions');
-    expect(sent?.headers.get('access-control-request-headers')).toBe('authorization,content-type');
-
-    // `*` doesn't cover Authorization; the wrong origin isn't CORS either.
-    const star = answer({ 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' });
-    expect(await probeCors(target(), star, { origin, today: 'd' })).toMatchObject({ cors: false });
-    const elsewhere = answer({
-      'access-control-allow-origin': 'https://other.test',
-      'access-control-allow-headers': 'authorization,content-type',
-    });
-    expect(await probeCors(target(), elsewhere, { origin, today: 'd' })).toMatchObject({ cors: false });
-  });
-
-  it('asks for the headers a protocol needs, and skips what it cannot probe', async () => {
-    const anthropic = target({ protocol: 'anthropic-messages', auth: { type: 'header', name: 'x-api-key' } });
-    let requested = '';
-    const record: typeof fetch = async (input, init) => {
-      requested = new Request(input, init).headers.get('access-control-request-headers') ?? '';
-      return new Response(null, {
-        status: 200,
-        headers: { 'access-control-allow-origin': origin, 'access-control-allow-headers': requested },
-      });
-    };
-    expect(await probeCors(anthropic, record, { origin, today: 'd' })).toEqual({
-      cors: true,
-      extra_headers: { 'anthropic-dangerous-direct-browser-access': 'true' },
-      verified: 'd',
-    });
-    expect(requested).toBe(
-      'anthropic-dangerous-direct-browser-access,anthropic-version,content-type,x-api-key',
-    );
-
-    const never: typeof fetch = async () => {
-      throw new Error('must not be called');
-    };
-    expect(await probeCors(manifests[1] as ProviderManifest, never, { origin, today: 'd' })).toBeUndefined();
-    expect(
-      await probeCors(target({ base_url: 'https://x.test/{account}/v1' }), never, { origin, today: 'd' }),
-    ).toBe(undefined);
-    const down: typeof fetch = async () => {
-      throw new TypeError('fetch failed');
-    };
-    expect(await probeCors(target(), down, { origin, today: 'd' })).toBeUndefined();
-    expect(await probeCors(target(), answer({}, 503), { origin, today: 'd' })).toBeUndefined();
   });
 });
 

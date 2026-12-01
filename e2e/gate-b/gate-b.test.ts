@@ -14,7 +14,7 @@ const cliGate = (pattern: string) => vitest('@codefree/cli', ['test/gate-b.test.
 
 describe('Gate B', () => {
   it(
-    'B1.1 web: sign in, set a passphrase, add Groq and Gemini keys (P1-12, P1-13)',
+    'B1.1 web: sign in, add Groq and Gemini keys (P1-12, P1-13; ADR-041 removed the passphrase: sign-in is the only step)',
     () => {
       const r = vitest('@codefree/web', ['test/pages.test.ts']);
       expect(r.code, r.tail).toBe(0);
@@ -22,7 +22,7 @@ describe('Gate B', () => {
     10 * MINUTES,
   );
   it(
-    'B1.2 two CI machines: `login`, `unlock`, `setup claude-code`, `setup codex` (P1-08, P1-09)',
+    'B1.2 two CI machines: `login`, `setup claude-code`, `setup codex` (P1-08, P1-09; ADR-041 removed `unlock`)',
     () => {
       const r = cliGate('B1\\.2');
       expect(r.code, r.tail).toBe(0);
@@ -38,7 +38,7 @@ describe('Gate B', () => {
     5 * MINUTES,
   );
   it(
-    'B2 sync: a key added on machine A works on machine B within 10 s (P1-03, P1-04, P1-10)',
+    'B2 sync: a key added on machine A works on machine B on its first request (P1-03, P1-04, P1-10; ADR-042 and ADR-044 replaced the live server and the 10 s with a read on demand)',
     () => {
       const r = cliGate('B2');
       expect(r.code, r.tail).toBe(0);
@@ -62,7 +62,7 @@ describe('Gate B', () => {
     5 * MINUTES,
   );
   it(
-    'B5 budget: apps/api/test/budget.workerd.test.ts passes with no todos left (P1-04, P1-08, P1-12)',
+    "B5 budget: apps/api/test/budget.workerd.test.ts passes with no todos left (P1-04, P1-08, P1-12; the budget is ADR-044's)",
     () => {
       const file = new URL('../../apps/api/test/budget.workerd.test.ts', import.meta.url);
       expect(readFileSync(file, 'utf8')).not.toMatch(/\bit\.todo\(/);

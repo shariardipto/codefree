@@ -3,5 +3,5 @@
 
 export { type Auth, CLI_CLIENT_ID, createAuth } from '@codefree/auth';
 export { type AppDeps, createApp } from './app.js';
-export { createNodeDeps, liveIdentity, type NodeConfig } from './node.js';
+export { createNodeDeps, type NodeConfig } from './node.js';
 export { mountWeb, parseHeadersFile } from './web.js';

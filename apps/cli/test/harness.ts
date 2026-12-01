@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // A small world for CLI tests: the real hosted API in-process (SQLite), a fixture provider, and devices that each
 // have their own terminal, secret store and client database.
-import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, createNodeDeps, liveIdentity } from '@codefree/api';
+import { createApp, createNodeDeps } from '@codefree/api';
 import { CLIENT_IP_HEADER } from '@codefree/auth';
 import {
   buildCatalog,
@@ -19,18 +16,14 @@ import {
 import { serverSchema as s } from '@codefree/db';
 import { clientSchema } from '@codefree/db/client';
 import { clientMigrationsDir } from '@codefree/db/node';
-import { NodeLiveHub } from '@codefree/platform/node';
 import { PROVIDERS } from '@codefree/registry';
 import { DISCOVERY_URL } from '@codefree/shared';
-import { serve } from '@hono/node-server';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-import { WebSocket } from 'ws';
 import { MemoryIo, MemorySecretStore, runCli, type Services } from '../src/index.js';
 
 export const API = 'http://api.test';
-export const PASSPHRASE = 'correct horse battery staple';
 export const GROQ_KEY = 'gsk_test_key_abcdefghijklmnop';
 
 const completion = (content: string) => ({
@@ -78,37 +71,18 @@ export async function signedCatalog(
   return { body, sig: await signCatalog(body, catalogKey.privateKey) };
 }
 
-/**
- * `live`: also serve the API over real HTTP with the in-process live hub, so devices' gateways can hold the live
- * socket (sockets can't go through app.request). Both paths share one database and one hub.
- */
-export function createWorld(options: { live?: boolean } = {}) {
-  const hub = options.live ? new NodeLiveHub() : undefined;
+export function createWorld() {
   const deps = createNodeDeps({
     dbPath: ':memory:',
     secret: 'test-secret-0123456789-0123456789-0123456789',
     baseURL: API,
     github: { clientId: 'gh', clientSecret: 'gh-secret' },
-    liveHub: hub,
     // A test-only key-encryption key (ADR-041).
     keyEncryptionKey: 'k1:Ae6s1Q0V9mHq3xT2bY7cW4nR8pK5jL0dF1gS6hU2vZw',
   });
   const app = createApp(() => deps);
   /** Set to stop the API: every call to it fails as if the server were down. */
   const api = { down: false };
-  let liveBase = '';
-  let server: Server | undefined;
-  const liveReady = (async () => {
-    if (!hub) return;
-    server = serve({
-      fetch: (request: Request) => app.fetch(request),
-      port: 0,
-      hostname: '127.0.0.1',
-    }) as Server;
-    await once(server, 'listening');
-    liveBase = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    hub.attach(server, '/api/v1/sync/live', liveIdentity(deps));
-  })();
   const providerCalls: string[] = [];
   /** What the Worker serves as static assets at /catalog/v1/; tests swap or tamper with it. */
   const catalog: { body: string; sig: string } = { body: '', sig: '' };
@@ -305,12 +279,6 @@ export function createWorld(options: { live?: boolean } = {}) {
         return '';
       },
       catalogKeys: [catalogKey.publicKey],
-      // The live socket goes to the world's real HTTP server (ws package: Node's WebSocket takes no headers).
-      openSocket: (url, headers) => {
-        const ws = new WebSocket(url.replace(API.replace(/^http/, 'ws'), liveBase), { headers });
-        ws.on('error', () => {});
-        return ws as never;
-      },
     };
     const run = (...argv: string[]) => runCli(argv, services);
     return { io, db, services, run, home, launched, executed };
@@ -319,8 +287,6 @@ export function createWorld(options: { live?: boolean } = {}) {
   return {
     deps,
     api,
-    hub,
-    liveReady,
     app,
     catalog,
     fetch: worldFetch,
@@ -329,8 +295,6 @@ export function createWorld(options: { live?: boolean } = {}) {
     addFromWeb,
     device,
     close: () => {
-      hub?.close();
-      server?.close();
       deps.close();
     },
   };

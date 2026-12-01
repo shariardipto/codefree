@@ -253,7 +253,6 @@ export function ProvidersPage() {
       visibleProviders(providers, {
         query,
         onlyFree,
-        onlyBrowser: false,
         onlyLocal: false,
         protocol: '',
       }).slice(0, 60),

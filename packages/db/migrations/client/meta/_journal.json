@@ -43,6 +43,13 @@
       "when": 1796080421681,
       "tag": "0005_local_manifest",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796131828132,
+      "tag": "0006_drop_item_sync",
+      "breakpoints": true
     }
   ]
 }

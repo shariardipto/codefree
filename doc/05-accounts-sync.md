@@ -34,74 +34,48 @@
 | --- | --- | --- |
 | account | Read and update the account. Delete it (web only) | Web |
 | devices | List devices (everyone). Revoke, approve CLI codes and IDE connect (web only) | Web. CLI and IDE are read-only |
-| sync | Pull, push, live socket, read and replace the vault | All |
+| sync | Read and change the settings document and keys; upload usage (devices only) | All |
 
-## Settings document (Phase 5; ADR-042; `packages/sync/src/settings.ts`)
+## Settings document (ADR-042; `packages/sync/src/settings.ts`)
 
-Phase 5 replaces item sync (below) with one JSON document per user. It holds no secret: provider keys and MCP env values are in the encrypted key store (ADR-041), and the document only names them.
+Each account has one JSON document of settings that every client reads and changes. It holds no secret: provider keys and MCP env values are in the encrypted key store (ADR-041; 06-crypto.md), and the document only names them.
 
 - **Holds:** `connections` (id, provider, label, base URL when it isn't the registry's, `local`, `enabled`, the chosen `model`, the `models` turned on or none for all, the key's last four characters), `profiles`, `aliases`, `mcp_servers` (command, arguments, env names) and `preferences` (small values by name). Model facts come from the catalog on each device, so the document never lists a provider's whole catalog.
-- **Size:** 8 KB at most as JSON (ADR-044), with the reason when a change would pass it. Up to 50 connections, 50 profiles, 100 aliases and 30 MCP servers.
+- **Size:** 8 KB at most as JSON (ADR-044), with the reason when a change would pass it. Up to 50 connections, 50 profiles, 100 aliases and 30 MCP servers, and 100 keys.
 - **Changes are data** (`SettingsChange`: connect, disconnect, enable, pick a model, set the models, set the key hint, put or remove a profile, alias or MCP server, set a preference), applied by a pure `applyChange`. Disconnecting removes the connection's entries from profiles.
-- **Writes** carry the version the client read. On a conflict, `updateSettings` reads again and re-applies the same changes, up to three times.
+- **Versions:** every write carries the version the client read (`If-Match`). A stale one gets 412 `version_conflict`, and `updateSettings` reads again and re-applies the same changes, up to three times. A key's change moves the version too, so one version says whether anything changed.
 
 ## Sync
 
-**Synced, as encrypted items:**
-
-- connections, credentials, profiles, aliases
-- routing preferences, agent settings and permissions
-- MCP configs, without local paths
-- client preferences
+**Shared through the account:** the settings document and the keys it names.
 
 **Local only:**
 
-- `cfk_` tokens, router state, usage logs
-- chat and Playground history
-- agent sessions, machine paths
+- `cfk_` tokens, router state, the usage log (its daily totals are uploaded: below)
+- the desktop app's chat history, agent sessions, machine paths
+- the models discovered on a machine, MCP approvals
 
-**Server item fields:**
+**When clients read** (ADR-042, ADR-044; no live server and no polling):
 
-- `item_id` (UUID from the client)
-- `rev` (a per-user counter assigned by the server)
-- `updated_at` (client time in ms)
-- `deleted`
-- `ciphertext` (up to 16 KB; format in 06-crypto.md)
-- `device_id`
+| Client | Reads the settings |
+| --- | --- |
+| Dashboard | On start and on focus, at most every 10 minutes, and before a change |
+| CLI | Before a command that uses them, at most every 10 minutes (`codefree sync` forces it), and before a change |
+| Gateway | When a model isn't found or a provider refuses a key (at most every 5 minutes), and every 6 hours while in use |
+| Desktop app, VS Code | Through the CLI. `codefree bridge` reads again after the app changes the settings or a key |
 
-**Inside the ciphertext:** `{ kind, schema_version, data }`, where kind is one of connection | credential | profile | alias | routing | agent_settings | mcp_server | preference. Use one item per connection, credential and profile. The formats every client shares are in `packages/sync/src/items.ts`.
+A read sends the version it has (`If-None-Match`); an unchanged document costs a 304. So a key added on one machine works on another on its first request: the gateway reads when the model is missing or the old key is refused (Gate B2, F2).
 
 | Call | Purpose |
 | --- | --- |
-| `GET /api/v1/bootstrap?since=` | App start: account, vault status, devices summary, first page of changes |
-| `GET /api/v1/sync/pull?since=&limit=200` | Returns `{ rev, items[], more }` |
-| `POST /api/v1/sync/push` | Up to 50 items `{item_id, updated_at, deleted, ciphertext}`. Returns `{ rev, results[{item_id, status: ok\|stale, current?}] }` |
-| `GET /api/v1/sync/live` | WebSocket to the user's SyncHub |
+| `GET /api/v1/bootstrap` | App start: the account, this device, and the devices added lately |
+| `GET /api/v1/settings[?keys=1]` | The document, its version (ETag) and the keys' hints; with `keys=1`, a device session also gets the key values |
+| `PUT /api/v1/settings` | The whole document, with `If-Match` |
+| `PUT`, `DELETE /api/v1/keys/:ref` | One key, sealed on the server |
+| `POST /api/v1/usage` | A device's daily totals (ADR-043): its part of each day replaces the last upload, so a repeat never counts twice |
+| `GET /api/v1/usage?days=` | The account's totals by day and model, and the latest balances |
 
-**Conflicts:**
-
-- The last write wins per item, by `updated_at`. A tie goes to the higher `device_id`.
-- If a push is older than the stored item, the server returns `stale` with the current item, and the client keeps the server copy.
-- **Enforced in the write:** the upsert only overwrites when the incoming item wins. So two pushes racing for the same item can never store the older one, and revisions come from the counter inside the same batch (`packages/sync/src/server/push.ts`).
-- **Clock skew:** an item may claim to be at most 1 h in the future. Anything later is refused as `invalid_request`.
-- **Outbox:** clients push from it and clear entries when they're acknowledged. If a record changed again while its push was in flight, it stays in the outbox. A push doesn't advance the client's `last_rev`; the next pull brings the client's own items back, harmlessly.
-- **Engine:** `SyncEngine` in packages/sync owns the merge rule. Stores only get and put records, so the SQLite, IndexedDB and memory stores can't diverge.
-- **Restore case:** if the server's `rev` is lower than the client's last known one, the client re-pushes its newer local items.
-- **Tombstones** are purged after 30 days.
-
-**Live updates** (the Docker server uses `NodeLiveHub`, an in-process hub with the same messages and the same session check):
-
-- The CLI, desktop app and VS Code keep one socket open while running.
-- They send protocol pings every 30 s (not billed), and never app-level heartbeats.
-- After a push, the Worker notifies SyncHub, which sends `{"t":"rev","rev":N}` to the other sockets. Those devices then pull.
-- **The CLI's gateway** holds the socket while it runs (`apps/cli/src/live.ts`). On a ping it pulls, rebuilds the readable tables and reloads its routes, so a key added elsewhere works within seconds (Gate B2).
-- The web app has no socket. It pulls on load, on focus (at most once per 5 min), and after its own pushes.
-
-**Failures:**
-
-- On a network error, 429 or 5xx, back off from 2 s up to 10 min with jitter, and show "Sync paused".
-- On 401 or 403, or any other 4xx such as `quota_exceeded`, stop and tell the user. Retrying can't help.
-- On `429 daily_quota`, wait until `Retry-After` (00:00 UTC).
+**Failures:** a read that fails keeps the cached settings, and the next trigger tries again; there is no retry loop. On 401 the session is gone: sign in again. On 429, wait for `Retry-After`. On 412, read and re-apply (above).
 
 **Local mode** (no account, R4):
 
@@ -118,12 +92,12 @@ Phase 5 replaces item sync (below) with one JSON document per user. It holds no 
 
 | Limit | Value |
 | --- | --- |
-| Items per user | 300 |
-| Item size | 16 KB |
-| Storage per user | 256 KB |
+| Settings document | 8 KB |
+| Keys per account | 100, up to 4,096 characters each |
+| Usage | 90 days, at most 32 KB a month |
 | Devices | 10 |
-| Pushes per user | 120 an hour |
-| Pulls and bootstraps per user | 20 a minute (burst limit through the rate-limit binding, ADR-023) |
+| Reads per user (the app start, settings) | 20 a minute (burst limit through the rate-limit binding, ADR-023) |
+| Writes per user (settings, keys, usage) | 20 a minute, counted apart |
 | New accounts per IP | 5 a day |
 
 Over a limit, the API returns 429 or 413 with an error code that names it (08-data-api.md).

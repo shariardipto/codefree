@@ -25,8 +25,8 @@ night, which keeps it active.
 3. Load it: `sqlite3 restored.db < codefree.sql`. This is the Docker server's database format, so the same file
    also runs a Docker host (`CODEFREE_DB=restored.db`).
 4. Check it:
-   `RESTORE_PASSPHRASE=… pnpm --filter @codefree/ops verify-restore --db restored.db --email <test account>`.
-   It checks integrity, foreign keys, the tables and the item counters, and decrypts the test account's items.
-   Keep a test account with a few items and a known passphrase for this.
+   `RESTORE_KEY_ENCRYPTION_KEY=… pnpm --filter @codefree/ops verify-restore --db restored.db --email <test account>`.
+   It checks integrity, foreign keys, the tables and every settings document, and opens the test account's keys with
+   the Worker's `KEY_ENCRYPTION_KEY` (the offline copy). Keep a test account with a few providers connected.
 
 `ops/test/restore.test.ts` runs the same drill on every CI run, with a database made through the real API.

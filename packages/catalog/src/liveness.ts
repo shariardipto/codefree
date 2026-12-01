@@ -8,8 +8,6 @@
 // It fails on a missing page (404 everywhere), a redirect (the API moved), a server error, an HTML page where the API
 // should be, or no answer at all. A failure is tried once more before it counts. A provider that fails is disabled in
 // that night's catalog until it passes again.
-import type { ProbeTarget } from './probe.js';
-
 export interface Liveness {
   ok: boolean;
   /** YYYY-MM-DD */
@@ -20,7 +18,12 @@ export interface Liveness {
   since?: string;
 }
 
-export interface LivenessTarget extends ProbeTarget {
+export interface LivenessTarget {
+  protocol: string;
+  base_url: string;
+  base_url_params?: string[];
+  local?: boolean;
+  auth: { type: string; name?: string };
   discovery: { type: string };
   /** Embedding-only providers are asked on /embeddings. */
   embeddingsOnly?: boolean;

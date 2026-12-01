@@ -120,15 +120,6 @@ export function Notice({
   );
 }
 
-/** "Encrypted on your device" (doc/07-clients.md, UX rule 3). */
-export function EncryptedBadge() {
-  return (
-    <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
-      Encrypted on your device
-    </span>
-  );
-}
-
 export function Badge({
   tone = 'plain',
   children,

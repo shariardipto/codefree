@@ -29,7 +29,7 @@ mkdirSync(join(web, 'assets'), { recursive: true });
 writeFileSync(join(web, 'index.html'), '<!doctype html><title>Landing</title>');
 writeFileSync(join(web, 'app.html'), '<!doctype html><title>Codefree</title>');
 writeFileSync(join(web, 'assets', 'app.js'), 'console.log(1)');
-writeFileSync(join(web, 'assets', 'argon2.wasm'), new Uint8Array([0, 97, 115, 109]));
+writeFileSync(join(web, 'assets', 'module.wasm'), new Uint8Array([0, 97, 115, 109]));
 writeFileSync(
   join(web, '_headers'),
   "/*\n  content-security-policy: default-src 'self'\n  x-content-type-options: nosniff\n",
@@ -51,11 +51,11 @@ describe('app:// file server', () => {
     expect(page.headers.get('content-security-policy')).toBe("default-src 'self'");
     expect(await page.text()).toContain('<title>Codefree</title>');
     expect((await get('/assets/app.js')).headers.get('content-type')).toMatch(/^text\/javascript/);
-    expect((await get('/assets/argon2.wasm')).headers.get('content-type')).toBe('application/wasm');
+    expect((await get('/assets/module.wasm')).headers.get('content-type')).toBe('application/wasm');
   });
 
   it("answers the app's pages with app.html, never the landing page, and a missing file with 404", async () => {
-    expect(await (await get('/playground')).text()).toContain('<title>Codefree</title>');
+    expect(await (await get('/dashboard')).text()).toContain('<title>Codefree</title>');
     expect(await (await get('/index.html')).text()).toContain('<title>Codefree</title>');
     expect((await get('/assets/missing.js')).status).toBe(404);
   });
@@ -106,7 +106,7 @@ describe('security settings', () => {
   });
 
   it('knows its own pages, and opens only https links outside', () => {
-    expect(isAppUrl('app://codefree/playground')).toBe(true);
+    expect(isAppUrl('app://codefree/chat')).toBe(true);
     for (const url of ['app://other/', 'https://codefree.example/', 'file:///C:/', '', null, 'not a url'])
       expect(isAppUrl(url)).toBe(false);
     expect(externalUrl('https://example.com/docs')).toBe('https://example.com/docs');

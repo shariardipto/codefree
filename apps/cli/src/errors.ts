@@ -27,5 +27,3 @@ export class CliError extends Error {
 export const usageError = (message: string) => new CliError(message, ExitCode.usage, 'usage');
 export const signInRequired = () =>
   new CliError('Not signed in. Run `codefree login` first.', ExitCode.authRequired, 'auth_required');
-export const unlockRequired = () =>
-  new CliError('The vault is locked. Run `codefree unlock` first.', ExitCode.authRequired, 'locked');

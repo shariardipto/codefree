@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { ExitCode } from '../src/index.js';
 import { autostartPlan } from '../src/setup/commands.js';
 import { applyJson, applyToml, applyYaml, lineDiff } from '../src/setup/writers.js';
-import { createWorld, GROQ_KEY, PASSPHRASE } from './harness.js';
+import { createWorld, GROQ_KEY } from './harness.js';
 
 const world = createWorld();
 afterAll(() => world.close());
@@ -138,9 +138,9 @@ describe('codefree setup', () => {
     expect(await d.run('setup', 'nope')).toBe(ExitCode.usage);
   });
 
-  it('adds model aliases for Claude Code when the vault is unlocked', async () => {
+  it('adds model aliases for Claude Code to the settings', async () => {
     const webToken = await world.seedAccount('u-setup', 'setup@example.com');
-    const d = world.device({ webToken, interactive: false, stdin: PASSPHRASE });
+    const d = world.device({ webToken, interactive: false });
     expect(await d.run('login')).toBe(ExitCode.ok);
     d.io.stdin = GROQ_KEY;
     expect(await d.run('providers', 'add', 'groq', '--key-stdin')).toBe(ExitCode.ok);

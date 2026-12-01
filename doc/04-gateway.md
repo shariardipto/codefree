@@ -1,6 +1,6 @@
 # 04 Gateway and providers
 
-The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--port`). There is no hosted gateway. The Playground reuses `packages/adapters` in the browser.
+The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--port`). There is no hosted gateway, and no web page calls it (ADR-040): the desktop app's chat reaches it through the app's main process.
 
 ## Endpoints
 
@@ -14,12 +14,11 @@ The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--por
 | `/v1/images/generations`, `/v1/audio/speech`, `/v1/audio/transcriptions` | OpenAI | Apps that make images, speak or transcribe. Media models only (see Media) |
 | `/v1/completions` | OpenAI completions, fill-in-the-middle | Inline completions. Models that fill in the middle only (see Fill in the middle) |
 | `/mcp` | MCP Streamable HTTP | MCP agents. Codefree's own tools plus the user's MCP servers, which must be approved on each device (see MCP) |
-| `/local/*` | JSON | CLI control: `GET /local/status`, `POST /local/reload`, `GET /local/tokens`, `POST /local/tokens/revoke {id}`, `GET /local/pairs`, `POST /local/pairs/approve {id}`, `POST /local/pairs/deny {id}`. Needs the local admin token, compared in constant time. The CLI calls `/local/reload` after every change it makes (`apps/cli/src/gateway-reload.ts`): the sync hub never pings the device that made a change, and the CLI and its gateway are one device |
-| `/pair/request`, `/pair/<id>` | JSON | A web page asks to pair, then collects its token once (see Pairing). No token needed |
+| `/local/*` | JSON | CLI control: `GET /local/status`, `POST /local/reload`, `GET /local/tokens`, `POST /local/tokens/revoke {id}`. Needs the local admin token, compared in constant time. The CLI calls `/local/reload` after every change it makes (`apps/cli/src/gateway-reload.ts`), so the gateway uses it at once |
 
 Errors use the client's own wire format (OpenAI or Anthropic error objects).
 
-**Server:** `createGateway` in `@codefree/gateway-core/server` is a fetch handler (`Request → Response`); the CLI binds it to 127.0.0.1. On every request it checks the Host allowlist (loopback names on the gateway's port), then the Origin (no wildcard CORS; browser origins only after pairing), then the token, in that order. The token store, route resolver, usage sink and DNS lookup are injected.
+**Server:** `createGateway` in `@codefree/gateway-core/server` is a fetch handler (`Request → Response`); the CLI binds it to 127.0.0.1. On every request it checks the Host allowlist (loopback names on the gateway's port), then the Origin (a request with one comes from a web page, and none may call the gateway: 403, and never a CORS answer), then the token, in that order. The token store, route resolver, usage sink and DNS lookup are injected.
 
 **Local tool tokens:**
 
@@ -83,7 +82,6 @@ models_source: models.dev
 free_tier: { rpm: 20, rpd: 500, verified: 2026-11-01 }
 data_policy: { trains_on_inputs: false, retention_days: 30, source: https://example.ai/privacy }
 terms_url: https://example.ai/terms
-browser: { cors: true, extra_headers: {}, verified: 2026-11-01 } # Playground eligibility
 quirks: [no_parallel_tool_calls]
 embedding_models: [{ id: example-embed, dimensions: 1024, context_window: 8192 }]
 fim: { style: mistral, models: [example-code] } # suffix | mistral | deepseek; no models: all of them
@@ -91,12 +89,6 @@ media_models: [{ id: example-image, kind: image }] # image | speech | transcript
 ```
 
 `models_dev_id` names the provider at models.dev when its id there differs from ours. `embedding_models` lists the provider's embedding models with their vector size, because models.dev doesn't (ADR-029). Each manifest stays `status: unverified` until a maintainer or a probe confirms it against the live API.
-
-**The `browser` field:**
-
-- Set by the nightly CORS probe. The probe sends the preflight a Playground request would send (`OPTIONS` on the chat path, with the auth and protocol headers listed), with no key. `cors` is true when the answer allows our origin, every listed header and POST. A `*` in allow-headers never covers `Authorization`. Local servers and URLs with placeholders aren't probed. An error or a 5xx keeps the last value. A changed answer is committed to the manifest.
-- The Playground lists only providers with `cors: true`, and their hosts go into the web CSP's `connect-src`.
-- Anthropic needs the header `anthropic-dangerous-direct-browser-access: "true"`.
 
 ## Catalog
 
@@ -125,7 +117,6 @@ The build keeps only facts from models.dev: context size, output limit, tools, v
 3. Sign it with Ed25519 (`CATALOG_SIGNING_KEY`). The step fails if the key doesn't match a built-in public key.
 4. Mirror it to the GitHub Release `catalog-latest`.
 5. Deploy it as the static asset `/catalog/v1/catalog.json` plus `.sig`.
-6. Commit changed CORS answers to the manifests.
 
 **Clients** (`loadCatalog`):
 
@@ -143,7 +134,7 @@ Never depend on a third-party catalog feed.
 | Mode | Behavior | Default for |
 | --- | --- | --- |
 | pinned | One model plus explicit fallbacks. Sticky for the whole agent session | Coding agents |
-| auto | A strategy (balanced, quality, speed, reliability, or custom weights) scores each route on quality, speed, reliability and headroom, exploring by Thompson sampling. `ordered` keeps the profile order | Chat, Playground |
+| auto | A strategy (balanced, quality, speed, reliability, or custom weights) scores each route on quality, speed, reliability and headroom, exploring by Thompson sampling. `ordered` keeps the profile order | Chat, the desktop app's chat |
 
 - **Filters always apply:** context size, tools, vision, budget and data policy. A provider the nightly probe disabled is skipped too, and an error names it ("is disabled by the nightly probe"). "Private" means no provider that trains on inputs.
 - **Route health:** the `HealthStore` interface (fading outcomes, latency, usage windows, cooldowns). Kept in memory, with a periodic SQLite snapshot.
@@ -164,7 +155,7 @@ Never depend on a third-party catalog feed.
 
 - Any OpenAI-compatible URL can be added. Its models come from `/models`.
 - Auto-detected local servers: Ollama on 11434, LM Studio on 1234, llama.cpp on 8080, vLLM on 8000.
-- Custom and local endpoints work through the gateway only, not the Playground.
+- Custom and local endpoints, like every provider, are called from the user's machine through the gateway.
 - `url-guard` rules:
   - Block metadata IPs (169.254.169.254, fd00:ec2::254).
   - Allow private and loopback addresses only if the user added them.
@@ -193,7 +184,7 @@ Never depend on a third-party catalog feed.
   2. Mints a `cfk_` token. It replaces that tool's previous token for the profile; the old one is revoked.
   3. Backs up the tool's config to `<file>.codefree-backup-<time>`.
   4. Writes the new config. A new file is created with mode 0600. `--dry-run` shows a line diff, and writes and mints nothing.
-  5. Adds the tool's model aliases when the vault is unlocked.
+  5. Adds the tool's model aliases to the settings, so every device has them.
 
   In a terminal it then offers to autostart the gateway (`--autostart` does it without asking). `setup generic` prints the URL, a token and a sample request.
 - **`gateway autostart [--off]`:** a launchd agent (`~/Library/LaunchAgents/dev.codefree.gateway.plist`), a systemd user unit (`codefree-gateway.service`), or a Task Scheduler task that runs at log-on. `--dry-run` shows the plan.
@@ -232,7 +223,7 @@ Never depend on a third-party catalog feed.
 - **Access:** the same Host and Origin checks as every route, then a tool token with the `mcp` scope (`codefree mcp token`). A token with only `gateway` can't use `/mcp`, and an `mcp` token can't call models.
 - **Tools** are named `<server>.<tool>`:
   - `codefree.profiles`, `codefree.models` and `codefree.usage`: read only, from this machine's data. No keys or prompts.
-  - The user's servers (`mcp_server` items): `codefree mcp add <name> [--env NAME=value] -- <command> [args...]`.
+  - The user's servers (`mcp_servers` in the settings document): `codefree mcp add <name> [--env NAME=value] -- <command> [args...]`.
   - From the registry: `codefree mcp add <name> --from <id> [--env NAME=value] [-- args...]` takes the command and arguments from an MCP server manifest (`registry/mcp/<id>.yaml`, schema in `registry/schema/mcp.schema.json`), adds the user's arguments after them, and asks for each env value the manifest marks required (non-interactively: `--env`). A manifest names env values, never holds them. The result is an ordinary config: approved where it was added, and on each other machine by `mcp approve`.
 - **No machine paths in synced configs:** the command must be on PATH. Paths in arguments and env values are written as `{home}` or `{env:NAME}`, filled in on each machine at start. `add` refuses absolute paths.
 - **Approval per device:** a server runs only on a device that approved its config. Approval stores a SHA-256 fingerprint of the command, the arguments and the env exactly as synced. Adding a server approves it on that machine; others run `codefree mcp approve <name>`, which shows the command first. A changed config is stopped and waits for approval again.
@@ -253,24 +244,10 @@ Plugins are data: a provider, tool or MCP server manifest that the user adds on 
 
 - **Checked:** against the registry's own schemas (`registry/schema`), by the kind it is: an MCP server has `command`, a tool has `config`, a provider has `auth`. Its id can't be one the registry or the catalog has (or `custom`, `generic`, `codefree`), so a manifest can't send a known provider's key to another URL. A provider uses `http://` only with `local: true`. A tool's config file must be inside the home folder (`~/…`, no `..`), and its launch command must be on PATH.
 - **Kept:** in this device's database (`local_manifest`), never synced. Codefree never fetches one from a URL. `codefree registry list` shows them and whether each still passes; `remove <id>` takes one away. One that no longer passes (an older CLI let it in) is left out, and `doctor` says so.
-- **Providers:** `codefree providers add <id>` connects one like a registry provider, with its protocol, auth and quirks, but always through the URL guard, like a custom endpoint. The connection always carries the URL, so the user's other devices, which don't have the manifest, use it as an OpenAI-compatible endpoint. The sync format doesn't change.
+- **Providers:** `codefree providers add <id>` connects one like a registry provider, with its protocol, auth and quirks, but always through the URL guard, like a custom endpoint. The connection always carries the URL, so the user's other devices, which don't have the manifest, use it as an OpenAI-compatible endpoint. The settings format doesn't change.
 - **Tools:** `codefree setup <id>` and `launch <id>` take a local tool after this device approves it: the CLI shows the config file `setup` writes and the command `launch` runs, and asks (`--yes` approves without asking). The approval (`local_tool_approval`) is a SHA-256 fingerprint of the manifest's `config` and `launch`; a changed manifest asks again. Registry tools need no approval.
 - **MCP servers:** `codefree mcp add <name> --from <id>` takes a local MCP server manifest like a registry one; the server is then approved per device as any MCP config is (MCP, above).
 - **A running gateway** reloads after `registry add` and `remove`.
-
-## Pairing (`packages/gateway-core/src/server/pairing.ts`)
-
-How a web page, such as the Playground, gets to use the local gateway. Nothing is allowed until the user approves in the terminal.
-
-1. **The page asks:** `POST /pair/request` from its own origin (http or https, or the desktop app's `app://codefree`; never `null`). It gets an id and a code like `K7QM-2XTB` to show.
-2. **The user approves:** `codefree gateway pair` shows each asking origin and takes the code the page shows. A code that doesn't match, or none, refuses that request. Where it can't prompt, `--code <code>` approves the request with that code; `--origin <origin>` approves it only if that origin asked (the desktop app approves its own page this way).
-3. **The page collects its token:** it polls `GET /pair/<id>` from the same origin: `pending`, then `approved` with the token, once. A refused, expired or collected request is `gone`.
-
-- **Limits:** requests live in the running gateway's memory, for two minutes, and at most five wait at a time (429 after that).
-- **The token** is a tool token (`tool: web`, scope `gateway`) kept hashed in `local_token` with its `origin`. Pairing again adds a token; `codefree tokens revoke <id>` takes one back.
-- **Bound to the page:** a paired origin's CORS requests are allowed, and only with a token for that origin. A token with an origin works only from that origin, so a program that reads it off the page can't use it; a page can't use a token without one.
-- **CORS:** the pairing endpoints answer any origin, since asking grants nothing. Other routes answer only allowed and paired origins, never with a wildcard. A refused origin gets no CORS answer, so the page can't tell a refusal from a stopped gateway. Both answer the older private-network preflight (`access-control-allow-private-network`); current Chrome and Edge ask the user instead (07-clients, Local Network Access).
-- **The Playground's side:** `apps/web/src/pages/gateway-pairing.tsx` asks, shows the code and checks every 1.5 s until the user answers (local requests only, never to Codefree's servers).
 
 ## Tool-calling quality
 
@@ -279,7 +256,7 @@ How a web page, such as the Playground, gets to use the local gateway. Nothing i
   - `verified`: a structured call with JSON arguments that name Paris. `recovered`: the call was written as text and `recoverToolCalls` turns it back. `broken`: anything else.
   - A request the provider refuses or can't serve (rate limit, auth, network, server error) records nothing, so the last result stands.
   - The nightly build writes each model's `tool_calling: {status, checked}` into the catalog and keeps it until the next probe replaces it.
-- **Routing:** the gateway reads `tool_calling` from the catalog cached on the machine, not from synced items, so it's never stale.
+- **Routing:** the gateway reads `tool_calling` from the catalog cached on the machine, not from the settings, so it's never stale.
   - A request with tools skips a model whose tool calling is `broken`, and the error names it ("lacks tool calling").
   - For the router's quality score, `verified` counts as 1 and `recovered` as 0.6, so coding profiles in auto mode prefer verified models.
 - Use pinned profiles for agents.

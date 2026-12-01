@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Where the CLI keeps its secrets (doc/05: OS keychain, or a 0600 file as fallback): the session token, the vault
-// key, the local master key and the gateway admin token. Never in the database.
+// Where the CLI keeps its secrets (doc/05: OS keychain, or a 0600 file as fallback): the session token, the local
+// master key and the gateway admin token. Never in the database.
 import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
-export type SecretName = 'session' | 'vault-key' | 'local-master-key' | 'gateway-admin';
+export type SecretName = 'session' | 'local-master-key' | 'gateway-admin';
 
 export interface SecretStore {
   readonly kind: 'keychain' | 'file' | 'memory';

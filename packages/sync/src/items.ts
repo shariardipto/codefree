@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// What synced items hold (doc/05-accounts-sync.md, items), shared by every client so they read each other's
-// changes. Each item is `{kind, schema_version, data}`, encrypted as doc/06-crypto.md says, before it is a record.
+// What the CLI keeps sealed at rest (doc/06-crypto.md, keys at rest): `{kind, schema_version, data}`, encrypted under
+// the local master key with the user, the id and the key version bound in. The data shapes are the settings
+// document's (settings.ts) as the CLI keeps them.
 import { decryptItem, encryptItem, fromBase64Url, toBase64Url } from '@codefree/crypto';
 
 export const ITEM_SCHEMA_VERSION = 1;
@@ -32,19 +33,6 @@ export interface CredentialData {
   secret: string;
   hint: string;
 }
-export interface ProfileData {
-  name: string;
-  mode: 'pinned' | 'auto';
-  strategy?: unknown;
-  filters?: Record<string, unknown>;
-  models: Array<{ model: string; connection_id?: string | null }>;
-}
-export interface AliasData {
-  name: string;
-  target_kind: 'profile' | 'model';
-  target: string;
-}
-
 /**
  * One of the user's MCP servers (ADR-027), started by the gateway on a device only once approved there. No machine
  * paths: `{home}` and `{env:NAME}` stand for this machine's home folder and environment, filled in at start.
@@ -61,12 +49,9 @@ export interface McpServerData {
 export interface ItemDataByKind {
   connection: ConnectionData;
   credential: CredentialData;
-  profile: ProfileData;
-  alias: AliasData;
   mcp_server: McpServerData;
 }
 export type ItemKind = keyof ItemDataByKind;
-export const ITEM_KINDS: readonly ItemKind[] = ['connection', 'credential', 'profile', 'alias', 'mcp_server'];
 
 /** The key and the context bound into each item's AAD. */
 export interface ItemKeys {
@@ -81,7 +66,7 @@ const context = (keys: ItemKeys, itemId: string) => ({
   keyVersion: keys.keyVersion,
 });
 
-/** The base64url ciphertext of one item, as a record carries it. */
+/** One value, sealed, as base64url. */
 export async function encryptItemData<K extends ItemKind>(
   keys: ItemKeys,
   itemId: string,

@@ -4,7 +4,7 @@
 import { PassThrough } from 'node:stream';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readLines } from '../src/io.js';
-import { createWorld, PASSPHRASE } from './harness.js';
+import { createWorld } from './harness.js';
 
 const world = createWorld();
 afterAll(() => world.close());
@@ -46,13 +46,10 @@ describe('codefree bridge --stdio', () => {
     expect(second.token).not.toBe(first.token);
     bridge.close();
     expect(await bridge.done).toBe(0);
-    // The newer one replaced the older one; both are tool tokens with the gateway scope and no origin.
+    // The newer one replaced the older one.
     expect(await d.run('tokens', 'list', '--json')).toBe(0);
-    const tokens = d.io.json<Array<{ tool: string; revoked: boolean; origin: string | null }>>();
-    expect(tokens.filter((t) => t.tool === 'desktop').map((t) => [t.revoked, t.origin])).toEqual([
-      [true, null],
-      [false, null],
-    ]);
+    const tokens = d.io.json<Array<{ tool: string; revoked: boolean }>>();
+    expect(tokens.filter((t) => t.tool === 'desktop').map((t) => t.revoked)).toEqual([true, false]);
     expect(sent).toEqual([]);
   });
 
@@ -66,7 +63,7 @@ describe('codefree bridge --stdio', () => {
     }) as typeof fetch;
     const bridge = open(d);
     expect(await bridge.ask({ id: 1, kind: 'session' })).toMatchObject({ id: 1, signedIn: false });
-    const answer = await bridge.ask({ id: 2, kind: 'api', method: 'GET', path: '/api/v1/bootstrap?since=0' });
+    const answer = await bridge.ask({ id: 2, kind: 'api', method: 'GET', path: '/api/v1/bootstrap' });
     expect(answer).toMatchObject({ id: 2, status: 401 });
     expect(JSON.parse(answer.body as string)).toMatchObject({ error: { code: 'unauthenticated' } });
     expect(sent).toEqual([]);
@@ -76,14 +73,14 @@ describe('codefree bridge --stdio', () => {
 
   it("makes the account's calls with the CLI's session, and never shows the token", async () => {
     const webToken = await world.seedAccount('u-bridge', 'grace@example.com');
-    const d = world.device({ webToken, answers: [PASSPHRASE] });
+    const d = world.device({ webToken });
     expect(await d.run('login', '--json')).toBe(0);
     const token = await d.services.secrets.get('session');
     expect(token).toBeTruthy();
 
     const bridge = open(d);
     expect(await bridge.ask({ id: 'a', kind: 'session' })).toMatchObject({ id: 'a', signedIn: true });
-    const me = await bridge.ask({ id: 'b', kind: 'api', method: 'GET', path: '/api/v1/bootstrap?since=0' });
+    const me = await bridge.ask({ id: 'b', kind: 'api', method: 'GET', path: '/api/v1/bootstrap' });
     expect(me).toMatchObject({
       id: 'b',
       status: 200,
@@ -113,7 +110,7 @@ describe('codefree bridge --stdio', () => {
       (await bridge.ask({ id: 3, kind: 'api', method: 'TRACE', path: '/api/v1/bootstrap' })).status,
     ).toBe(400);
     expect(
-      (await bridge.ask({ id: 4, kind: 'api', method: 'POST', path: '/api/v1/sync/push', body: {} })).status,
+      (await bridge.ask({ id: 4, kind: 'api', method: 'PUT', path: '/api/v1/settings', body: {} })).status,
     ).toBe(400);
     expect((await bridge.ask('not json')).status).toBe(400);
     bridge.close();

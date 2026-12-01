@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // The restore drill's check (doc/16-operations.md, backups). REVIEW REQUIRED (ops/backup). Run it on a database
 // restored from a backup export:
-//   RESTORE_PASSPHRASE=… pnpm --filter @codefree/ops verify-restore --db restored.db --email test-account@…
-// It checks SQLite's integrity and foreign keys, that every table is there and the per-user counters match the
-// items, and, with a test account's passphrase, that its items decrypt. It prints a report and exits 1 on problems.
-import { decryptItem, importVaultKey, unlockWithPassphrase, type VaultRecord } from '@codefree/crypto';
+//   RESTORE_KEY_ENCRYPTION_KEY=… pnpm --filter @codefree/ops verify-restore --db restored.db --email test-account@…
+// It checks SQLite's integrity and foreign keys, that every table is there and every settings document is valid, and,
+// with the Worker's KEY_ENCRYPTION_KEY, that a test account's provider keys open. It prints a report and exits 1 on
+// problems.
+import { openSecret, parseKeyring } from '@codefree/crypto';
+import { checkSettings } from '@codefree/sync';
 
 /** The little of a SQLite driver this needs: better-sqlite3 in tests, bun:sqlite from the command line. */
 export interface SqlReader {
@@ -19,9 +21,9 @@ export const REQUIRED_TABLES = [
   'device_code',
   'device',
   'connect_code',
-  'vault_key',
-  'sync_item',
-  'sync_counter',
+  'user_settings',
+  'provider_key',
+  'usage_month',
   'rate_counter',
   'audit_log',
 ];
@@ -30,15 +32,12 @@ export interface RestoreReport {
   ok: boolean;
   problems: string[];
   counts: Record<string, number>;
-  decrypted?: { items: number; failed: number };
+  decrypted?: { keys: number; failed: number };
 }
-
-const toBytes = (value: unknown): Uint8Array =>
-  value instanceof Uint8Array ? value : new Uint8Array(value as ArrayBufferLike);
 
 export async function verifyRestore(
   db: SqlReader,
-  options: { testAccount?: { email: string; passphrase: string } } = {},
+  options: { testAccount?: { email: string; keyEncryptionKey: string } } = {},
 ): Promise<RestoreReport> {
   const problems: string[] = [];
   const integrity = db.all<{ integrity_check: string }>('PRAGMA integrity_check');
@@ -62,62 +61,48 @@ export async function verifyRestore(
     counts[table] = db.all<{ n: number }>(`SELECT count(*) AS n FROM "${table}"`)[0]?.n ?? 0;
   }
 
-  if (tables.has('sync_item') && tables.has('sync_counter')) {
-    const mismatched = db.all<{ user_id: string; counted: number; actual: number; rev: number; top: number }>(
-      `SELECT c.user_id, c.items AS counted, c.rev AS rev,
-              (SELECT count(*) FROM sync_item i WHERE i.user_id = c.user_id AND i.deleted = 0) AS actual,
-              (SELECT coalesce(max(rev), 0) FROM sync_item i WHERE i.user_id = c.user_id) AS top
-       FROM sync_counter c`,
+  if (tables.has('user_settings')) {
+    const documents = db.all<{ user_id: string; document: string }>(
+      'SELECT user_id, document FROM user_settings',
     );
-    for (const row of mismatched) {
-      if (row.counted !== row.actual)
-        problems.push(`sync_counter for ${row.user_id}: ${row.counted} items counted, ${row.actual} stored`);
-      if (row.top > row.rev)
-        problems.push(`sync_counter for ${row.user_id}: an item is past the counter's rev`);
+    for (const row of documents) {
+      try {
+        checkSettings(JSON.parse(row.document));
+      } catch (error) {
+        problems.push(
+          `user_settings for ${row.user_id}: ${error instanceof Error ? error.message : 'invalid'}`,
+        );
+      }
     }
   }
 
   let decrypted: RestoreReport['decrypted'];
   if (options.testAccount) {
     const [user] = db.all<{ id: string }>('SELECT id FROM "user" WHERE email = ?', options.testAccount.email);
-    const [vault] = user
-      ? db.all<{ key_version: number; kdf: string; wrap_passphrase: string; wrap_recovery: string }>(
-          'SELECT key_version, kdf, wrap_passphrase, wrap_recovery FROM vault_key WHERE user_id = ?',
+    const keys = user
+      ? db.all<{ ref: string; sealed: string }>(
+          'SELECT ref, sealed FROM provider_key WHERE user_id = ?',
           user.id,
         )
       : [];
-    if (!user || !vault) problems.push(`test account ${options.testAccount.email}: no account or vault`);
+    if (!user || keys.length === 0)
+      problems.push(`test account ${options.testAccount.email}: no account or keys`);
     else {
-      const record: VaultRecord = {
-        key_version: vault.key_version,
-        kdf: typeof vault.kdf === 'string' ? JSON.parse(vault.kdf) : vault.kdf,
-        wrap_passphrase: vault.wrap_passphrase,
-        wrap_recovery: vault.wrap_recovery,
-      };
       try {
-        const raw = await unlockWithPassphrase(record, user.id, options.testAccount.passphrase);
-        const key = await importVaultKey(raw);
-        raw.fill(0);
-        decrypted = { items: 0, failed: 0 };
-        const items = db.all<{ item_id: string; ciphertext: unknown }>(
-          'SELECT item_id, ciphertext FROM sync_item WHERE user_id = ? AND deleted = 0',
-          user.id,
-        );
-        for (const item of items) {
+        const keyring = await parseKeyring(options.testAccount.keyEncryptionKey);
+        decrypted = { keys: 0, failed: 0 };
+        for (const key of keys) {
           try {
-            await decryptItem(
-              key,
-              { userId: user.id, itemId: item.item_id, keyVersion: record.key_version },
-              toBytes(item.ciphertext),
-            );
-            decrypted.items += 1;
+            await openSecret(keyring, key.sealed, { userId: user.id, ref: key.ref });
+            decrypted.keys += 1;
           } catch {
             decrypted.failed += 1;
           }
         }
-        if (decrypted.failed > 0) problems.push(`test account: ${decrypted.failed} items didn't decrypt`);
+        if (decrypted.failed > 0)
+          problems.push(`test account: ${decrypted.failed} of ${keys.length} keys didn't open`);
       } catch {
-        problems.push("test account: the passphrase didn't unlock its vault");
+        problems.push("test account: the key encryption key didn't parse");
       }
     }
   }
@@ -136,7 +121,7 @@ if (typeof Bun !== 'undefined' && (import.meta as { main?: boolean }).main) {
   const file = option('db');
   if (!file) {
     console.error(
-      'usage: verify.ts --db <restored.db> [--email <test account>]  (passphrase in RESTORE_PASSPHRASE)',
+      'usage: verify.ts --db <restored.db> [--email <test account>]  (the key in RESTORE_KEY_ENCRYPTION_KEY)',
     );
     process.exit(2);
   }
@@ -153,10 +138,10 @@ if (typeof Bun !== 'undefined' && (import.meta as { main?: boolean }).main) {
     all: <T>(sql: string, ...params: unknown[]) => sqlite.query(sql).all(...params) as T[],
   };
   const email = option('email');
-  const passphrase = process.env.RESTORE_PASSPHRASE;
+  const keyEncryptionKey = process.env.RESTORE_KEY_ENCRYPTION_KEY;
   const report = await verifyRestore(
     reader,
-    email && passphrase ? { testAccount: { email, passphrase } } : {},
+    email && keyEncryptionKey ? { testAccount: { email, keyEncryptionKey } } : {},
   );
   console.log(JSON.stringify(report, null, 2));
   process.exit(report.ok ? 0 : 1);

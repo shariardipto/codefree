@@ -76,7 +76,6 @@ const fixture: SiteInput = {
       {
         id: 'groq',
         probe: { ok: true, checked: '2026-12-01T03:00:00Z' },
-        browser: { cors: true, verified: '2026-12-01' },
         models: [{ id: 'llama-3.3-70b' }, { id: 'qwen-coder' }],
       },
       {
@@ -135,7 +134,6 @@ describe('the registry site, built', () => {
   it('shows each provider’s probe result, and escapes what it shows', () => {
     const groq = files.get('registry/providers/groq/index.html') as string;
     expect(groq).toContain('The nightly probe reached it on 2026-12-01.');
-    expect(groq).toContain('The web Playground can call it directly.');
     expect(groq).toContain('30 requests a minute, 14,400 requests a day');
     expect(groq).toContain('<code>codefree providers add groq</code>');
     expect(groq).toContain(`${REPO}/blob/main/registry/providers/groq.yaml`);

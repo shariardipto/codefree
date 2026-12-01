@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The web app (doc/07-clients.md, web app): the account hub and, later, the Playground. Served from the API's
+// The web app (doc/07-clients.md, web app): the dashboard, and in the desktop app, its chat. Served from the API's
 // origin with a strict CSP (doc/10-security.md), so: no inline scripts or styles, and text never goes in as HTML.
 import './no-eval.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

@@ -8,14 +8,14 @@ You don't need this for feature work. Read it when you build the ops workflows o
 | --- | --- | --- | --- |
 | D1 Time Travel | Point-in-time restore | Continuous | 7 days |
 | Nightly export | `wrangler d1 export codefree --remote`, gzipped, encrypted with `age` to the maintainer's public key, saved as a release asset in the private repo `codefree-backups` (workflow and setup in `ops/backup/`) | Daily (Actions in that repo) | Last 30 |
-| Devices | Each device holds its user's data and pushes it again after a rollback | Always | Not applicable |
+| Devices | Each signed-in CLI keeps a copy of its account's settings and keys (sealed), and keeps working on it | Always | Not applicable |
 
 - **The `age` private key** stays offline, in a password manager and on paper.
 - **`KEY_ENCRYPTION_KEY`** (ADR-041) is never in a backup: a backup opens no provider key without it. Keep a copy offline, apart from the `age` key, in a password manager. Restoring a backup needs both.
 - **Quarterly restore drill:**
   1. Decrypt the latest export.
   2. Load it into the Docker build.
-  3. Run `ops/restore/verify.ts`. It checks row counts and foreign keys, and decrypts a test account.
+  3. Run `ops/restore/verify.ts`. It checks the tables, foreign keys and every settings document, and, with `KEY_ENCRYPTION_KEY`, opens a test account's keys.
 
   The steps and commands are in `ops/backup/README.md`. `ops/test/restore.test.ts` runs the same drill in CI on a database made through the API.
 
@@ -30,11 +30,11 @@ You don't need this for feature work. Read it when you build the ops workflows o
 
 | # | Situation | Action |
 | --- | --- | --- |
-| R1 | Daily limit hit | Users see "Sync paused". Look for an abuser in the logs (R7). If it's real growth, tighten the client budgets. A paid plan needs a decision |
+| R1 | Daily limit hit | Clients keep working on their cached settings; changes fail until 00:00 UTC. Look for an abuser in the logs (R7). If it's real growth, tighten the client budgets. A paid plan needs a decision |
 | R2 | Cloudflare outage | Do nothing. If it lasts more than 1 h, set `notice` in endpoints.json |
 | R3 | Bad deploy | `wrangler rollback`. Fix a broken migration with a new forward migration |
 | R3a | Set up or rotate the key-encryption key (ADR-041) | Set up: run `node -e "console.log('k1:'+require('node:crypto').randomBytes(32).toString('base64url'))"`, keep the output offline, then `wrangler secret put KEY_ENCRYPTION_KEY` and paste it. Rotate: make a `k2` the same way and set `k2:…,k1:…`; new keys use k2 and old ones still open. Drop k1 only after every stored key was written again under k2. If the secret leaks: rotate at once and ask users to replace their provider keys |
-| R4 | Data loss within the last 7 days | `wrangler d1 time-travel info codefree`, then `wrangler d1 time-travel restore codefree --timestamp=<ISO>`. Clients push their newer items again |
+| R4 | Data loss within the last 7 days | `wrangler d1 time-travel info codefree`, then `wrangler d1 time-travel restore codefree --timestamp=<ISO>`. Changes made after that point are lost: a version that went back makes clients read the restored document, and users redo the lost changes |
 | R5 | Older data loss, or the account is lost | See below |
 | R6 | Leaked secret | See below |
 | R7 | Abuse | Set `user.blocked_at`: the API returns forbidden and deletes the user's sessions. Add the IP hash to a short-term deny list. Write an audit_log entry |

@@ -38,11 +38,7 @@
   "devDependencies": {
     "@codefree/api": "workspace:*",
     "@codefree/auth": "workspace:*",
-    "@codefree/platform": "workspace:*",
-    "@hono/node-server": "2.1.11",
     "@types/better-sqlite3": "9.6.0",
-    "@types/ws": "8.18.2",
-    "better-sqlite3": "13.2.0",
-    "ws": "8.23.1"
+    "better-sqlite3": "13.2.0"
   }
 }

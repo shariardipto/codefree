@@ -3,17 +3,19 @@
 import { activeDeviceCount, type DeviceRow, listDevices, renameDevice, revokeDevice } from '@codefree/auth';
 import { serverSchema as s } from '@codefree/db';
 import { CodefreeError, DEFAULT_QUOTAS } from '@codefree/shared';
-import { counterOf } from '@codefree/sync/server';
 import { eq } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { type AppEnv, auditQuery, jsonBody, nowOf, requireCaller } from '../http.js';
+import { type AppEnv, auditQuery, jsonBody, limitPulls, nowOf, requireCaller } from '../http.js';
 
 /** Typed confirmation for destructive actions: the account's email address. */
 export const Confirm = z.object({ confirm: z.string().max(320) });
 
 export const sameEmail = (typed: string, email: string): boolean =>
   typed.trim().toLowerCase() === email.trim().toLowerCase();
+
+/** Devices this new count as "new" for the other devices' banner (doc/05, new-device notice). */
+export const NEW_DEVICE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function deviceView(device: DeviceRow, currentId: string | undefined) {
   return {
@@ -28,6 +30,26 @@ export function deviceView(device: DeviceRow, currentId: string | undefined) {
 }
 
 export function accountRoutes(app: Hono<AppEnv>): void {
+  // One call at app start: the account, this device, and the devices added lately (doc/05, new-device notice).
+  app.get('/api/v1/bootstrap', async (c) => {
+    const caller = await requireCaller(c, 'sync');
+    const userId = caller.user.id;
+    await limitPulls(c, userId);
+    const now = nowOf(c);
+    const devices = await listDevices(c.var.deps.db, userId);
+    const currentId = caller.device?.id;
+    return c.json({
+      account: { id: userId, email: caller.user.email, name: caller.user.name, image: caller.user.image },
+      device: caller.device ? deviceView(caller.device, currentId) : null,
+      devices: {
+        count: devices.length,
+        recent: devices
+          .filter((d) => d.id !== currentId && d.createdAt > now - NEW_DEVICE_WINDOW_MS)
+          .map((d) => deviceView(d, currentId)),
+      },
+    });
+  });
+
   app.get('/api/v1/me', async (c) => {
     const { user } = await requireCaller(c, 'account:read');
     const { db } = c.var.deps;
@@ -35,13 +57,10 @@ export function accountRoutes(app: Hono<AppEnv>): void {
       .select({ providerId: s.account.providerId })
       .from(s.account)
       .where(eq(s.account.userId, user.id));
-    const counter = await counterOf(db, user.id);
     return c.json({
       user: { id: user.id, email: user.email, name: user.name, image: user.image },
       providers: [...new Set(accounts.map((a: { providerId: string }) => a.providerId))].sort(),
       quota: {
-        items: { used: counter.items, limit: DEFAULT_QUOTAS.itemsPerUser },
-        bytes: { used: counter.bytes, limit: DEFAULT_QUOTAS.storageBytesPerUser },
         devices: { used: await activeDeviceCount(db, user.id), limit: DEFAULT_QUOTAS.devicesPerUser },
       },
     });

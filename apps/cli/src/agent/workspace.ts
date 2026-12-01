@@ -5,7 +5,7 @@
 //     path, so a symlink or junction can't lead outside it.
 //   - list(): skips .git, node_modules, build output and every symlink.
 //   - exec(): the platform shell in the root, with a timeout and cancel that stop the whole process tree, and an
-//     environment without Codefree's own variables (CODEFREE_*: passphrases, tokens).
+//     environment without Codefree's own variables (CODEFREE_*: tokens).
 import { spawn } from 'node:child_process';
 import { mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';

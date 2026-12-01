@@ -21,9 +21,7 @@ export {
   loadCatalog,
 } from './load.js';
 export { modelsFromModelsDev } from './models-dev.js';
-export { type ProbeTarget, probeCors } from './probe.js';
 export {
-  type BrowserSupport,
   CATALOG_FORMAT,
   type Catalog,
   type CatalogModel,

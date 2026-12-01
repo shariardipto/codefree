@@ -16,7 +16,6 @@ export interface SiteProvider {
   free_tier?: { rpm?: number; rpd?: number; tpm?: number; tpd?: number; verified?: string };
   data_policy?: { trains_on_inputs?: boolean; retention_days?: number; source?: string };
   terms_url?: string;
-  browser?: { cors: boolean; verified?: string };
   status?: string;
 }
 
@@ -55,7 +54,6 @@ export interface SiteCatalog {
   providers: Array<{
     id: string;
     probe?: { ok: boolean; checked: string; detail?: string; since?: string };
-    browser?: { cors: boolean; verified?: string };
     models: Array<{ id: string }>;
   }>;
 }
@@ -163,13 +161,8 @@ function probeState(p: SiteProvider, input: SiteInput): { label: string; tone: s
   };
 }
 
-/** Whether a web page may call it directly: the catalog's word first (the nightly CORS probe), then the manifest's. */
-const browserOf = (p: SiteProvider, input: SiteInput) =>
-  input.catalog?.providers.find((c) => c.id === p.id)?.browser ?? p.browser;
-
 function providerPage(p: SiteProvider, input: SiteInput): string {
   const state = probeState(p, input);
-  const browser = browserOf(p, input);
   const models = input.catalog?.providers.find((c) => c.id === p.id)?.models ?? [];
   const rows: Array<[string, string]> = [
     ['Status', `<span class="tag ${state.tone}">${esc(state.label)}</span> ${esc(state.text)}`],
@@ -202,14 +195,6 @@ function providerPage(p: SiteProvider, input: SiteInput): string {
       `${esc(limits.join(', ') || 'Yes')}${free.verified ? ` (checked ${esc(free.verified)})` : ''}`,
     ]);
   }
-  rows.push([
-    'In the browser',
-    browser
-      ? browser.cors
-        ? 'The web Playground can call it directly.'
-        : 'Not directly: use it through the CLI’s gateway.'
-      : 'Not checked yet.',
-  ]);
   if (p.data_policy?.trains_on_inputs !== undefined)
     rows.push([
       'Your data',

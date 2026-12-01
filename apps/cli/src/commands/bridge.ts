@@ -6,7 +6,7 @@
 // After the app changes the settings, the CLI reads them and a gateway running here reloads (ADR-042).
 // One JSON object per line each way:
 //   {"id":1,"kind":"session"}                                   → {"id":1,"signedIn":true,"server":"https://…"}
-//   {"id":2,"kind":"api","method":"GET","path":"/api/v1/bootstrap?since=0"}
+//   {"id":2,"kind":"api","method":"GET","path":"/api/v1/bootstrap"}
 //                                                               → {"id":2,"status":200,"headers":{…},"body":"…"}
 //   {"id":3,"kind":"gateway"}                                   → {"id":3,"url":"http://127.0.0.1:4141/v1","token":"cfk_…"}
 // The gateway token is for the desktop app's main process, which forwards its chat to the local gateway (ADR-040):
@@ -153,12 +153,11 @@ export async function bridge(ctx: Ctx): Promise<void> {
     } catch {
       return refuse(id, 502, 'network', `Can't reach ${server}.`);
     }
-    // The app changed the settings or a key (or, before Phase 5's desktop work, pushed an item): read them here.
+    // The app changed the settings or a key: read them here, so the gateway uses them.
     const changed =
       (method === 'PUT' &&
         (url.pathname === '/api/v1/settings' || url.pathname.startsWith('/api/v1/keys/'))) ||
-      (method === 'DELETE' && url.pathname.startsWith('/api/v1/keys/')) ||
-      (method === 'POST' && url.pathname === '/api/v1/sync/push');
+      (method === 'DELETE' && url.pathname.startsWith('/api/v1/keys/'));
     if (changed && res.ok) followUp();
     const headers: Record<string, string> = {};
     for (const name of PASSED) {

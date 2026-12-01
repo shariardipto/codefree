@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The catalog pipeline's commands (doc/04-gateway.md, catalog; .github/workflows/catalog.yml). Runs on Bun:
-//   build  [--models-dev <file|url>] [--previous <catalog.json>] [--probe] [--write-manifests]
-//          --probe runs the CORS probe and the provider probe (a provider that fails is disabled tonight)
+//   build  [--models-dev <file|url>] [--previous <catalog.json>] [--probe]
+//          --probe runs the provider probe (a provider that fails is disabled tonight)
 //          [--tool-probes <results.json>] --out <dir>
 //   probe-tools --catalog <catalog.json> --out <results.json> [--per-provider 5]
 //          the weekly tool-calling probe (ADR-028): keys from CODEFREE_PROBE_KEY_<PROVIDER> (GROQ, GOOGLE_GEMINI…);
@@ -14,15 +14,13 @@ import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from '
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AuthSpec, Protocol } from '@codefree/adapters';
-import { DEFAULT_API_URL } from '@codefree/shared';
-import { isMap, parse, parseDocument } from 'yaml';
-import type { BrowserSupport, Catalog, Liveness, ProviderManifest, ToolCalling } from '../src/index.js';
+import { parse } from 'yaml';
+import type { Catalog, Liveness, ProviderManifest, ToolCalling } from '../src/index.js';
 import {
   buildCatalog,
   CATALOG_PUBLIC_KEYS,
   generateSigningKey,
   parseCatalog,
-  probeCors,
   probeLiveness,
   probeToolCalling,
   serializeCatalog,
@@ -91,17 +89,6 @@ async function build(): Promise<void> {
     }
   }
 
-  const probes: Record<string, BrowserSupport> = {};
-  if (flag('probe')) {
-    const today = new Date().toISOString().slice(0, 10);
-    for (const m of manifests) {
-      const result = await probeCors(m, fetch, { origin: DEFAULT_API_URL, today });
-      if (result) probes[m.id] = result;
-      console.error(`probe ${m.id}: ${result ? (result.cors ? 'cors' : 'no cors') : 'skipped'}`);
-    }
-    if (flag('write-manifests')) writeProbes(probes);
-  }
-
   const liveness: Record<string, Liveness> = {};
   if (flag('probe')) {
     const today = new Date().toISOString().slice(0, 10);
@@ -136,7 +123,6 @@ async function build(): Promise<void> {
     manifests,
     modelsDev,
     previous,
-    probes,
     liveness,
     ...(toolProbes ? { toolProbes } : {}),
     generatedAt: new Date().toISOString(),
@@ -147,37 +133,6 @@ async function build(): Promise<void> {
   console.error(
     `catalog: ${catalog.providers.length} providers, ${models} models → ${join(out, 'catalog.json')}`,
   );
-}
-
-/** Records probe results in the manifests' `browser` field (15-open-questions.md, Q6), keeping comments. */
-function writeProbes(probes: Record<string, BrowserSupport>): void {
-  for (const file of manifestFiles()) {
-    const path = join(providersDir, file);
-    const doc = parseDocument(readFileSync(path, 'utf8'));
-    const id = doc.get('id');
-    const result = typeof id === 'string' ? probes[id] : undefined;
-    if (!result || !isMap(doc.contents)) continue;
-    const current = doc.get('browser', true) as { toJSON?: () => unknown } | undefined;
-    const before = JSON.stringify(current?.toJSON?.() ?? null);
-    const after = { cors: result.cors, extra_headers: result.extra_headers ?? {}, verified: result.verified };
-    // Only a changed answer is written; a new date alone isn't worth a commit.
-    const was = before === 'null' ? null : (JSON.parse(before) as Record<string, unknown>);
-    if (
-      was &&
-      was.cors === after.cors &&
-      JSON.stringify(was.extra_headers ?? {}) === JSON.stringify(after.extra_headers)
-    )
-      continue;
-    const node = doc.createNode(after, { flow: true });
-    if (doc.has('browser')) doc.set('browser', node);
-    else {
-      const items = doc.contents.items;
-      const at = items.findIndex((pair) => String((pair.key as { value?: unknown })?.value) === 'quirks');
-      doc.set('browser', node);
-      if (at >= 0) items.splice(at, 0, items.pop() as (typeof items)[number]); // keep it before quirks
-    }
-    writeFileSync(path, doc.toString());
-  }
 }
 
 async function sign(): Promise<void> {

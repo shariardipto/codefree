@@ -158,28 +158,19 @@ describe('gateway guards', () => {
     expect((await call('/v1/models', { headers: { host: '127.0.0.1:9999' } })).status).toBe(403);
   });
 
-  it('refuses browser origins unless they were allowed, and never answers CORS with a wildcard', async () => {
+  it('refuses every web page, preflight or not, and never answers CORS (ADR-040)', async () => {
     const { call } = await setup([upstream('ok.example')]);
-    expect((await call('/v1/models', { headers: { origin: 'https://evil.example' } })).status).toBe(403);
-    const paired = await setup([upstream('ok.example')], {}, { allowedOrigins: ['https://app.example'] });
-    const preflight = await paired.call('/v1/chat/completions', {
-      method: 'OPTIONS',
-      headers: { origin: 'https://app.example' },
-    });
-    expect(preflight.status).toBe(204);
-    expect(preflight.headers.get('access-control-allow-origin')).toBe('https://app.example');
-    // A page gets CORS answers, but only a token paired with that page works from it (pairing.test.ts).
-    const unpaired = await paired.call('/v1/models', { headers: { origin: 'https://app.example' } });
-    expect(unpaired.status).toBe(403);
-    expect(unpaired.headers.get('access-control-allow-origin')).toBe('https://app.example');
-    const bound = await setup(
-      [upstream('ok.example')],
-      { origin: 'https://app.example' },
-      { allowedOrigins: ['https://app.example'] },
-    );
-    const ok = await bound.call('/v1/models', { headers: { origin: 'https://app.example' } });
-    expect(ok.status).toBe(200);
-    expect(ok.headers.get('access-control-allow-origin')).toBe('https://app.example');
+    for (const init of [
+      { headers: { origin: 'https://evil.example' } },
+      { headers: { origin: 'null' } },
+      { method: 'OPTIONS', headers: { origin: 'https://codefree.example' } },
+    ]) {
+      const res = await call('/v1/models', init);
+      expect(res.status).toBe(403);
+      expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    }
+    // Tools send no Origin.
+    expect((await call('/v1/models')).status).toBe(200);
   });
 
   it('requires a valid, unrevoked tool token with the gateway scope, and errors in the client format', async () => {

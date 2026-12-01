@@ -18,7 +18,6 @@ describe('errors', () => {
       forbidden: 403,
       not_found: 404,
       invalid_request: 400,
-      stale_vault: 409,
       version_conflict: 412,
       item_too_large: 413,
       quota_exceeded: 413,
@@ -45,7 +44,7 @@ describe('errors', () => {
   });
 
   it('recognises error codes', () => {
-    expect(isErrorCode('stale_vault')).toBe(true);
+    expect(isErrorCode('version_conflict')).toBe(true);
     expect(isErrorCode('toString')).toBe(false);
   });
 

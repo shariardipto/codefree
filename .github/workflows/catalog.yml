@@ -1,14 +1,14 @@
 name: catalog
-# The signed catalog (doc/04-gateway.md, catalog; doc/09-hosting.md, CI/CD): build it, probe CORS, add the weekly
-# tool-calling results (tool-probe.yml), sign it with Ed25519, mirror it to the catalog-latest release and deploy it
-# as the static asset /catalog/v1/catalog.json.
+# The signed catalog (doc/04-gateway.md, catalog; doc/09-hosting.md, CI/CD): build it, probe the providers, add the
+# weekly tool-calling results (tool-probe.yml), sign it with Ed25519, mirror it to the catalog-latest release and
+# deploy it as the static asset /catalog/v1/catalog.json.
 on:
   schedule:
     - cron: "41 2 * * *"
   workflow_dispatch: {}
 
 permissions:
-  contents: write # the catalog-latest release, and probe results recorded in the manifests
+  contents: write # the catalog-latest release
 
 env:
   WRANGLER_SEND_METRICS: "false"
@@ -47,7 +47,7 @@ jobs:
           pnpm --filter @codefree/catalog run catalog build
           --models-dev https://models.dev/api.json
           --previous "$RUNNER_TEMP/previous/catalog.json"
-          --probe --write-manifests
+          --probe
           --tool-probes "$RUNNER_TEMP/previous/tool-probes.json"
           --out "$RUNNER_TEMP/catalog"
 
@@ -76,18 +76,8 @@ jobs:
             echo "::warning::CLOUDFLARE_API_TOKEN is not set: the mirror is updated, the static asset is not."
             exit 0
           fi
-          # The CSP's connect-src lists the providers this catalog marks browser-enabled.
+          # The registry site lists this catalog's models.
           CODEFREE_CATALOG="$RUNNER_TEMP/catalog/catalog.json" pnpm --filter @codefree/web build
           mkdir -p apps/web/dist/catalog/v1
           cp "$RUNNER_TEMP/catalog/catalog.json" "$RUNNER_TEMP/catalog/catalog.json.sig" apps/web/dist/catalog/v1/
           pnpm --filter @codefree/api deploy:worker
-
-      # 15-open-questions.md Q6: a changed CORS answer is recorded in the manifest it belongs to.
-      - name: Record probe results
-        run: |
-          if git diff --quiet -- registry/providers; then echo "No CORS changes."; exit 0; fi
-          git config user.name "codefree-catalog"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add registry/providers
-          git commit -m "Record nightly CORS probe results"
-          git push

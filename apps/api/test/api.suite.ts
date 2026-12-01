@@ -95,11 +95,7 @@ export function apiSuite(runtime: string, h: () => Harness) {
       expect(await res.json()).toEqual({
         user: { id: 'u1', email: 'ada@example.com', name: 'Ada', image: null },
         providers: ['github'],
-        quota: {
-          items: { used: 0, limit: 300 },
-          bytes: { used: 0, limit: 262_144 },
-          devices: { used: 2, limit: 10 },
-        },
+        quota: { devices: { used: 2, limit: 10 } },
       });
       const cli = await h().fetch(req('/api/v1/me', { headers: { authorization: 'Bearer tok-cli-1' } }));
       expect(cli.status).toBe(403);

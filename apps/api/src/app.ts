@@ -7,9 +7,7 @@ import type { AppDeps, AppEnv } from './http.js';
 import { accountRoutes } from './routes/account.js';
 import { authRoutes } from './routes/auth.js';
 import { settingsRoutes } from './routes/settings.js';
-import { syncRoutes } from './routes/sync.js';
 import { usageRoutes } from './routes/usage.js';
-import { vaultRoutes } from './routes/vault.js';
 
 export type { AppDeps } from './http.js';
 
@@ -27,8 +25,6 @@ export function createApp(resolve: (bindings: object) => AppDeps) {
 
   authRoutes(app);
   accountRoutes(app);
-  vaultRoutes(app);
-  syncRoutes(app);
   settingsRoutes(app);
   usageRoutes(app);
 

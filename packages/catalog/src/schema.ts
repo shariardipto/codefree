@@ -39,12 +39,6 @@ export const CatalogModelSchema = z.object({
     .optional(),
 });
 
-export const BrowserSchema = z.object({
-  cors: z.boolean(),
-  extra_headers: z.record(z.string(), z.string()).optional(),
-  verified: z.string(),
-});
-
 export const CatalogProviderSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -77,7 +71,6 @@ export const CatalogProviderSchema = z.object({
     })
     .optional(),
   terms_url: z.string().optional(),
-  browser: BrowserSchema.optional(),
   quirks: z.array(z.string()),
   status: z.enum(['unverified', 'verified']),
   models: z.array(CatalogModelSchema),
@@ -92,7 +85,6 @@ export const CatalogSchema = z.object({
 export type Catalog = z.infer<typeof CatalogSchema>;
 export type CatalogProvider = z.infer<typeof CatalogProviderSchema>;
 export type CatalogModel = z.infer<typeof CatalogModelSchema>;
-export type BrowserSupport = z.infer<typeof BrowserSchema>;
 
 /** Parses catalog text whose signature already checked out. Returns null for anything that doesn't fit. */
 export function parseCatalog(text: string): Catalog | null {

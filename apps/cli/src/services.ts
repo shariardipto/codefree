@@ -34,8 +34,6 @@ export interface Services {
   spawn?: (command: string, args: string[], env: Record<string, string>) => Promise<number>;
   /** Runs a short system command (`gateway autostart`). */
   exec?: Exec;
-  /** Opens the live-sync WebSocket with these headers (a running gateway; src/live.ts). */
-  openSocket?: (url: string, headers: Record<string, string>) => import('@codefree/sync').LiveSocket;
   /** The folder the command runs in: the agent's default workspace. */
   cwd?: string;
   /** Line-based stdin and stdout for `serve --stdio`. Nothing else may write to stdout while it runs. */

@@ -1,31 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// The web app's copy of the client schema in IndexedDB (doc/08-data-api.md, client tables). Rows have the same shape
-// as the SQLite rows (the Drizzle row types); the CLI-only tables are left out, and playground_history is web only.
+// The website's IndexedDB (doc/08-data-api.md, client tables): what it caches in this browser, the signed catalog. It
+// keeps nothing of the account (ADR-041, ADR-042): the settings come from the API.
 // A small promise wrapper over the IndexedDB API: no dependency, web-standard only (R6).
 import type * as c from './schema.js';
 
-export interface PlaygroundEntry {
-  id: string;
-  createdAt: number;
-  /** Encrypted with the vault key before it is stored. */
-  ciphertext: string;
-}
-
 export interface ClientRows {
   meta: typeof c.meta.$inferSelect;
-  sync_record: typeof c.syncRecord.$inferSelect;
-  outbox: typeof c.outbox.$inferSelect;
-  connection: typeof c.connection.$inferSelect;
-  credential: typeof c.credential.$inferSelect;
-  profile: typeof c.profile.$inferSelect;
-  profile_model: typeof c.profileModel.$inferSelect;
-  model_alias: typeof c.modelAlias.$inferSelect;
-  setting: typeof c.setting.$inferSelect;
-  mcp_server: typeof c.mcpServer.$inferSelect;
-  router_state: typeof c.routerState.$inferSelect;
-  usage_log: typeof c.usageLog.$inferSelect;
   catalog_cache: typeof c.catalogCache.$inferSelect;
-  playground_history: PlaygroundEntry;
 }
 export type StoreName = keyof ClientRows;
 
@@ -35,24 +16,15 @@ interface StoreSpec {
   indexes?: Record<string, { keyPath: string | string[]; unique?: boolean }>;
 }
 
-/** Bump the version and extend `upgrade` for every change; changes are additive, like SQL migrations. */
-export const CLIENT_IDB_VERSION = 1;
+/**
+ * Bump the version for every change. Version 2 (ADR-040) dropped the stores of the vault, item sync and the Playground:
+ * an upgrade deletes any store this list doesn't name.
+ */
+export const CLIENT_IDB_VERSION = 2;
 
 export const CLIENT_IDB_STORES: Readonly<Record<StoreName, StoreSpec>> = {
   meta: { keyPath: 'key' },
-  sync_record: { keyPath: 'itemId' },
-  outbox: { keyPath: 'itemId', indexes: { seq: { keyPath: 'seq' } } },
-  connection: { keyPath: 'id' },
-  credential: { keyPath: 'id', indexes: { connectionId: { keyPath: 'connectionId' } } },
-  profile: { keyPath: 'id', indexes: { name: { keyPath: 'name', unique: true } } },
-  profile_model: { keyPath: ['profileId', 'position'], indexes: { profileId: { keyPath: 'profileId' } } },
-  model_alias: { keyPath: 'name' },
-  setting: { keyPath: 'key' },
-  mcp_server: { keyPath: 'id' },
-  router_state: { keyPath: 'id' },
-  usage_log: { keyPath: 'id', autoIncrement: true, indexes: { at: { keyPath: 'at' } } },
   catalog_cache: { keyPath: 'id' },
-  playground_history: { keyPath: 'id', indexes: { createdAt: { keyPath: 'createdAt' } } },
 };
 
 const done = <T>(request: IDBRequest<T>): Promise<T> =>
@@ -138,6 +110,8 @@ export function openClientIdb(name = 'codefree', factory: IDBFactory = indexedDB
     const request = factory.open(name, CLIENT_IDB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
+      for (const store of [...db.objectStoreNames])
+        if (!(store in CLIENT_IDB_STORES)) db.deleteObjectStore(store);
       for (const [store, spec] of Object.entries(CLIENT_IDB_STORES)) {
         if (db.objectStoreNames.contains(store)) continue;
         const created = db.createObjectStore(store, {

@@ -10,7 +10,7 @@ import {
 } from '@codefree/auth';
 import type { Keyring } from '@codefree/crypto';
 import { type ServerDb, serverSchema as s } from '@codefree/db';
-import type { LiveHub, RateLimiter } from '@codefree/platform';
+import type { RateLimiter } from '@codefree/platform';
 import { CodefreeError, DEFAULT_QUOTAS } from '@codefree/shared';
 import type { Context } from 'hono';
 import type { z } from 'zod';
@@ -18,10 +18,8 @@ import type { z } from 'zod';
 export interface AppDeps {
   auth: Auth;
   db: ServerDb;
-  /** Burst limits for pulls and bootstraps: the Workers binding when hosted, in memory in Docker. */
+  /** Burst limits for reads and writes: the Workers binding when hosted, in memory in Docker. */
   rateLimiter: RateLimiter;
-  /** Live "something changed" channel; the Node hub lands with sync. */
-  liveHub?: LiveHub | undefined;
   /** Provider keys' master keys, from KEY_ENCRYPTION_KEY (ADR-041); parsed once. Absent: keys can't be stored. */
   keyring?: Promise<Keyring> | undefined;
   now?: () => number;
@@ -69,7 +67,7 @@ export function parsed<T extends z.ZodType>(schema: T, raw: unknown): z.infer<T>
   return result.data;
 }
 
-/** Pulls and bootstraps: a per-user burst limit (doc/05, quotas; Q4). */
+/** Reads (the app start, settings): a per-user burst limit (doc/05, quotas; Q4). */
 export const PULL_WINDOW_SECONDS = 60;
 
 export async function limitPulls(c: AppContext, userId: string): Promise<void> {
@@ -79,13 +77,13 @@ export async function limitPulls(c: AppContext, userId: string): Promise<void> {
     PULL_WINDOW_SECONDS,
   );
   if (!result.allowed) {
-    throw new CodefreeError('rate_limited', 'Too many sync requests. Wait a moment.', {
+    throw new CodefreeError('rate_limited', 'Too many requests. Wait a moment.', {
       retryAfter: Math.max(1, result.retryAfterSeconds),
     });
   }
 }
 
-/** Settings and key writes: the same per-user burst limit as pulls, counted apart. */
+/** Settings and key writes: the same per-user burst limit as reads, counted apart. */
 export async function limitWrites(c: AppContext, userId: string): Promise<void> {
   const result = await c.var.deps.rateLimiter.hit(
     `write:${userId}`,
@@ -110,13 +108,7 @@ export async function requireKeyring(c: AppContext): Promise<Keyring> {
   return keyring;
 }
 
-export type AuditAction =
-  | 'device.rename'
-  | 'device.revoke'
-  | 'vault.create'
-  | 'vault.rewrap'
-  | 'vault.rotate'
-  | 'vault.reset';
+export type AuditAction = 'device.rename' | 'device.revoke';
 
 /** One audit row (doc/08: kept 90 days, never secrets). */
 export function auditQuery(

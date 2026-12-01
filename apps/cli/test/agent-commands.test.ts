@@ -20,7 +20,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { openWorkspace } from '../src/agent/workspace.js';
 import { ExitCode } from '../src/index.js';
 import { readLines } from '../src/io.js';
-import { API, createWorld, GROQ_KEY, PASSPHRASE } from './harness.js';
+import { API, createWorld, GROQ_KEY } from './harness.js';
 
 const world = createWorld();
 const dirs: string[] = [];
@@ -197,7 +197,6 @@ describe('codefree acp', () => {
     const device = world.device({
       model: model.fetch,
       webToken,
-      answers: [PASSPHRASE],
       stdin: `${GROQ_KEY}\n`,
     });
     expect(await device.run('login', '--json')).toBe(ExitCode.ok);

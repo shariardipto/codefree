@@ -88,13 +88,8 @@ describe('Gate D', () => {
       // Every simulated day stays within the per-user budget the plan uses, Phase 3's desktop day included.
       const budget = vitest('@codefree/api', ['test/budget.workerd.test.ts']);
       expect(budget.code, budget.tail).toBe(0);
-      // ACP and pairing add nothing: they make no call to the API.
-      const local = vitest('@codefree/cli', [
-        'test/agent-commands.test.ts',
-        'test/pair.test.ts',
-        '-t',
-        'no call to the API',
-      ]);
+      // ACP adds nothing: it makes no call to the API. (Pairing, which also made none, was removed: ADR-040.)
+      const local = vitest('@codefree/cli', ['test/agent-commands.test.ts', '-t', 'no call to the API']);
       expect(local.code, local.tail).toBe(0);
     },
     10 * MINUTES,

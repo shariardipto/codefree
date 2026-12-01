@@ -35,9 +35,21 @@ describe('Gate E', () => {
     },
     10 * MINUTES,
   );
-  // Deferred with P4-06 and P4-07 (ADR-039): the Playground and chat get the maintainer's corrections first.
-  it.todo(
-    'E3 a Playground chat exported on one device imports on another with its passphrase, and a wrong passphrase or changed file imports nothing (P4-06, P4-07; deferred, ADR-039)',
+  // ADR-040 superseded ADR-039: there is no Playground and no chat export. The check is that the website has no chat,
+  // and that the desktop app's chat stays on the device, reaching the gateway only through the app.
+  it(
+    'E3 a Playground chat exported on one device imports on another with its passphrase, and a wrong passphrase or changed file imports nothing (P4-06, P4-07; superseded by ADR-040: no Playground, no export)',
+    () => {
+      const site = vitest('@codefree/web', ['test/site.test.ts', '-t', 'no AI']);
+      expect(site.code, site.tail).toBe(0);
+      const desktop = vitest('@codefree/desktop', [
+        'test/app.test.ts',
+        '-t',
+        'the chat reaches it only through the app',
+      ]);
+      expect(desktop.code, desktop.tail).toBe(0);
+    },
+    10 * MINUTES,
   );
   it(
     'E4 Phase 4 adds no hosted requests: Gate D4 headroom checks still pass (P4-04)',

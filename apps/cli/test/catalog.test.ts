@@ -3,8 +3,8 @@
 import { parseCatalog } from '@codefree/catalog';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ExitCode } from '../src/index.js';
+import { loadLocalKeys } from '../src/local-key.js';
 import { loadResolverData } from '../src/resolver-data.js';
-import { loadItemKeys } from '../src/vault.js';
 import { createWorld, GROQ_KEY, signedCatalog } from './harness.js';
 
 const world = createWorld();
@@ -78,7 +78,7 @@ describe('the catalog on a machine', () => {
       },
       { id: 'llama-3.3-70b', tools: true, tool_calling: { status: 'verified', checked: '2026-11-30' } },
     ];
-    const data = await loadResolverData(a.db, await loadItemKeys(a.services), catalog);
+    const data = await loadResolverData(a.db, await loadLocalKeys(a.services), catalog);
     const facts = Object.fromEntries(
       (data.connections[0]?.models ?? []).map((m) => [m.id, { tools: m.tools, toolSkill: m.toolSkill }]),
     );
@@ -87,7 +87,7 @@ describe('the catalog on a machine', () => {
       'qwen-coder': { tools: false, toolSkill: 0 },
     });
     // Without probe results, the connection's own facts stand.
-    const plain = await loadResolverData(a.db, await loadItemKeys(a.services));
+    const plain = await loadResolverData(a.db, await loadLocalKeys(a.services));
     expect(plain.connections[0]?.models.map((m) => [m.id, m.tools, m.toolSkill])).toEqual([
       ['llama-3.3-70b', true, undefined],
       ['qwen-coder', true, undefined],
@@ -129,7 +129,7 @@ describe('the catalog on a machine', () => {
     expect(await d.run('providers', 'add', 'ollama', '--model', 'qwen2.5-coder', '--no-test')).toBe(
       ExitCode.ok,
     );
-    const data = await loadResolverData(d.db, await loadItemKeys(d.services));
+    const data = await loadResolverData(d.db, await loadLocalKeys(d.services));
     const fim = Object.fromEntries(
       data.connections.map((c) => [
         c.provider,
@@ -158,7 +158,7 @@ describe('the catalog on a machine', () => {
         'whisper-large-v3',
       ),
     ).toBe(ExitCode.ok);
-    const data = await loadResolverData(d.db, await loadItemKeys(d.services));
+    const data = await loadResolverData(d.db, await loadLocalKeys(d.services));
     expect(data.connections[0]?.models.map((m) => [m.id, m.media])).toEqual([
       ['qwen-coder', undefined],
       ['whisper-large-v3', 'transcription'],

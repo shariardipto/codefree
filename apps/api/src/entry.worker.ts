@@ -4,22 +4,14 @@ import { createAuth, type OAuthApp, WORKERS_CLIENT_IP_HEADER } from '@codefree/a
 import { parseKeyring } from '@codefree/crypto';
 import { serverSchema } from '@codefree/db';
 import { MemoryRateLimiter, systemClock } from '@codefree/platform';
-import {
-  BindingRateLimiter,
-  DurableObjectLiveHub,
-  type RateLimitBinding,
-  SyncHub,
-} from '@codefree/platform/cloudflare';
+import { BindingRateLimiter, type RateLimitBinding } from '@codefree/platform/cloudflare';
 import { drizzle } from 'drizzle-orm/d1';
 import { type AppDeps, createApp } from './app.js';
 import { runHousekeeping } from './housekeeping.js';
 
-export { SyncHub };
-
 export interface WorkerEnv {
   DB: D1Database;
-  SYNC_HUB: DurableObjectNamespace<SyncHub>;
-  /** Pull and bootstrap burst limit (deploy/wrangler.jsonc `ratelimits`). Without it, a per-isolate memory limit. */
+  /** Read and write burst limits (deploy/wrangler.jsonc `ratelimits`). Without it, a per-isolate memory limit. */
   RL_PULL?: RateLimitBinding;
   BETTER_AUTH_SECRET: string;
   BETTER_AUTH_URL: string;
@@ -53,7 +45,6 @@ function depsFor(env: WorkerEnv): AppDeps {
         clientIpHeader: WORKERS_CLIENT_IP_HEADER,
       }),
       rateLimiter: env.RL_PULL ? new BindingRateLimiter(env.RL_PULL) : new MemoryRateLimiter(systemClock),
-      liveHub: new DurableObjectLiveHub(env.SYNC_HUB),
       ...(env.KEY_ENCRYPTION_KEY ? { keyring: parseKeyring(env.KEY_ENCRYPTION_KEY) } : {}),
     };
     cache.set(env, deps);

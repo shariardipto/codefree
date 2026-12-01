@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLocalGateway, type LocalGateway } from '../src/gateway-runtime.js';
 import { ExitCode } from '../src/index.js';
-import { createWorld, PASSPHRASE } from './harness.js';
+import { createWorld } from './harness.js';
 
 const world = createWorld();
 const SCRIPT = fileURLToPath(new URL('support/echo-mcp.mjs', import.meta.url));
@@ -28,9 +28,9 @@ interface Reply {
   error?: { code: number; message: string };
 }
 
-/** A signed-in, unlocked machine whose environment can start `node` and knows where the script is. */
+/** A signed-in machine whose environment can start `node` and knows where the script is. */
 async function machine(webToken: string, name: string): Promise<Device> {
-  const device = world.device({ webToken, interactive: false, stdin: `${PASSPHRASE}\n` });
+  const device = world.device({ webToken, interactive: false });
   const env = device.services.env as Record<string, string | undefined>;
   for (const [key, value] of Object.entries(process.env)) if (!/^CODEFREE_/i.test(key)) env[key] = value;
   env.ECHO_MCP_SCRIPT = SCRIPT;

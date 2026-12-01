@@ -30,9 +30,7 @@
   },
   "devDependencies": {
     "@types/better-sqlite3": "9.6.0",
-    "@types/ws": "8.18.2",
     "esbuild": "0.28.2",
-    "ws": "8.23.1",
     "wrangler": "4.169.0"
   }
 }

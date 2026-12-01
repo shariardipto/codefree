@@ -4,7 +4,7 @@
 //     start at most every 10 minutes (`codefree sync` forces it); a change writes with the cached version and, on a
 //     conflict, reads again and re-applies (updateSettings). Keys go first, so a connection never lands without its key.
 //   - Without an account (local mode, R4): the same document and keys, on this machine only.
-//   - Keys are kept in the meta table sealed under this machine's local master key (vault.ts), never in plain text.
+//   - Keys are kept in the meta table sealed under this machine's local master key (local-key.ts), never in plain text.
 //     The tables the gateway reads (connection, credential, profile, alias, mcp_server) are rebuilt from the document,
 //     the keys, the catalog and the models discovered here.
 import { catalogProvider } from '@codefree/catalog';
@@ -30,8 +30,8 @@ import { authedApi, type Ctx, sessionToken } from './commands/common.js';
 import { CliError, ExitCode } from './errors.js';
 import { reloadGateway } from './gateway-reload.js';
 import { getMeta, setMeta } from './local.js';
+import { loadLocalKeys } from './local-key.js';
 import type { Services } from './services.js';
-import { loadLocalKeys } from './vault.js';
 
 /** How long a read on start stays good (ADR-042). */
 export const PULL_EVERY_MS = 10 * 60_000;

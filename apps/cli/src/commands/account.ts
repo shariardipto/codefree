@@ -223,7 +223,6 @@ export async function logout(ctx: Ctx): Promise<void> {
     await api.call('/api/auth/sign-out', { body: {} }, [400, 401, 403]).catch(() => {});
   }
   await services.secrets.delete('session');
-  await services.secrets.delete('vault-key'); // from before Phase 5
   const db = await services.db();
   await deleteMeta(db, 'server_url');
   await deleteMeta(db, 'user_id');

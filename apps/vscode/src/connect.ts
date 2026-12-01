@@ -158,7 +158,7 @@ export class Connect {
   async account(): Promise<Account | undefined> {
     const session = await this.session();
     if (!session) return undefined;
-    // The bootstrap call every client makes; editor sessions may sync but not read the account itself.
+    // The app-start call every client makes; editor sessions may read the settings but not manage the account.
     const res = await this.fetch(new URL('/api/v1/bootstrap', session.server), {
       headers: { authorization: `Bearer ${session.token}` },
     });

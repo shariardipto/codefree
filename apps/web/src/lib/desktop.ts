@@ -16,7 +16,6 @@ export type DesktopSignIn = { url: string; code: string } | { signedIn: true } |
 export interface DesktopBridge {
   status(): Promise<DesktopStatus>;
   signIn(): Promise<DesktopSignIn>;
-  /** Approves the Playground's own pairing request with the gateway (only the app's origin, with this code). */
 }
 
 /** The desktop app's bridge, or null in a browser. */

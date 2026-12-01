@@ -84,7 +84,6 @@ export async function gateway(ctx: Ctx, action: string | undefined): Promise<voi
     emit(ctx, { stopped }, () => (stopped ? 'Gateway stopped.' : 'The gateway was not running.'));
     return;
   }
-  if (action === 'pair') return pair(ctx, port);
   if (action === undefined || action === 'status') {
     const admin = await gatewayAdminToken(ctx.services);
     try {
@@ -107,106 +106,7 @@ export async function gateway(ctx: Ctx, action: string | undefined): Promise<voi
     }
     return;
   }
-  throw usageError('Usage: codefree gateway start|stop|status|pair');
-}
-
-interface PairRequest {
-  id: string;
-  origin: string;
-  code: string;
-}
-
-/** Codes compare without case, spaces or the dash: `k7qm 2xtb` is `K7QM-2XTB`. */
-const sameCode = (a: string, b: string) =>
-  a.replace(/[\s-]/g, '').toUpperCase() === b.replace(/[\s-]/g, '').toUpperCase();
-
-/**
- * `codefree gateway pair`: lets a web page (the Playground) use this gateway. The page shows a code; the user types
- * it here, so a page they aren't looking at can't slip in (doc/10-security.md).
- */
-async function pair(ctx: Ctx, port: number): Promise<void> {
-  const admin = await gatewayAdminToken(ctx.services);
-  const local = async (path: string, body?: object) => {
-    let res: Response;
-    try {
-      res = await ctx.services.fetch(`http://127.0.0.1:${port}/local/${path}`, {
-        method: body ? 'POST' : 'GET',
-        headers: {
-          authorization: `Bearer ${admin}`,
-          host: `127.0.0.1:${port}`,
-          'content-type': 'application/json',
-        },
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      });
-    } catch {
-      throw new CliError(
-        `The gateway is not running on port ${port}. Start it with \`codefree gateway start\`.`,
-        ExitCode.error,
-        'not_running',
-      );
-    }
-    if (!res.ok)
-      throw new CliError(`The gateway answered HTTP ${res.status}.`, ExitCode.error, 'gateway_error');
-    return (await res.json()) as Record<string, unknown>;
-  };
-  const pending = ((await local('pairs')).pending ?? []) as PairRequest[];
-  const code = flag(ctx.args, 'code');
-  const revokeHint = '`codefree tokens list` shows it; `codefree tokens revoke <id>` takes it back.';
-
-  if (code !== undefined) {
-    const match = pending.find((r) => sameCode(r.code, code));
-    if (!match)
-      throw new CliError(
-        `No page is asking with code ${code}. Codes last two minutes: ask again from the page.`,
-        ExitCode.error,
-        'not_found',
-      );
-    const only = flag(ctx.args, 'origin');
-    if (only !== undefined && match.origin !== only)
-      throw new CliError(
-        `The page with code ${code} is ${match.origin}, not ${only}. Nothing was paired.`,
-        ExitCode.error,
-        'wrong_origin',
-      );
-    await local('pairs/approve', { id: match.id });
-    emit(ctx, { paired: [match.origin], refused: [] }, () => `Paired ${match.origin}. ${revokeHint}`);
-    return;
-  }
-  if (!pending.length) {
-    emit(
-      ctx,
-      { pending: [] },
-      () => 'No page is asking to pair. Choose the local gateway in the Playground, then run this again.',
-    );
-    return;
-  }
-  if (!ctx.services.io.interactive) {
-    const list = pending.map(({ origin, code: c }) => ({ origin, code: c }));
-    emit(ctx, { pending: list }, () =>
-      [
-        ...list.map((r) => `${r.origin} is asking to pair.`),
-        'Pair it with `codefree gateway pair --code <the code the page shows>`.',
-      ].join('\n'),
-    );
-    return;
-  }
-  const paired: string[] = [];
-  const refused: string[] = [];
-  for (const r of pending) {
-    const typed = await ctx.services.io.prompt(
-      `${r.origin} is asking to use this gateway. Type the code it shows to pair it, or press Enter to refuse: `,
-    );
-    if (typed.trim() && sameCode(r.code, typed)) {
-      await local('pairs/approve', { id: r.id });
-      paired.push(r.origin);
-    } else {
-      await local('pairs/deny', { id: r.id });
-      refused.push(r.origin);
-    }
-  }
-  emit(ctx, { paired, refused }, () =>
-    [...paired.map((o) => `Paired ${o}. ${revokeHint}`), ...refused.map((o) => `Refused ${o}.`)].join('\n'),
-  );
+  throw usageError('Usage: codefree gateway start|stop|status');
 }
 
 interface Check {
@@ -215,7 +115,7 @@ interface Check {
   detail: string;
 }
 
-/** Health checks for support: server, session, vault, key storage, local data, gateway and clock. */
+/** Health checks for support: server, session, key storage, local data, gateway and clock. */
 export async function doctor(ctx: Ctx): Promise<void> {
   const { services } = ctx;
   const checks: Check[] = [];

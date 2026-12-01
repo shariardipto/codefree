@@ -46,6 +46,13 @@ export const MIGRATION_JOURNAL = {
       "when": 1796080421681,
       "tag": "0005_local_manifest",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796131828132,
+      "tag": "0006_drop_item_sync",
+      "breakpoints": true
     }
   ]
 };
@@ -56,5 +63,6 @@ export const MIGRATION_FILES: Readonly<Record<string, string>> = {
   "0002_agent_sessions.sql": "CREATE TABLE `agent_event` (\n\t`session_id` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`event` text NOT NULL,\n\tPRIMARY KEY(`session_id`, `seq`),\n\tFOREIGN KEY (`session_id`) REFERENCES `agent_session`(`id`) ON UPDATE no action ON DELETE cascade\n);\n--> statement-breakpoint\nCREATE TABLE `agent_session` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`title` text NOT NULL,\n\t`workspace` text NOT NULL,\n\t`mode` text NOT NULL,\n\t`model` text NOT NULL,\n\t`state` text NOT NULL,\n\t`created_at` integer NOT NULL,\n\t`updated_at` integer NOT NULL\n);\n",
   "0003_mcp_approval.sql": "CREATE TABLE `mcp_approval` (\n\t`server_id` text PRIMARY KEY NOT NULL,\n\t`fingerprint` text NOT NULL,\n\t`approved_at` integer NOT NULL\n);\n",
   "0004_local_token_origin.sql": "ALTER TABLE `local_token` ADD `origin` text;",
-  "0005_local_manifest.sql": "CREATE TABLE `local_manifest` (\n\t`kind` text NOT NULL,\n\t`id` text NOT NULL,\n\t`data` text NOT NULL,\n\t`added_at` integer NOT NULL,\n\tPRIMARY KEY(`kind`, `id`)\n);\n--> statement-breakpoint\nCREATE TABLE `local_tool_approval` (\n\t`tool_id` text PRIMARY KEY NOT NULL,\n\t`fingerprint` text NOT NULL,\n\t`approved_at` integer NOT NULL\n);\n"
+  "0005_local_manifest.sql": "CREATE TABLE `local_manifest` (\n\t`kind` text NOT NULL,\n\t`id` text NOT NULL,\n\t`data` text NOT NULL,\n\t`added_at` integer NOT NULL,\n\tPRIMARY KEY(`kind`, `id`)\n);\n--> statement-breakpoint\nCREATE TABLE `local_tool_approval` (\n\t`tool_id` text PRIMARY KEY NOT NULL,\n\t`fingerprint` text NOT NULL,\n\t`approved_at` integer NOT NULL\n);\n",
+  "0006_drop_item_sync.sql": "DROP TABLE `outbox`;--> statement-breakpoint\nDROP TABLE `sync_record`;--> statement-breakpoint\nALTER TABLE `local_token` DROP COLUMN `origin`;"
 };
