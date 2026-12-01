@@ -891,7 +891,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - **Where:** in the desktop app, on the website (checks through the server's list call), and in the CLI (`codefree keys add|list|test|import|export|cap`)
 - **Done:** tests cover each action, and the export is written only where the user picked.
 
-### P6-12 [ ] Models: scores, strategies and chains
+### P6-12 [ ] Models: availability, health, scores, strategies and chains
 
 - **Read:** 04-gateway (strategy, health); 14-decisions (ADR-048, ADR-050).
 - **Make:**
@@ -900,13 +900,19 @@ Every free model on every client, with a full local control center (ADR-045 to A
     - reliability, speed, intelligence and score from the device's gateway
     - limits and today's use
     - filters and sorting
+  - **Availability and health** of each free model of each connected provider, per key:
+    - **Available** when the provider's model list for that key includes it (P6-05), or **Not listed** when it doesn't (a region, a plan or a removed model), with the time of the last list
+    - **Health:** healthy, untested, resting until a time (rate-limited or cooling down), failing (with the last error), or off (Manual)
+    - success rate, average latency, time to first token and today's requests
+    - **Test** in the desktop app, the CLI and VS Code: one short request from the device, which uses a little free quota
+    - **On the website:** health from the devices' last daily totals (P6-07), with their date, and no Test button, since the server never makes an AI call (R1)
   - **Routing controls:**
     - the strategy picker: balanced, quality, speed, reliability, or custom weights
     - fallback chains: create, rename, reorder
   - **Budget:** the month's free-token budget across connected providers
   - **A detail page per model**
   - **On the website:** the parts that don't need a device (scores show "measured on your devices")
-- **Done:** browser and desktop tests cover the table, the picker, a chain and the budget.
+- **Done:** browser and desktop tests cover the table, every availability and health state, Test, the picker, a chain and the budget.
 
 ### P6-13 [ ] Playground
 

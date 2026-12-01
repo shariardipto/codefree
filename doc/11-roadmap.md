@@ -139,7 +139,7 @@ Sign in, connect a provider, and every free model it offers is ready on every cl
 1. Connecting a provider from any client shows its free models on every client after one sync, and no paid model appears anywhere. The gateway refuses a paid model, even by name, and never falls back to one.
 2. Auto is the default and orders models by size class, then by score. In Manual, the gateway follows the user's on/off choices and order, and the mode and order sync between clients.
 3. Signed out, no client does anything but sign in, help and version.
-4. The website, the desktop app, the CLI and VS Code can each connect providers and keys, see and order free models, and show usage with success rate and latency.
+4. The website, the desktop app, the CLI and VS Code can each connect providers and keys, see and order free models, and show usage with success rate and latency. Their Models pages list every free model of each connected provider with its availability for the user's key and its health: live on the desktop app, CLI and VS Code, and from the devices' last daily totals on the website.
 5. The desktop app's pages (Models, Keys, Playground, Agents, Analytics, Logs) work against scripted providers, and every listed agent connects in one click.
 6. The gateway answers every surface in ADR-050 against scripted providers.
 7. The server's model sync calls only model-list addresses with a key and never logs one. The budget holds: 7 or fewer requests per user per day, and 30% headroom at 10,000 daily users.
