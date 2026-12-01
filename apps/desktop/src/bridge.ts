@@ -90,11 +90,18 @@ export class CliBridge {
   async api(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.text();
+    // The settings' versions only (If-Match, If-None-Match); the CLI drops anything else.
+    const headers: Record<string, string> = {};
+    for (const name of ['if-match', 'if-none-match']) {
+      const value = request.headers.get(name);
+      if (value) headers[name] = value;
+    }
     const answer = await this.call({
       kind: 'api',
       method: request.method,
       path: `${url.pathname}${url.search}`,
       ...(body === undefined ? {} : { body }),
+      ...(Object.keys(headers).length > 0 ? { headers } : {}),
     });
     const status = answer.status ?? 502;
     return new Response(EMPTY.has(status) ? null : (answer.body ?? ''), {

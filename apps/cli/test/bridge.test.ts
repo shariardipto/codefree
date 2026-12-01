@@ -124,4 +124,43 @@ describe('codefree bridge --stdio', () => {
     const d = world.device({ interactive: false });
     expect(await d.run('bridge')).toBe(2);
   });
+
+  it('passes on only the settings versions (If-Match, If-None-Match), and the ETag back', async () => {
+    const webToken = await world.seedAccount('u-bridge-h', 'versions@example.com');
+    const d = world.device({ webToken });
+    expect(await d.run('login', '--json')).toBe(0);
+    const seen: Request[] = [];
+    const fetchFn = d.services.fetch;
+    d.services.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      seen.push(request.clone());
+      return fetchFn(request);
+    }) as typeof fetch;
+    const bridge = open(d);
+    const empty = { format: 1, connections: [], profiles: [], aliases: [], mcp_servers: [], preferences: {} };
+    const put = await bridge.ask({
+      id: 1,
+      kind: 'api',
+      method: 'PUT',
+      path: '/api/v1/settings',
+      body: JSON.stringify({ settings: empty }),
+      headers: { 'if-match': '"0"', authorization: 'Bearer not-yours', 'x-forwarded-for': '203.0.113.9' },
+    });
+    expect(put).toMatchObject({ id: 1, status: 200, headers: { etag: '"1"' } });
+    const sent = seen.find((r) => r.method === 'PUT' && r.url.endsWith('/api/v1/settings'));
+    expect(sent?.headers.get('if-match')).toBe('"0"');
+    expect(sent?.headers.get('x-forwarded-for')).toBeNull();
+    expect(sent?.headers.get('authorization')).not.toBe('Bearer not-yours');
+    // Anything but a version is dropped: the read is a full answer, not a 304.
+    const read = await bridge.ask({
+      id: 2,
+      kind: 'api',
+      method: 'GET',
+      path: '/api/v1/settings',
+      headers: { 'if-none-match': '"1" , <script>' },
+    });
+    expect(read).toMatchObject({ id: 2, status: 200 });
+    bridge.close();
+    expect(await bridge.done).toBe(0);
+  });
 });

@@ -125,6 +125,8 @@ function ConnectForm({ provider, onDone }: { provider?: CatalogProvider; onDone:
   const [values, setValues] = useState<Record<string, string>>({});
   const [key, setKey] = useState('');
   const [models, setModels] = useState('');
+  // A server on the user's own computer or network (Ollama, LM Studio): the gateway's URL guard lets it through.
+  const [onThisNetwork, setOnThisNetwork] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const needsKey = provider?.auth.type !== 'none';
@@ -149,7 +151,7 @@ function ConnectForm({ provider, onDone }: { provider?: CatalogProvider; onDone:
       provider: provider?.id ?? 'custom',
       label: label.trim() || provider?.name || 'My endpoint',
       ...(provider && params.length === 0 ? {} : { base_url: url }),
-      ...(provider?.local ? { local: true } : {}),
+      ...(provider?.local || (!provider && onThisNetwork) ? { local: true } : {}),
       enabled: true,
       ...(ids.length > 0 ? { models: ids, model: ids[0] } : {}),
       ...(secret ? { key_hint: keyHint(secret) } : {}),
@@ -214,6 +216,16 @@ function ConnectForm({ provider, onDone }: { provider?: CatalogProvider; onDone:
             onChange={(e) => setModels(e.target.value)}
             hint="Separated by commas."
           />
+        )}
+        {!provider && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={onThisNetwork}
+              onChange={(e) => setOnThisNetwork(e.target.checked)}
+            />
+            On my computer or network (like Ollama or LM Studio)
+          </label>
         )}
         {error && <Notice tone="error">{error}</Notice>}
         <div className="flex gap-2">

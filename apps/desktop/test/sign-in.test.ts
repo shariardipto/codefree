@@ -5,6 +5,7 @@
 // signing the CLI out signs the app out.
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer, type Server } from 'node:http';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -56,6 +57,9 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
   let cliEnv: Record<string, string>;
   let runCli: (...args: string[]) => Promise<string>;
   let gatewayPort = 0;
+  /** A model server on this computer, as Ollama would be: tests never call a real provider. */
+  let model: Server;
+  let modelPort = 0;
 
   beforeAll(async () => {
     world = await createWebWorld();
@@ -73,6 +77,39 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     const env = { ...process.env } as Record<string, string>;
     delete env.ELECTRON_RUN_AS_NODE;
     gatewayPort = await freePort();
+    model = createHttpServer((req, res) => {
+      if (req.url === '/v1/models') {
+        res
+          .writeHead(200, { 'content-type': 'application/json' })
+          .end(JSON.stringify({ data: [{ id: 'echo-model' }] }));
+        return;
+      }
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+      });
+      req.on('end', () => {
+        const { messages } = JSON.parse(body || '{}') as { messages?: Array<{ content: string }> };
+        res.writeHead(200, { 'content-type': 'application/json' }).end(
+          JSON.stringify({
+            id: 'c1',
+            object: 'chat.completion',
+            created: 1,
+            model: 'echo-model',
+            choices: [
+              {
+                index: 0,
+                message: { role: 'assistant', content: `echo: ${messages?.at(-1)?.content ?? ''}` },
+                finish_reason: 'stop',
+              },
+            ],
+            usage: { prompt_tokens: 1, completion_tokens: 2, total_tokens: 3 },
+          }),
+        );
+      });
+    });
+    await new Promise<void>((done) => model.listen(0, '127.0.0.1', done));
+    modelPort = (model.address() as { port: number }).port;
     cliEnv = {
       ...env,
       CODEFREE_HOME: home,
@@ -105,6 +142,7 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
 
   afterAll(async () => {
     await runCli?.('gateway', 'stop').catch(() => {});
+    model?.close();
     await app?.close();
     await world?.close();
     for (const dir of temp) rmSync(dir, { recursive: true, force: true });
@@ -136,7 +174,7 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     expect(JSON.parse(await runCli('whoami', '--json'))).toMatchObject({ email: 'ada@example.com' });
   });
 
-  it('drives the gateway from the tray, and opens the chat through it', async () => {
+  it('drives the gateway from the tray, connects a provider and picks a model in the app, and chats through it', async () => {
     const page = (await app?.firstWindow()) as Page;
     const electronApp = app as ElectronApplication;
     await page.getByRole('navigation', { name: 'Main' }).waitFor();
@@ -169,6 +207,37 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     }>;
     expect(tokens).toContainEqual(expect.objectContaining({ tool: 'desktop', origin: null, revoked: false }));
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('cfk_');
+
+    // Connect a model server on this computer from the app's own Providers page, and pick its model.
+    const main = page.getByRole('navigation', { name: 'Main' });
+    await main.getByRole('link', { name: 'Providers', exact: true }).click();
+    await page.getByRole('button', { name: 'Another address' }).click();
+    await page.getByLabel('Address').fill(`http://127.0.0.1:${modelPort}/v1`);
+    await page.getByLabel('API key').fill('sk-local-key');
+    await page.getByLabel('Models').fill('echo-model');
+    await page.getByLabel('On my computer or network (like Ollama or LM Studio)').check();
+    await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    await page.getByText('Key …-key').waitFor({ timeout: 30_000 });
+    await main.getByRole('link', { name: 'Models', exact: true }).click();
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: 'echo-model' })
+      .getByRole('button', { name: 'Use' })
+      .click();
+    await page.getByText('In use: echo-model').waitFor({ timeout: 30_000 });
+    // The CLI read the change (the bridge reads after each one) and the running gateway reloaded.
+    await expect
+      .poll(async () => JSON.parse(await runCli('profiles', 'list', '--json')) as unknown[], {
+        timeout: 30_000,
+      })
+      .toEqual([expect.objectContaining({ name: 'coding', models: ['echo-model'] })]);
+
+    // Chat with it, from this computer to the model server, through the app and the local gateway.
+    await main.getByRole('link', { name: 'Chat', exact: true }).click();
+    await page.getByLabel('Model').selectOption('codefree/coding');
+    await page.getByLabel('Message', { exact: true }).fill('hello from the desktop');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await page.getByText('echo: hello from the desktop').waitFor({ timeout: 30_000 });
 
     await click('Stop the gateway');
     await expect.poll(labels, { timeout: 60_000 }).toContain('Gateway: stopped');

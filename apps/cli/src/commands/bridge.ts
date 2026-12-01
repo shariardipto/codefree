@@ -27,9 +27,23 @@ const API_PATH = /^\/api\/v1\/[A-Za-z0-9/_.~-]*(\?[^#\s]*)?$/;
 /** Larger than any sync push the server takes. */
 const MAX_BODY = 16 * 1024 * 1024;
 /** The answer headers the page may need. */
-const PASSED = ['content-type', 'retry-after'];
+const PASSED = ['content-type', 'retry-after', 'etag'];
+/** The request headers the page may send: the settings' versions (ADR-042), nothing that could carry a credential. */
+const FORWARDED = ['if-match', 'if-none-match'];
+const VERSION = /^(?:W\/)?"?[0-9]{1,12}(?:-k)?"?$/;
 
 type Id = string | number | null;
+
+/** The page's If-Match and If-None-Match, when they hold a settings version; everything else is dropped. */
+function forwarded(asked: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!asked || typeof asked !== 'object') return out;
+  for (const [name, value] of Object.entries(asked as Record<string, unknown>)) {
+    const key = name.toLowerCase();
+    if (FORWARDED.includes(key) && typeof value === 'string' && VERSION.test(value)) out[key] = value;
+  }
+  return out;
+}
 
 export interface BridgeAnswer {
   id: Id;
@@ -109,7 +123,7 @@ export async function bridge(ctx: Ctx): Promise<void> {
     const id = typeof request.id === 'string' || typeof request.id === 'number' ? request.id : null;
     if (request.kind === 'session') return { id, signedIn: Boolean(await sessionToken(services)), server };
     if (request.kind === 'gateway') return { id, ...(await desktopGatewayToken(services)) };
-    const { method, path, body } = request;
+    const { method, path, body, headers: asked } = request;
     if (
       request.kind !== 'api' ||
       typeof method !== 'string' ||
@@ -129,6 +143,7 @@ export async function bridge(ctx: Ctx): Promise<void> {
       res = await services.fetch(url.toString(), {
         method,
         headers: {
+          ...forwarded(asked),
           'user-agent': userAgent,
           authorization: `Bearer ${token}`,
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),

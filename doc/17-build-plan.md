@@ -724,7 +724,7 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
   - no passphrase screens; the CSP's connect-src is `'self'` only, without `'wasm-unsafe-eval'` or the loopback gateway
 - **Done:** browser tests walk sign-in to a connected provider and a chosen model, show usage, and check the website never receives a plaintext key.
 
-### P5-10 [ ] Desktop app: account screens and chat
+### P5-10 [x] Desktop app: account screens and chat
 
 - **Read:** 07-clients (desktop); 10-security (desktop app).
 - **Make:**
