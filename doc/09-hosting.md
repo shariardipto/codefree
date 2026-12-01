@@ -80,23 +80,21 @@ At these, the Worker request limit allows about 14,000 daily users. The target i
 - **Errors:** a failed read keeps the cached settings, with no retry loop; 429s honor Retry-After.
 - **New hosted calls:** every one must be added to the table above and to `apps/api/test/budget.workerd.test.ts`.
 
-## Headroom (Gate D4; ADR-036)
+## Headroom (Gate D4; ADR-044)
 
-> P5-13 recalculates this section for ADR-044's budget (about 10,000 daily users); until then it shows the earlier plan.
+At the target of about 10,000 daily users, the planned use of every daily free limit stays at or under 70%, the line quota-watch alerts at (`ops/monitor/headroom.ts`, checked by `ops/test/headroom.test.ts`):
 
-At the target of about 4,600 daily users, the planned use of every daily free limit stays at or under 70%, the line quota-watch alerts at (`ops/monitor/headroom.ts`, checked by `ops/test/headroom.test.ts`):
-
-| Free limit | Planned per user a day | At 4,600 users | Used |
+| Free limit | Planned per user a day | At 10,000 users | Used |
 | --- | --- | --- | --- |
-| Worker requests | 15 (the budget) | 69,000 of 100,000 | 69% |
-| DO requests | 5 (the budget) | 23,000 of 100,000 | 23% |
-| D1 rows read | 100 (ADR-026) | 460,000 of 5M | 9% |
-| D1 rows written | 15 on average, about 4 item changes (ADR-036) | 69,000 of 100,000 | 69% |
-| D1 storage | 64 KB per account (the quota caps one at 256 KB) | about 288 MB of 500 MB | 58% |
+| Worker requests | 7 (the budget; measured days average 5) | 70,000 of 100,000 | 70% |
+| D1 rows read | 60 (the budget; measured days average 40) | 600,000 of 5M | 12% |
+| D1 rows written | 5 (the budget; measured days average 4.5) | 50,000 of 100,000 | 50% |
+| D1 storage | 16 KB per account (settings at most 8 KB, about 8 KB of usage, sign-in rows) | about 160 MB of 500 MB | 31% |
+| Durable Object requests | 0 (there is none) | 0 | 0% |
 
-- **Planning figures:** writes and storage are averages, not measurements: a heavy day writes 25 rows, and storage counts every account, not only the day's. quota-watch reports both daily, and alerts at 70%.
-- **Not in the check:** the per-request limits (CPU, memory, subrequests, D1 queries per invocation) don't grow with users, and hibernated sockets use no DO duration.
-- **At 6,600 users** Worker requests, D1 writes and storage would each pass 70%.
+- **Worker requests bind first:** at about 14,000 daily users they reach the free limit; writes reach 70% there, and storage stays under half (ADR-044).
+- **Planning figures:** storage is an average, not a measurement, and it counts every account, not only the day's: one database holds about 20,000 typical accounts at 70%, and usage moves to a second database before that (ADR-044). quota-watch reports every limit daily and alerts at 70%; it still watches Durable Object requests, which the account's other projects may use (ADR-021).
+- **Not in the check:** the per-request limits (CPU, memory, subrequests, D1 queries per invocation) don't grow with users.
 
 ## Setup (once)
 
