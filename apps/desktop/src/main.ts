@@ -129,7 +129,16 @@ async function start(): Promise<void> {
       return unavailable("The gateway isn't running. Start it from the tray.");
     }
   };
-  protocol.handle(APP_SCHEME, appHandler(webDir, await securityHeaders(webDir), api, gateway));
+  // The signed catalog the CLI keeps, at its usual address: the pages check the signature themselves.
+  const catalog = async (request: Request): Promise<Response> => {
+    const copy = await bridge.catalog().catch(() => undefined);
+    if (!copy) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+    const signature = new URL(request.url).pathname.endsWith('.sig');
+    return new Response(signature ? copy.signature : copy.body, {
+      headers: { 'content-type': signature ? 'text/plain; charset=utf-8' : 'application/json' },
+    });
+  };
+  protocol.handle(APP_SCHEME, appHandler(webDir, await securityHeaders(webDir), api, gateway, catalog));
 
   const allowed = (contents: WebContents | null, permission: string) =>
     Boolean(contents && isAppUrl(contents.getURL())) && ALLOWED_PERMISSIONS.has(permission);

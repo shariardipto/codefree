@@ -9,13 +9,16 @@
 //   {"id":2,"kind":"api","method":"GET","path":"/api/v1/bootstrap"}
 //                                                               → {"id":2,"status":200,"headers":{…},"body":"…"}
 //   {"id":3,"kind":"gateway"}                                   → {"id":3,"url":"http://127.0.0.1:4141/v1","token":"cfk_…"}
+//   {"id":4,"kind":"catalog"}                                   → {"id":4,"body":"…","signature":"…"} (or no body)
 // The gateway token is for the desktop app's main process, which forwards its chat to the local gateway (ADR-040):
-// tool `desktop`, the gateway scope only, and a new one replaces the last.
+// tool `desktop`, the gateway scope only, and a new one replaces the last. The catalog is the signed copy this CLI
+// keeps (refreshed at most daily), which the app's pages check again themselves.
 import { clientSchema as c } from '@codefree/db/client';
 import { generateToolToken, hashToken } from '@codefree/gateway-core/server';
 import { and, eq, isNull } from 'drizzle-orm';
 import { resolveServer } from '../api.js';
 import { has } from '../args.js';
+import { signedCatalogCopy } from '../catalog.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
 import { DEFAULT_GATEWAY_PORT } from '../gateway-runtime.js';
 import type { Services } from '../services.js';
@@ -123,6 +126,8 @@ export async function bridge(ctx: Ctx): Promise<void> {
     const id = typeof request.id === 'string' || typeof request.id === 'number' ? request.id : null;
     if (request.kind === 'session') return { id, signedIn: Boolean(await sessionToken(services)), server };
     if (request.kind === 'gateway') return { id, ...(await desktopGatewayToken(services)) };
+    if (request.kind === 'catalog')
+      return { id, ...((await signedCatalogCopy(services, ctx.args).catch(() => undefined)) ?? {}) };
     const { method, path, body, headers: asked } = request;
     if (
       request.kind !== 'api' ||

@@ -66,6 +66,20 @@ export async function cachedCatalog(services: Services): Promise<Catalog | null>
   return catalog;
 }
 
+/**
+ * The signed catalog exactly as served, with its signature, for a page that checks it itself (the desktop app's):
+ * the copy this machine keeps, refreshed at most daily. Nothing when there is no good copy.
+ */
+export async function signedCatalogCopy(
+  services: Services,
+  args: ParsedArgs,
+): Promise<{ body: string; signature: string } | undefined> {
+  const loaded = await loadCliCatalog(services, args);
+  if (!loaded.catalog) return undefined;
+  const row = await sqliteCatalogStore(await services.db()).read();
+  return row ? { body: row.body, signature: row.signature } : undefined;
+}
+
 export async function loadCliCatalog(
   services: Services,
   args: ParsedArgs,

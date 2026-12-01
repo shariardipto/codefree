@@ -44,6 +44,7 @@ Pages talk to their own origin only (ADR-040, ADR-041): the website runs no AI, 
 - **Content:** only the app's own pages, from `app://codefree` (a standard, secure scheme). Every response carries the web CSP from the build's `_headers`, so no remote script or connection is allowed beyond the web's.
 - **Navigation:** pages can't navigate or redirect away from `app://codefree`. `window.open` never opens a window: https links (without credentials) open in the user's browser, anything else is dropped.
 - **Permissions:** only `clipboard-sanitized-write`, and only for the app's pages: the chat reaches the gateway through the main process, so the page needs no network access. Everything else is denied.
+- **Catalog:** `/catalog/v1/catalog.json` and `.sig` (GET) answer with the CLI's signed copy; the page verifies the signature against its built-in keys, so neither process is trusted for it.
 - **Chat proxy:** `/gateway/models` (GET) and `/gateway/chat/completions` (POST) only, forwarded by the main process with a CLI-minted `desktop` tool token the page never sees (`apps/desktop/src/main.ts`).
 - **Preload:** two functions, `status()` and `signIn()`, over IPC channels, which answer only the app's own frames.
 - **Session:** the app never holds one. Its account calls go through `codefree bridge --stdio`, which adds the CLI's session, reaches only `/api/v1/*` on the CLI's server, and sends nothing while signed out. The approval page opens in the user's browser (https only).

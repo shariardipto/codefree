@@ -14,6 +14,7 @@ interface Answer {
   signedIn?: boolean;
   url?: string;
   token?: string;
+  signature?: string;
 }
 
 const TIMEOUT_MS = 60_000;
@@ -114,6 +115,14 @@ export class CliBridge {
   async gateway(): Promise<{ url: string; token: string } | undefined> {
     const answer = await this.call({ kind: 'gateway' });
     return answer.url && answer.token ? { url: answer.url, token: answer.token } : undefined;
+  }
+
+  /** The signed catalog the CLI keeps; the page checks its signature again itself. */
+  async catalog(): Promise<{ body: string; signature: string } | undefined> {
+    const answer = await this.call({ kind: 'catalog' });
+    return typeof answer.body === 'string' && typeof answer.signature === 'string'
+      ? { body: answer.body, signature: answer.signature }
+      : undefined;
   }
 
   close(): void {

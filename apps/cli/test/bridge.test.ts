@@ -53,6 +53,30 @@ describe('codefree bridge --stdio', () => {
     expect(sent).toEqual([]);
   });
 
+  it('hands the desktop app the signed catalog it keeps, and never a copy that fails the check', async () => {
+    const d = world.device({ interactive: false });
+    const bridge = open(d);
+    expect(await bridge.ask({ id: 'c', kind: 'catalog' })).toEqual({
+      id: 'c',
+      body: world.catalog.body,
+      signature: world.catalog.sig,
+    });
+    bridge.close();
+    expect(await bridge.done).toBe(0);
+
+    // A tampered signature: the CLI keeps no good copy, so it hands on nothing (the app then serves a 404).
+    const good = { ...world.catalog };
+    world.catalog.sig = `${good.sig.startsWith('A') ? 'B' : 'A'}${good.sig.slice(1)}`;
+    try {
+      const fresh = open(world.device({ interactive: false }));
+      expect(await fresh.ask({ id: 'd', kind: 'catalog' })).toEqual({ id: 'd' });
+      fresh.close();
+      expect(await fresh.done).toBe(0);
+    } finally {
+      Object.assign(world.catalog, good);
+    }
+  });
+
   it('answers signed out without asking the server', async () => {
     const d = world.device({ interactive: false });
     const sent: string[] = [];

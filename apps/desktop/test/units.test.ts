@@ -60,6 +60,29 @@ describe('app:// file server', () => {
     expect((await get('/assets/missing.js')).status).toBe(404);
   });
 
+  it('answers the catalog’s address with the copy it is given, and nothing else there', async () => {
+    const asked: string[] = [];
+    const withCatalog = appHandler(
+      web,
+      {},
+      async () => Response.json({}, { status: 401 }),
+      undefined,
+      async (request) => {
+        asked.push(new URL(request.url).pathname);
+        return new Response('signed', { headers: { 'content-type': 'application/json' } });
+      },
+    );
+    const at = (path: string, method = 'GET') =>
+      withCatalog(new Request(`app://codefree${path}`, { method }));
+    expect(await (await at('/catalog/v1/catalog.json')).text()).toBe('signed');
+    expect(await (await at('/catalog/v1/catalog.json.sig')).text()).toBe('signed');
+    expect(asked).toEqual(['/catalog/v1/catalog.json', '/catalog/v1/catalog.json.sig']);
+    expect((await at('/catalog/v1/other.json')).status).toBe(404);
+    expect((await at('/catalog/v1/catalog.json', 'POST')).status).toBe(405);
+    // Without a catalog handler, the address is a 404 (the page then offers the built-in providers).
+    expect((await get('/catalog/v1/catalog.json')).status).toBe(404);
+  });
+
   it('keeps every path inside the web folder', async () => {
     for (const path of [
       '/../secret.txt',

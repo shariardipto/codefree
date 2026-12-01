@@ -2,7 +2,8 @@
 // app://codefree: the built web UI, served by the main process from the app's own files (doc/07-clients.md,
 // desktop). REVIEW REQUIRED (Electron security, CSP). Every response carries the web app's security headers, as
 // the build wrote them to `_headers`, so the desktop sends the same CSP as the web. Paths can't leave the web
-// folder. `/api/*` goes to the main process's API handler, and `/gateway/*` to its chat proxy (main.ts).
+// folder. `/api/*` goes to the main process's API handler, `/gateway/*` to its chat proxy, and the catalog's address
+// to the signed copy the CLI keeps (main.ts); the page checks that copy's signature itself.
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { parseHeadersFile, webSecurityHeaders } from '@codefree/shared';
@@ -25,6 +26,9 @@ const TYPES: Readonly<Record<string, string>> = {
   '.sig': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
 };
+
+/** The signed catalog's address, as on the website (doc/04-gateway.md, catalog). */
+export const CATALOG_PATHS = new Set(['/catalog/v1/catalog.json', '/catalog/v1/catalog.json.sig']);
 
 const notFound = () => new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
 
@@ -56,6 +60,7 @@ export function appHandler(
   headers: Readonly<Record<string, string>>,
   api: (request: Request) => Promise<Response>,
   gateway: (request: Request) => Promise<Response> = async () => notFound(),
+  catalog: (request: Request) => Promise<Response> = async () => notFound(),
 ): (request: Request) => Promise<Response> {
   const root = resolve(webDir);
   return async (request) => {
@@ -63,6 +68,7 @@ export function appHandler(
     if (url.host !== APP_HOST) return notFound();
     if (url.pathname.startsWith('/api/')) return api(request);
     if (url.pathname.startsWith('/gateway/')) return gateway(request);
+    if (CATALOG_PATHS.has(url.pathname) && request.method === 'GET') return catalog(request);
     if (request.method !== 'GET' && request.method !== 'HEAD')
       return new Response('Method not allowed', { status: 405 });
     let path: string;
