@@ -769,7 +769,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
 
 ### P6-00 [x] Expand Phase 6 tasks
 
-### P6-01 [ ] Gate G tests (failing)
+### P6-01 [x] Gate G tests (failing)
 
 - **Read:** 11-roadmap (Gate G).
 - **Make:** `e2e/gate-g` with one `it.todo` per Gate G check, each naming its task, and `pnpm gate:g`.

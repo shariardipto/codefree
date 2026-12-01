@@ -12,7 +12,8 @@
     "gate:c": "vitest run gate-c",
     "gate:d": "vitest run gate-d",
     "gate:e": "vitest run gate-e",
-    "gate:f": "vitest run gate-f"
+    "gate:f": "vitest run gate-f",
+    "gate:g": "vitest run gate-g"
   },
   "devDependencies": {
     "@codefree/adapters": "workspace:*",

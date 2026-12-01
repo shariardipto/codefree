@@ -20,6 +20,7 @@
     "gate:d": "pnpm --filter @codefree/e2e gate:d",
     "gate:e": "pnpm --filter @codefree/e2e gate:e",
     "gate:f": "pnpm --filter @codefree/e2e gate:f",
+    "gate:g": "pnpm --filter @codefree/e2e gate:g",
     "deploy:worker": "pnpm --filter @codefree/web build && pnpm --filter @codefree/api db:migrate:remote && pnpm --filter @codefree/api deploy:worker"
   },
   "devDependencies": {
