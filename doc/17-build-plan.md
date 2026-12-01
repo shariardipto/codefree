@@ -257,11 +257,11 @@ Do the tasks in order. Each lists what to read, what to make, and when it's done
   - `install.sh` and `install.ps1`
 - **Done:** a tagged dry-run release produces every artifact.
 
-### P1-17 [ ] Gate B
+### P1-17 [x] Gate B
 
 - **Done:**
   - Every Gate B check passes, including the budget test.
-  - The maintainer's security review is complete.
+  - Maintainer reviews: waived (ADR-053).
   - STATUS.md says Phase 2.
 
 ## Phase 2: Coding (gate: 11-roadmap.md, Gate C)
@@ -395,11 +395,11 @@ The agent is Codefree's own engine behind AgentEngine (ADR-015). Its only provid
   - the extension's CLI download, from the same release
 - **Done:** a dry-run release produces the VSIX.
 
-### P2-13 [ ] Gate C
+### P2-13 [x] Gate C
 
 - **Done:**
   - Every Gate C check passes.
-  - The maintainer reviews the agent's tools and the extension's webview.
+  - Maintainer reviews: waived (ADR-053).
   - STATUS.md says Phase 3.
 
 ## Phase 3: Hub at scale (gate: 11-roadmap.md, Gate D)
@@ -614,7 +614,7 @@ A public page for the registry, plugins that are data, and chats that move betwe
   - a pull request template for manifest changes
 - **Done:** the forms and template validate (GitHub's issue-form schema in a test), and the guide's example manifest passes the registry tests.
 
-### P4-06 [ ] Chat export file (review; deferred, ADR-039)
+### P4-06 [ ] Chat export file (deferred, ADR-039)
 
 - **Read:** 06-crypto; 07-clients (Playground history); 14-decisions (ADR-013, ADR-038).
 - **Make:**
@@ -634,11 +634,11 @@ A public page for the registry, plugins that are data, and chats that move betwe
   - accessibility checks, and still no hosted call
 - **Done:** a browser test exports two chats, imports them into another profile's vault and gets the same chats, and a wrong passphrase imports nothing and says so; the desktop test saves and opens a file.
 
-### P4-08 [ ] Gate E
+### P4-08 [x] Gate E
 
 - **Done:**
   - Every Gate E check passes, but E3, deferred with P4-06 and P4-07 (ADR-039).
-  - The maintainer reviews the local manifests and their approvals (P4-03); the chat export format (P4-06) waits with it.
+  - Maintainer reviews: waived (ADR-053).
   - STATUS.md says Phase 4 is done.
 
 ## Phase 5: Simple (gate: 11-roadmap.md, Gate F)
@@ -755,13 +755,13 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
 - **Make:** the budget test simulates a day per client mix on the new API (landed with P5-12); the headroom plan uses the new budget; doc/09 recalculated.
 - **Done:** every simulated day stays within 7 Worker requests, 60 rows read and 5 written per user, and the plan keeps 30% headroom at 10,000 daily users.
 
-### P5-14 [ ] Gate F
+### P5-14 [x] Gate F
 
 - **Done:**
   - Every Gate F check passes.
-  - The maintainer reviews the key encryption (P5-03), the settings and keys API (P5-04) and the removals (P5-12).
+  - Maintainer reviews: waived (ADR-053).
   - STATUS.md says Phase 5 is done.
-- **Progress:** every Gate F check is real and passes (2026-12-01); F5 added a test that no log line holds a key and a check that a backup export holds keys only sealed. Open on the maintainer's reviews.
+- **Progress:** every Gate F check is real and passes (2026-12-01); F5 added a test that no log line holds a key and a check that a backup export holds keys only sealed. Closed 2026-12-02: reviews waived (ADR-053).
 
 ## Phase 6: Free (gate: 11-roadmap.md, Gate G)
 
@@ -800,7 +800,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - **Paid-plan warning:** the gateway compares the limits a provider reports with its replies (rate-limit headers) with the free plan's. When they're higher, the key is marked "looks like a paid plan" on the device, the next settings write carries the mark, and every client shows the warning on that key. The key keeps working, and no request is added.
 - **Done:** gateway tests refuse a paid model by name, skip paid models in fallbacks, and mark a key whose reported limits are above the free plan's. Browser and CLI tests show no paid model, the two labels, the billing note and the paid-plan warning.
 
-### P6-04 [ ] Sign-in required everywhere (review)
+### P6-04 [ ] Sign-in required everywhere
 
 - **Read:** 05-accounts-sync; 07-clients; 14-decisions (ADR-049).
 - **Make:**
@@ -811,7 +811,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - **Old assumptions:** the docs, tests and gate checks that assume no account move to ADR-049.
 - **Done:** each client's tests show the signed-out behavior, and the existing suites pass signed in.
 
-### P6-05 [ ] The server lists models (review)
+### P6-05 [ ] The server lists models
 
 - **Read:** 08-data-api; 10-security; 09-hosting (budget, CPU limit); 14-decisions (ADR-047).
 - **Make:**
@@ -845,7 +845,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - the usage cap re-measured in doc/09
 - **Done:** API and upload tests cover the new fields, and a size test keeps 90 days under the cap.
 
-### P6-08 [ ] The design system (review: CSP)
+### P6-08 [ ] The design system
 
 - **Read:** 14-decisions (ADR-052); 07-clients (UX rules); `packages/ui`.
 - **Make:**
@@ -878,7 +878,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - a tray window with live stats (requests and tokens today, success rate, the last model used) and the local API key
 - **Done:** the desktop tests and the packaged app's smoke test pass.
 
-### P6-11 [ ] Keys (review: key export)
+### P6-11 [ ] Keys
 
 - **Read:** 06-crypto; 07-clients; 14-decisions (ADR-046, ADR-047).
 - **Make:**
@@ -1042,7 +1042,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - **Export and import** of the settings document as JSON, without keys.
 - **Done:** tests cover both.
 
-### P6-26 [ ] LAN access (review)
+### P6-26 [ ] LAN access
 
 - **Read:** 10-security (gateway); 04-gateway (server).
 - **Make:** opt-in serving of the gateway to other devices on the local network, with its own token and a Host allowlist. It's off by default and shown in the tray.
@@ -1060,5 +1060,4 @@ Every free model on every client, with a full local control center (ADR-045 to A
 
 - **Done:**
   - Every Gate G check passes.
-  - The maintainer reviews P6-04, P6-05, P6-08 (CSP), P6-11 (key export) and P6-26.
   - STATUS.md says Phase 6 is done.

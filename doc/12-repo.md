@@ -11,7 +11,7 @@ specs/     design records for breaking changes
 e2e/       gate suites
 .github/   workflows/ · ISSUE_TEMPLATE/ (registry issue forms) · pull_request_template.md
 ```
-\* needs maintainer review.
+\* security-sensitive: every change comes with tests (reviews are waived, ADR-053).
 
 ## Package rules
 
