@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The signed catalog in the browser (doc/04-gateway.md, catalog): fetched from this origin's static copy, checked
 // against the built-in keys, cached in IndexedDB and refreshed at most once a day. The GitHub mirror isn't tried
-// here: the CSP allows this origin only.
+// here: the CSP allows this origin only. Until a catalog is there (none published yet, or it can't be checked), the
+// registry's providers built into the app stand in, with no model lists: the model is named when connecting.
 import {
   CATALOG_PUBLIC_KEYS,
   type CatalogCacheStore,
@@ -9,6 +10,7 @@ import {
   type CatalogProvider,
   loadCatalog,
 } from '@codefree/catalog';
+import { PROVIDERS } from '@codefree/registry';
 import type { ModelEntry } from '@codefree/sync';
 import { clientIdb } from './store.js';
 
@@ -18,15 +20,24 @@ const TRUSTED = __CODEFREE_TEST_CATALOG_KEY__ ? [__CODEFREE_TEST_CATALOG_KEY__] 
 
 const CACHE_ID = 'catalog';
 
+/** The cache in IndexedDB. One that can't be opened (another tab on an older version, private browsing) is none. */
 const store: CatalogCacheStore = {
   async read() {
-    const row = await (await clientIdb()).get('catalog_cache', CACHE_ID);
-    return row
-      ? { body: row.body, signature: row.signature, etag: row.etag, fetchedAt: row.fetchedAt }
-      : undefined;
+    try {
+      const row = await (await clientIdb()).get('catalog_cache', CACHE_ID);
+      return row
+        ? { body: row.body, signature: row.signature, etag: row.etag, fetchedAt: row.fetchedAt }
+        : undefined;
+    } catch {
+      return undefined;
+    }
   },
   async write(entry) {
-    await (await clientIdb()).put('catalog_cache', { id: CACHE_ID, ...entry });
+    try {
+      await (await clientIdb()).put('catalog_cache', { id: CACHE_ID, ...entry });
+    } catch {
+      // Not cached: the next visit fetches it again.
+    }
   },
 };
 
@@ -38,6 +49,37 @@ export function fetchCatalog() {
     store,
     publicKeys: TRUSTED,
   });
+}
+
+/** The registry's providers, built into the app, as catalog entries with no model lists. */
+export function builtInProviders(): CatalogProvider[] {
+  return PROVIDERS.map((p) => ({
+    id: p.id,
+    name: p.name,
+    protocol: p.protocol,
+    base_url: p.baseUrl,
+    ...(p.baseUrlParams.length > 0 ? { base_url_params: p.baseUrlParams } : {}),
+    ...(p.local ? { local: true } : {}),
+    auth: {
+      type: p.auth.type,
+      ...('name' in p.auth ? { name: p.auth.name } : {}),
+      ...(p.keyUrl ? { key_url: p.keyUrl } : {}),
+    },
+    discovery: { type: 'openai-models' },
+    quirks: [...p.quirks],
+    status: p.status === 'verified' ? 'verified' : 'unverified',
+    models: [],
+  }));
+}
+
+/** The providers to offer: the signed catalog's, or the built-in ones while there is none. */
+export function offeredProviders(catalog: { providers: CatalogProvider[] } | null | undefined): {
+  providers: CatalogProvider[];
+  builtIn: boolean;
+} {
+  return catalog?.providers.length
+    ? { providers: catalog.providers, builtIn: false }
+    : { providers: builtInProviders(), builtIn: true };
 }
 
 /** A catalog model as a connection keeps it; unknown sizes are assumed and marked. */

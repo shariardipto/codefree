@@ -2,8 +2,15 @@
 // Disabled providers on the web (doc/04-gateway.md, catalog): the nightly probe's failures are hidden from the
 // catalog list, and a connection to one says why its requests are skipped.
 import type { CatalogProvider } from '@codefree/catalog';
+import { PROVIDERS } from '@codefree/registry';
 import { describe, expect, it } from 'vitest';
-import { disabledNotice, isDisabled, visibleProviders } from '../src/lib/catalog.js';
+import {
+  builtInProviders,
+  disabledNotice,
+  isDisabled,
+  offeredProviders,
+  visibleProviders,
+} from '../src/lib/catalog.js';
 
 const provider = (id: string, extra: Partial<CatalogProvider> = {}): CatalogProvider => ({
   id,
@@ -38,5 +45,30 @@ describe('disabled providers', () => {
     );
     expect(disabledNotice(up)).toBeUndefined();
     expect(disabledNotice(undefined)).toBeUndefined();
+  });
+});
+
+describe('before a signed catalog is published', () => {
+  it('offers the registry’s providers built into the app, with no model lists', () => {
+    const offered = offeredProviders(null);
+    expect(offered.builtIn).toBe(true);
+    expect(offered.providers).toHaveLength(PROVIDERS.length);
+    const groq = offered.providers.find((p) => p.id === 'groq');
+    expect(groq).toMatchObject({
+      name: 'Groq',
+      protocol: 'openai-chat',
+      auth: { type: 'bearer' },
+      models: [],
+    });
+    expect(groq?.auth.key_url).toMatch(/^https:/);
+    expect(visibleProviders(builtInProviders(), { ...filters, query: 'groq' }).map((p) => p.id)).toContain(
+      'groq',
+    );
+  });
+
+  it('offers the catalog’s providers once there is one, and the built-in ones for an empty catalog', () => {
+    const catalog = { providers: [provider('zeta')] };
+    expect(offeredProviders(catalog)).toEqual({ providers: catalog.providers, builtIn: false });
+    expect(offeredProviders({ providers: [] }).builtIn).toBe(true);
   });
 });

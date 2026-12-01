@@ -50,7 +50,10 @@ export interface ListOptions {
 }
 
 export class ClientIdb {
-  constructor(readonly db: IDBDatabase) {}
+  constructor(readonly db: IDBDatabase) {
+    // A newer version of the page in another tab needs this connection closed to upgrade.
+    db.onversionchange = () => db.close();
+  }
 
   async get<S extends StoreName>(store: S, key: IDBValidKey): Promise<ClientRows[S] | undefined> {
     const tx = this.db.transaction(store, 'readonly');

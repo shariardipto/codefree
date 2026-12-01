@@ -283,6 +283,41 @@ describe('the dashboard', () => {
     await expectAccessible('settings, dark');
   });
 
+  it('offers the built-in providers while no signed catalog is published, and takes the model when connecting', async () => {
+    // As on a deploy with no catalog yet: its address answers with a page, and nothing is cached in this browser.
+    await context.route('**/catalog/v1/catalog.json*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<!doctype html><title>Codefree</title>',
+      }),
+    );
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const request = indexedDB.deleteDatabase('codefree');
+          request.onsuccess = request.onerror = () => resolve(null);
+        }),
+    );
+    await go('/providers', 'Providers');
+    await page.getByText("The model lists aren't available yet").waitFor();
+    await page.getByLabel('Search providers').fill('mistral');
+    await page
+      .getByRole('listitem')
+      .filter({ has: page.getByText('Mistral AI', { exact: true }) })
+      .getByRole('button', { name: 'Connect' })
+      .click();
+    await heading('Connect Mistral AI').waitFor();
+    await expectAccessible('connect without a catalog');
+    await page.getByLabel('API key').fill('mistral-test-key-0123456789');
+    await page.getByLabel('Models').fill('mistral-small-latest');
+    await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    await page.getByText('Key …6789').waitFor();
+    await nav('Models');
+    await page.getByText('mistral-small-latest').first().waitFor();
+    await context.unroute('**/catalog/v1/catalog.json*');
+  });
+
   it('deletes the account, and its settings and keys with it', async () => {
     await nav('Settings');
     const remove = page.getByRole('button', { name: 'Delete my account' });

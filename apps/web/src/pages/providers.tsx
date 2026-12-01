@@ -13,6 +13,7 @@ import {
   disabledNotice,
   fetchCatalog,
   isFree,
+  offeredProviders,
   visibleProviders,
 } from '../lib/catalog.js';
 import { problemText } from '../lib/settings.js';
@@ -209,12 +210,16 @@ function ConnectForm({ provider, onDone }: { provider?: CatalogProvider; onDone:
             }
           />
         )}
-        {!provider && (
+        {(!provider || provider.models.length === 0) && (
           <Field
             label="Models"
             value={models}
             onChange={(e) => setModels(e.target.value)}
-            hint="Separated by commas."
+            hint={
+              provider
+                ? 'The model to use, as the provider names it (more than one: separate them with commas).'
+                : 'Separated by commas.'
+            }
           />
         )}
         {!provider && (
@@ -247,7 +252,8 @@ export function ProvidersPage() {
   const [query, setQuery] = useState('');
   const [onlyFree, setOnlyFree] = useState(false);
   const [connecting, setConnecting] = useState<CatalogProvider | 'custom' | null>(null);
-  const providers = catalog.data?.catalog?.providers ?? [];
+  // While no signed catalog is there (or it can't be read), the registry's providers built into the app stand in.
+  const { providers, builtIn } = offeredProviders(catalog.data?.catalog);
   const shown = useMemo(
     () =>
       visibleProviders(providers, {
@@ -300,9 +306,9 @@ export function ProvidersPage() {
             </Button>
           </div>
           {catalog.isPending && <p role="status">Loading the catalog…</p>}
-          {catalog.data && !catalog.data.catalog && (
+          {!catalog.isPending && builtIn && (
             <Notice tone="warning">
-              The provider list isn't available yet. You can still connect any address.
+              The model lists aren't available yet, so name the model you want when you connect.
             </Notice>
           )}
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
