@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: named
+ids: ["*:free"]
+limits: { tokens_per_month: 3000000 }
+billing_note: 3M free tokens a month per account. Keep wallet fallback off (the default), or use past it is billed.
+note: "A relay: it resells other providers' models, and its free offer is its own."
+source:
+  - https://meldport.com/free-models
+checked: 2026-12-02

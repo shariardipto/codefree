@@ -143,18 +143,21 @@ The build copies the rule to the provider's `free` and marks each free model `fr
 - A "needs a paid plan" answer records `free_check: {status: paid}`, which hides the model until a later probe gets an answer. Such an answer is a 402, or a refusal that asks for payment, billing or an upgrade (`needsPaidPlan` in `packages/adapters`).
 - Rate limits, bad keys and server errors record nothing.
 
-The list, checked on 2026-12-02, covers these providers:
+The list, checked on 2026-12-02, covers 40 providers:
 
-- **First-party APIs:** Google Gemini (with each model's free limits from AI Studio's rate-limit page), Groq, OpenRouter, Cloudflare Workers AI, Cohere (trial keys), NVIDIA (trial), OVHcloud (without a key), Kilo Gateway (without a key), Z.ai, Zhipu, SiliconFlow (China), Typhoon and SEA-LION.
-- **Relays,** which resell other providers' models and whose free offer is their own, so each note says so: OrcaRouter, UnoRouter, Routeway, NaraRouter, AnyAPI and LLMTR.
+- **First-party APIs and hosts:** Google Gemini (with each model's free limits from AI Studio's rate-limit page), Groq, OpenRouter, Cloudflare Workers AI, Cohere (trial keys), NVIDIA (trial), OVHcloud (without a key), Kilo Gateway (without a key), Z.ai, Zhipu, SiliconFlow (China), Typhoon, SEA-LION, Aion Labs, Plugsky, FreeInference, Logfare and Zro.
+- **Relays,** which resell other providers' models and whose free offer is their own, so each note says so: OrcaRouter, UnoRouter, Routeway, NaraRouter, AnyAPI, LLMTR, BazaarLink, xKiro, Experiential Labs, Septor Labs, BlockRun, Api.Airforce, BlazeAPI, Kenari, KiosAPI, onomeo, FreeModel, Lucidity Composite, DreamPrompting, Waterfall, Meldport and cheapllm.shop.
 
-A relay's free models are matched by pattern, so they appear once the server lists that provider's models with a key.
+A free list matched by pattern (`*:free`, `*-free`, `free/*`) fills in once the server lists that provider's models with a key.
 
 These were left out after reading their pages:
 
-- **No longer free:** GitHub Models (retired on 2026-07-30); Mistral (its free mode includes no API use); Cerebras (only a 30-day trial credit, given after adding a payment method).
-- **No free allowance:** Ollama Cloud, LongCat and LLM7.
-- **Couldn't be confirmed:** Pollinations, ModelScope, Baidu Qianfan and iFlytek Spark.
+- **No longer free:** GitHub Models (retired on 2026-07-30); Mistral (its free mode includes no API use); Cerebras (only a 30-day trial credit, given after adding a payment method); IteraCompute (its free promotion ended).
+- **No free allowance, or only a trial, a top-up or a one-time credit:** Ollama Cloud, LongCat, LLM7, CLOD, Speka, AINative, PowerTokens, Router9, Baidu Qianfan, ModelScope and Puter.
+- **Free models not identifiable on their pages:** Requesty, Electron Hub, TokenReply and Volcengine Ark.
+- **Sites that couldn't be read:** NavyAI, B.AI, Agnes AI, APINex, AMD Radeon Cloud, Gizmo, SimpleLLM, Nabh, BeatAPI and LLM.kiwi.
+- **Not an API:** NovAI.
+- **Waiting for the media task (P6-17):** the speech providers Cartesia, FreeTTS, Speechify and Free.ai.
 
 **Tool-calling probes** (P2, ADR-028): once a week, each model gets one tool-calling request with the maintainer's free-tier keys (Actions secrets). The catalog records `verified`, `broken` or `recovered`.
 

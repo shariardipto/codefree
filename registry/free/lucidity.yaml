@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: named
+ids: ["*:free", lucidityai/synth-2.5-flash]
+limits: { rpd: 80 }
+billing_note: 80 requests a day shared by free models, each counting 5 to 14 by size. Other models use paid credits.
+note: "A relay: it resells other providers' models, and its free offer is its own."
+source:
+  - https://composite.lucidity.sh/models.html?access=free
+checked: 2026-12-02

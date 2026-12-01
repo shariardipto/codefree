@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: named
+ids: [gpt-oss-20b, llama-instant, kimi-k2.7-code, "*:free"]
+limits: { rpm: 1, rpd: 1000 }
+billing_note: The Free plan covers models marked free, 1 request a minute. Other models need a paid plan.
+note: "A relay: it resells other providers' models, and its free offer is its own."
+source:
+  - https://api.airforce/
+checked: 2026-12-02

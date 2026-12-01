@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: named
+ids: ["*deepseek-v4.1-flash*"]
+billing_note: A daily free allowance on DeepSeek V4.1 Flash. More needs a usage pack or plan.
+source:
+  - https://zro.moonmath.ai/pricing
+checked: 2026-12-02

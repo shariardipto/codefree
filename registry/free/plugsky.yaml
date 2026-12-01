@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: named
+ids: [plugsky-micro, plugsky-lite]
+limits: { rpm: 30 }
+billing_note: The Free plan allows about 21 requests in a rolling 5-hour window, with no overage.
+source:
+  - https://plugsky.com/v1
+checked: 2026-12-02

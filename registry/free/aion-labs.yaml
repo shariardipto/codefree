@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: all
+billing_note: A daily free credit allowance, then prepaid credit. The API needs a verified card, which the free tier never charges.
+source:
+  - https://aionlabs.ai/pricing/
+checked: 2026-12-02

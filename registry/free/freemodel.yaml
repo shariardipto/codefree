@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: named
+ids:
+  [claude-haiku-5.5, gpt-6.2-astra, gpt-6-luna, grok-4.6, grok-4.7, deepseek-v4.1-flash-1017, glm-5.3-flash]
+limits: { tokens_per_month: 1000000 }
+billing_note: Free within 1M tokens a month. Sign-up needs a one-time Telegram check.
+note: "A relay: it resells other providers' models, and its free offer is its own."
+source:
+  - https://freemodel.in/docs
+checked: 2026-12-02

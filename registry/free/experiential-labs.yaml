@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: named
+ids: [gpt-6-luna, deepseek-v4.1-flash, clef]
+limits: { rpm: 10, tpm: 250000, tpd: 1000000 }
+billing_note: The Free plan covers these models, 1M tokens a day in all.
+note: "A relay: it resells other providers' models, and its free offer is its own."
+source:
+  - https://experientiallabs.ai/
+checked: 2026-12-02

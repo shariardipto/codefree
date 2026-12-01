@@ -79,6 +79,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "aion-labs",
+    "name": "Aion Labs",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.aionlabs.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://aionlabs.ai/accounts/signup/",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "akash",
     "name": "AkashML",
     "protocol": "openai-chat",
@@ -173,6 +187,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "none"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "api-airforce",
+    "name": "Api.Airforce",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.airforce/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://api.airforce/signup/",
     "quirks": [],
     "status": "unverified"
   },
@@ -306,6 +334,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "bazaarlink",
+    "name": "BazaarLink",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.bazaarlink.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://bazaarlink.ai/keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "berget",
     "name": "Berget AI",
     "protocol": "openai-chat",
@@ -316,6 +358,34 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://berget.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "blazeapi",
+    "name": "BlazeAPI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.blazeapi.org/paid/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://blazeapi.org/signup",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "blockrun",
+    "name": "BlockRun",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.blockrun.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://user.blockrun.ai",
     "quirks": [],
     "status": "unverified"
   },
@@ -372,6 +442,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://api.chatanywhere.org",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "cheapllm",
+    "name": "cheapllm.shop",
+    "protocol": "openai-chat",
+    "baseUrl": "https://cheapllm.shop/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://cheapllm.shop/signup",
     "quirks": [],
     "status": "unverified"
   },
@@ -595,6 +679,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "dreamprompting",
+    "name": "DreamPrompting",
+    "protocol": "openai-chat",
+    "baseUrl": "https://dreamprompting.com/api/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://dreamprompting.com/login",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "electronhub",
     "name": "Electron Hub",
     "protocol": "openai-chat",
@@ -632,6 +730,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "none"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "experiential-labs",
+    "name": "Experiential Labs",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.experientiallabs.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://platform.experientiallabs.ai/signin",
     "quirks": [],
     "status": "unverified"
   },
@@ -686,6 +798,34 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://fireworks.ai/account/api-keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "freeinference",
+    "name": "FreeInference",
+    "protocol": "openai-chat",
+    "baseUrl": "https://freeinference.org/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://freeinference.org/signup",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "freemodel",
+    "name": "FreeModel",
+    "protocol": "openai-chat",
+    "baseUrl": "https://freemodel.in/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://freemodel.in/register",
     "quirks": [],
     "status": "unverified"
   },
@@ -1020,6 +1160,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "kenari",
+    "name": "Kenari",
+    "protocol": "openai-chat",
+    "baseUrl": "https://kenari.id/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://kenari.id/login?daftar=1",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "kilo",
     "name": "Kilo Gateway",
     "protocol": "openai-chat",
@@ -1030,6 +1184,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://app.kilo.ai",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "kiosapi",
+    "name": "KiosAPI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.kiosapi.id/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://kiosapi.id/auth",
     "quirks": [],
     "status": "unverified"
   },
@@ -1219,6 +1387,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "logfare",
+    "name": "Logfare",
+    "protocol": "openai-chat",
+    "baseUrl": "https://logfare.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://logfare.ai/register",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "longcat",
     "name": "LongCat",
     "protocol": "openai-chat",
@@ -1233,6 +1415,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "lucidity",
+    "name": "Lucidity Composite",
+    "protocol": "openai-chat",
+    "baseUrl": "https://composite.lucidity.sh/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://composite.lucidity.sh/login.html?mode=register",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "martian",
     "name": "Martian",
     "protocol": "openai-chat",
@@ -1243,6 +1439,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://app.withmartian.com",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "meldport",
+    "name": "Meldport",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.meldport.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://console.meldport.com/sign-up",
     "quirks": [],
     "status": "unverified"
   },
@@ -1584,6 +1794,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "onomeo",
+    "name": "onomeo",
+    "protocol": "openai-chat",
+    "baseUrl": "https://onomeo.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://onomeo.com/dashboard",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "openai-eu",
     "name": "OpenAI (EU data residency)",
     "protocol": "openai-responses",
@@ -1757,6 +1981,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "bearer"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "plugsky",
+    "name": "Plugsky",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.plugsky.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://plugsky.com/dashboard",
     "quirks": [],
     "status": "unverified"
   },
@@ -1995,6 +2233,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
       "type": "bearer"
     },
     "keyUrl": "https://console.sensecore.cn",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "septor-labs",
+    "name": "Septor Labs",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.septorlabs.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://septorlabs.com/register",
     "quirks": [],
     "status": "unverified"
   },
@@ -2354,6 +2606,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "waterfall",
+    "name": "Waterfall",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.getwaterfall.org/api/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://api.getwaterfall.org/",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "writer",
     "name": "Writer",
     "protocol": "openai-chat",
@@ -2409,6 +2675,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "status": "unverified"
   },
   {
+    "id": "xkiro",
+    "name": "xKiro",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.xkiro.com/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://xkiro.com/dashboard/api/keys",
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
     "id": "yandex",
     "name": "Yandex AI Studio",
     "protocol": "openai-chat",
@@ -2445,6 +2725,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     "auth": {
       "type": "bearer"
     },
+    "quirks": [],
+    "status": "unverified"
+  },
+  {
+    "id": "zro",
+    "name": "Zro (MoonMath)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://zro.moonmath.ai/v1",
+    "baseUrlParams": [],
+    "local": false,
+    "auth": {
+      "type": "bearer"
+    },
+    "keyUrl": "https://zro.moonmath.ai/get-started",
     "quirks": [],
     "status": "unverified"
   }
