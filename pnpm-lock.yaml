@@ -373,6 +373,9 @@ importers:
       '@codefree/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@codefree/registry':
+        specifier: workspace:*
+        version: link:../../registry
       '@codefree/shared':
         specifier: workspace:*
         version: link:../../packages/shared

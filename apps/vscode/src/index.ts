@@ -35,3 +35,15 @@ export {
 } from './panel.js';
 export { askAboutPrompt, fixPrompt, SELECTION_LIMIT, SecretFileError } from './prompts.js';
 export { resolveServer } from './server.js';
+export {
+  type CliCommand,
+  CliCommandError,
+  connectProvider,
+  describeUsage,
+  listModels,
+  type ModelChoice,
+  runJson,
+  type UsageSummary,
+  usageSummary,
+  useModel,
+} from './settings.js';

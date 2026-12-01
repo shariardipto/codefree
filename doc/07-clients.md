@@ -116,6 +116,7 @@ One binary per OS, for x64 and arm64.
   - diffs with accept, reject and undo
   - "Ask about this" and "Fix with…"
   - safety checks: never send secret files (`isSecretFile`), and rate each command's risk (`commandRisk`)
+- **Providers, models and usage** (Phase 5; `src/settings.ts`): "Codefree: Connect a provider" (the registry's providers, or another address, on the internet or on this computer, then the key), "Codefree: Pick a model" and "Codefree: Show usage". They run the CLI the agent uses (`providers add --key-stdin`, `models`, `models use`, `usage`), so what's connected here is what the agent uses; the key goes to the CLI on stdin, never in arguments. No passphrase.
 - **Engine:** the shared engine through `codefree serve --stdio`.
   - Download the CLI on first run if it's missing.
   - Keep text-action as a fallback for models without tool calling.

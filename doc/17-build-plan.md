@@ -733,7 +733,7 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
   - the tray as today
 - **Done:** the desktop tests sign in, connect a provider, pick a model and chat with a scripted model; the packaged app's smoke test passes.
 
-### P5-11 [ ] VS Code on the settings document
+### P5-11 [x] VS Code on the settings document
 
 - **Read:** 07-clients (VS Code).
 - **Make:** sign-in, providers and keys, model choice and usage in the extension, through the settings API or the CLI.

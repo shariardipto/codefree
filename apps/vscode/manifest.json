@@ -58,6 +58,21 @@
         "command": "codefree.showLog",
         "title": "Show the log",
         "category": "Codefree"
+      },
+      {
+        "command": "codefree.connectProvider",
+        "title": "Connect a provider",
+        "category": "Codefree"
+      },
+      {
+        "command": "codefree.pickModel",
+        "title": "Pick a model",
+        "category": "Codefree"
+      },
+      {
+        "command": "codefree.showUsage",
+        "title": "Show usage",
+        "category": "Codefree"
       }
     ],
     "viewsContainers": {

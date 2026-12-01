@@ -18,6 +18,7 @@
     "@codefree/api": "workspace:*",
     "@codefree/cli": "workspace:*",
     "@codefree/db": "workspace:*",
+    "@codefree/registry": "workspace:*",
     "@codefree/shared": "workspace:*",
     "@types/vscode": "1.100.0",
     "@vscode/vsce": "4.1.1",

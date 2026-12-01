@@ -253,10 +253,14 @@ export async function rebuildFromSettings(services: Services): Promise<void> {
   const db = await services.db();
   const { settings } = await cachedSettings(db);
   const keys = await keyCache(db);
-  // A catalog provider's models come from the catalog: fetch it if this machine has none yet (a static file, free).
+  // A catalog provider's models come from the catalog: fetch it if this machine has none yet and a connection needs
+  // it (one that names no models of its own). It's a static file, free.
+  const needsCatalog = settings.connections.some((c) => !c.models && c.provider !== 'custom');
   const catalog =
     (await cachedCatalog(services)) ??
-    (await loadCliCatalog(services, parseArgs([])).catch(() => ({ catalog: null }))).catalog;
+    (needsCatalog
+      ? (await loadCliCatalog(services, parseArgs([])).catch(() => ({ catalog: null }))).catalog
+      : null);
   const now = services.clock.now();
   await db.delete(c.credential);
   await db.delete(c.connection);

@@ -3,6 +3,8 @@
 // plain code with its own tests: sign-in (connect.ts), the CLI and `serve --stdio` (cli.ts), the agent and its review
 // (agent.ts), the prompts for "Ask about this" and "Fix with Codefree" (prompts.ts), the panel page and its CSP
 // (panel.ts) and the API address (server.ts).
+
+import { PROVIDERS } from '@codefree/registry';
 import * as vscode from 'vscode';
 import { AgentController } from './agent.js';
 import { cliTarget, downloadCli, downloadedCli, findCli, type Serve, startServe } from './cli.js';
@@ -18,6 +20,7 @@ import {
 } from './panel.js';
 import { askAboutPrompt, fixPrompt } from './prompts.js';
 import { resolveServer } from './server.js';
+import { connectProvider, describeUsage, listModels, usageSummary, useModel } from './settings.js';
 
 const OS: string =
   { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[process.platform as string] ?? process.platform;
@@ -361,7 +364,86 @@ export function activate(context: vscode.ExtensionContext): void {
     },
   };
 
+  // Providers, models and usage, through the CLI the agent runs on (src/settings.ts; ADR-040): what's connected here
+  // is what the agent uses. The key goes to the CLI on stdin; no passphrase.
+  async function connectProviderCommand() {
+    const cli = await ensureCli();
+    if (!cli) return;
+    const other = { label: 'Another address…', description: 'any OpenAI-compatible API' };
+    const pick = await vscode.window.showQuickPick(
+      [
+        ...PROVIDERS.filter((p) => !p.local && !p.baseUrl.includes('{')).map((p) => ({
+          label: p.name,
+          description: p.id,
+        })),
+        other,
+      ],
+      { placeHolder: 'Pick a provider to connect', matchOnDescription: true, ignoreFocusOut: true },
+    );
+    if (!pick) return;
+    let address: { baseUrl: string; model: string; local: boolean } | undefined;
+    if (pick === other) {
+      const baseUrl = await vscode.window.showInputBox({
+        prompt: 'The API address',
+        placeHolder: 'https://api.example.com/v1',
+        ignoreFocusOut: true,
+      });
+      if (!baseUrl) return;
+      const model = await vscode.window.showInputBox({ prompt: 'A model it serves', ignoreFocusOut: true });
+      if (!model) return;
+      const where = await vscode.window.showQuickPick(
+        ['On the internet', 'On this computer or network (like Ollama)'],
+        {
+          placeHolder: 'Where is it?',
+        },
+      );
+      if (!where) return;
+      address = { baseUrl: baseUrl.trim(), model: model.trim(), local: where !== 'On the internet' };
+    }
+    const key = await vscode.window.showInputBox({
+      prompt: `Your ${pick.label === other.label ? '' : `${pick.label} `}API key`,
+      password: true,
+      ignoreFocusOut: true,
+    });
+    if (!key) return;
+    const added = await connectProvider(
+      { command: cli },
+      address ? 'custom' : (pick.description as string),
+      key,
+      address ?? {},
+    );
+    void vscode.window.showInformationMessage(
+      `Connected ${pick.label === other.label ? 'the address' : pick.label} with ${added.models} models. Pick one with "Codefree: Pick a model".`,
+    );
+  }
+
+  async function pickModelCommand() {
+    const cli = await ensureCli();
+    if (!cli) return;
+    const models = await listModels({ command: cli });
+    if (models.length === 0) {
+      void vscode.window.showInformationMessage('Connect a provider first: "Codefree: Connect a provider".');
+      return;
+    }
+    const pick = await vscode.window.showQuickPick(
+      models.map((m) => ({ label: m.model, description: m.provider ?? '', choice: m })),
+      { placeHolder: 'Pick the model to use', matchOnDescription: true },
+    );
+    if (!pick) return;
+    const used = await useModel({ command: cli }, pick.choice);
+    void vscode.window.showInformationMessage(`Using ${used.model}, as codefree/${used.profile}.`);
+  }
+
+  async function showUsageCommand() {
+    const cli = await ensureCli();
+    if (!cli) return;
+    void vscode.window.showInformationMessage(describeUsage(await usageSummary({ command: cli })));
+  }
+
   const commands: Record<string, (...args: never[]) => Promise<unknown>> = {
+    'codefree.connectProvider': connectProviderCommand,
+    'codefree.pickModel': pickModelCommand,
+    'codefree.showUsage': showUsageCommand,
     'codefree.signIn': signIn,
     'codefree.enterCode': enterCode,
     'codefree.signOut': signOut,
