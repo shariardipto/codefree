@@ -7,11 +7,15 @@ export const ERROR_STATUS = {
   not_found: 404,
   invalid_request: 400,
   stale_vault: 409,
+  /** A write carried a version that's no longer current (If-Match): read again and re-apply (ADR-042). */
+  version_conflict: 412,
   item_too_large: 413,
   quota_exceeded: 413,
   rate_limited: 429,
   daily_quota: 429,
   internal: 500,
+  /** The server lacks something it needs, such as KEY_ENCRYPTION_KEY (ADR-041). */
+  unavailable: 503,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

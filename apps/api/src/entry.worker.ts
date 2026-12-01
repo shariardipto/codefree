@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Cloudflare Worker entry (doc/09-hosting.md). Static assets are served before this runs (run_worker_first: /api/*).
 import { createAuth, type OAuthApp, WORKERS_CLIENT_IP_HEADER } from '@codefree/auth';
+import { parseKeyring } from '@codefree/crypto';
 import { serverSchema } from '@codefree/db';
 import { MemoryRateLimiter, systemClock } from '@codefree/platform';
 import {
@@ -26,6 +27,8 @@ export interface WorkerEnv {
   GOOGLE_CLIENT_SECRET?: string;
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
+  /** Provider keys' master keys (ADR-041; doc/16-operations, R3a). Without it, keys can't be stored. */
+  KEY_ENCRYPTION_KEY?: string;
 }
 
 const oauth = (id?: string, secret?: string): OAuthApp | undefined =>
@@ -51,6 +54,7 @@ function depsFor(env: WorkerEnv): AppDeps {
       }),
       rateLimiter: env.RL_PULL ? new BindingRateLimiter(env.RL_PULL) : new MemoryRateLimiter(systemClock),
       liveHub: new DurableObjectLiveHub(env.SYNC_HUB),
+      ...(env.KEY_ENCRYPTION_KEY ? { keyring: parseKeyring(env.KEY_ENCRYPTION_KEY) } : {}),
     };
     cache.set(env, deps);
   }

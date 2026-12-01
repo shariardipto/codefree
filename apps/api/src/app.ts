@@ -6,6 +6,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AppDeps, AppEnv } from './http.js';
 import { accountRoutes } from './routes/account.js';
 import { authRoutes } from './routes/auth.js';
+import { settingsRoutes } from './routes/settings.js';
 import { syncRoutes } from './routes/sync.js';
 import { vaultRoutes } from './routes/vault.js';
 
@@ -27,6 +28,7 @@ export function createApp(resolve: (bindings: object) => AppDeps) {
   accountRoutes(app);
   vaultRoutes(app);
   syncRoutes(app);
+  settingsRoutes(app);
 
   app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Not found' } }, 404));
 

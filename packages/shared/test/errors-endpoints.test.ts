@@ -19,11 +19,13 @@ describe('errors', () => {
       not_found: 404,
       invalid_request: 400,
       stale_vault: 409,
+      version_conflict: 412,
       item_too_large: 413,
       quota_exceeded: 413,
       rate_limited: 429,
       daily_quota: 429,
       internal: 500,
+      unavailable: 503,
     });
   });
 

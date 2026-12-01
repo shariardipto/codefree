@@ -6,7 +6,8 @@ import type { DeviceKind } from '@codefree/shared';
 import { and, count, desc, eq, isNotNull, isNull, lt } from 'drizzle-orm';
 
 /** `last_seen_at` is written at most this often. */
-export const LAST_SEEN_INTERVAL_MS = 60 * 60 * 1000;
+/** A device's last-seen time is written at most once a day (ADR-044: writes are the scarce D1 limit). */
+export const LAST_SEEN_INTERVAL_MS = 24 * 60 * 60 * 1000;
 /** A client may name itself with this header when it signs in. */
 export const DEVICE_NAME_HEADER = 'x-codefree-device-name';
 const NAME_MAX = 64;

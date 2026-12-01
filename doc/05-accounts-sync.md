@@ -24,7 +24,7 @@
 - **Expiry:** sessions expire after 60 days without use. Renewal happens at most once a day (`updateAge`).
 - **Device rows:**
   - The name comes from `describeDevice` (the OS and the client's name).
-  - `last_seen_at` is written at most once an hour.
+  - `last_seen_at` is written at most once a day (ADR-044: writes are the scarce D1 limit).
   - At most 10 devices per account: devices that aren't revoked and still have a session. Browsers can always sign in, because the web is where devices get revoked. CLI and IDE sign-ins are refused at the cap.
   - A device's kind comes from where its session started: an OAuth callback means web, `/device/token` means CLI, and IDE connect means vscode. The kind decides the permissions.
 - **CLI approval:** the signed-in web page first looks the code up (`GET /api/auth/device?user_code=`), shows it, and then approves or denies it.

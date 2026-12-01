@@ -108,7 +108,7 @@ At the target of about 4,600 daily users, the planned use of every daily free li
    - **Google:** a web client with redirect `https://<host>/api/auth/callback/google`. The consent screen links the Privacy and Terms pages. Scopes: `openid email profile`. It works on workers.dev in Testing mode (checked 2026-11-29), where only listed test users can sign in. Publish it before public use (Q1).
    - **GitHub:** an OAuth App with callback `https://<host>/api/auth/callback/github`.
 5. Run `pnpm run deploy:worker`. It builds `apps/web`, applies the D1 migrations and deploys.
-6. Set secrets with `pnpm --filter @codefree/api exec wrangler secret put <NAME> --config ../../deploy/wrangler.jsonc`: `BETTER_AUTH_SECRET` (32 random bytes, base64url), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`. Each one goes live at once.
+6. Set secrets with `pnpm --filter @codefree/api exec wrangler secret put <NAME> --config ../../deploy/wrangler.jsonc`: `BETTER_AUTH_SECRET` (32 random bytes, base64url), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `KEY_ENCRYPTION_KEY` (16-operations, R3a: keep a copy offline, apart from backups). Each one goes live at once.
 7. Open the address and sign in with each provider (Gate A5).
 8. From P1-15, CI on main runs the deploy and the migrations.
 

@@ -1,5 +1,7 @@
 # Self-host Codefree (doc/09-hosting.md). Put HTTPS in front with your own reverse proxy.
 #   BETTER_AUTH_URL=https://ai.example.com BETTER_AUTH_SECRET=$(openssl rand -hex 32) docker compose up -d
+# KEY_ENCRYPTION_KEY seals provider keys (doc/16-operations.md, R3a): k1:<32 random bytes, base64url>. Keep a copy
+# apart from the data volume's backups; without it, the server can't store keys.
 services:
   codefree:
     build:
@@ -15,6 +17,7 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      KEY_ENCRYPTION_KEY: ${KEY_ENCRYPTION_KEY:-}
     volumes:
       - codefree-data:/data
     restart: unless-stopped

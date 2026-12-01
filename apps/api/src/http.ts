@@ -8,6 +8,7 @@ import {
   type Permission,
   touchDevice,
 } from '@codefree/auth';
+import type { Keyring } from '@codefree/crypto';
 import { type ServerDb, serverSchema as s } from '@codefree/db';
 import type { LiveHub, RateLimiter } from '@codefree/platform';
 import { CodefreeError, DEFAULT_QUOTAS } from '@codefree/shared';
@@ -21,6 +22,8 @@ export interface AppDeps {
   rateLimiter: RateLimiter;
   /** Live "something changed" channel; the Node hub lands with sync. */
   liveHub?: LiveHub | undefined;
+  /** Provider keys' master keys, from KEY_ENCRYPTION_KEY (ADR-041); parsed once. Absent: keys can't be stored. */
+  keyring?: Promise<Keyring> | undefined;
   now?: () => number;
 }
 
@@ -80,6 +83,31 @@ export async function limitPulls(c: AppContext, userId: string): Promise<void> {
       retryAfter: Math.max(1, result.retryAfterSeconds),
     });
   }
+}
+
+/** Settings and key writes: the same per-user burst limit as pulls, counted apart. */
+export async function limitWrites(c: AppContext, userId: string): Promise<void> {
+  const result = await c.var.deps.rateLimiter.hit(
+    `write:${userId}`,
+    DEFAULT_QUOTAS.pullsPerUserPerMinute,
+    PULL_WINDOW_SECONDS,
+  );
+  if (!result.allowed) {
+    throw new CodefreeError('rate_limited', 'Too many changes at once. Wait a moment.', {
+      retryAfter: Math.max(1, result.retryAfterSeconds),
+    });
+  }
+}
+
+/** The keyring, or 503 when KEY_ENCRYPTION_KEY isn't set up (or is malformed: the message never shows it). */
+export async function requireKeyring(c: AppContext): Promise<Keyring> {
+  const keyring = await c.var.deps.keyring?.catch(() => undefined);
+  if (!keyring)
+    throw new CodefreeError(
+      'unavailable',
+      "This server can't store provider keys yet: KEY_ENCRYPTION_KEY isn't set up.",
+    );
+  return keyring;
 }
 
 export type AuditAction =

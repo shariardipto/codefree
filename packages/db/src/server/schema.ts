@@ -18,6 +18,37 @@ const bytes = customType<{ data: Uint8Array; driverData: ArrayBuffer | Uint8Arra
 
 export const DEVICE_KINDS = ['web', 'cli', 'vscode', 'desktop'] as const;
 
+/**
+ * Each user's settings document (ADR-042): JSON, 8 KB at most, with a version every write must match. A change to a
+ * key bumps the version too, so one version says whether anything changed.
+ */
+export const userSettings = sqliteTable('user_settings', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  document: text('document').notNull(),
+  version: integer('version').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+/**
+ * Provider keys and MCP env values (ADR-041), sealed under KEY_ENCRYPTION_KEY with the user and `ref` bound in
+ * (packages/crypto keyring.ts). `ref` is a connection id or `mcp:<server>:<NAME>`; `hint` is the last four characters.
+ */
+export const providerKey = sqliteTable(
+  'provider_key',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    ref: text('ref').notNull(),
+    sealed: text('sealed').notNull(),
+    hint: text('hint').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.ref] })],
+);
+
 export const device = sqliteTable(
   'device',
   {

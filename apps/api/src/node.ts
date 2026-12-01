@@ -2,6 +2,7 @@
 // Node/Docker dependencies: SQLite file (WAL, foreign keys on), migrations applied on start (doc/08).
 
 import { authenticate, CLIENT_IP_HEADER, createAuth, type OAuthApp } from '@codefree/auth';
+import { parseKeyring } from '@codefree/crypto';
 import { serverSchema } from '@codefree/db';
 import { serverMigrationsDir } from '@codefree/db/node';
 import { type LiveHub, MemoryRateLimiter, systemClock } from '@codefree/platform';
@@ -22,6 +23,8 @@ export interface NodeConfig {
   now?: () => number;
   /** The in-process live hub (NodeLiveHub); without one, /sync/live answers that it isn't available. */
   liveHub?: LiveHub | undefined;
+  /** KEY_ENCRYPTION_KEY (ADR-041); without it, keys can't be stored. */
+  keyEncryptionKey?: string | undefined;
 }
 
 export function createNodeDeps(config: NodeConfig): AppDeps & { close(): void } {
@@ -45,6 +48,7 @@ export function createNodeDeps(config: NodeConfig): AppDeps & { close(): void } 
     rateLimiter: new MemoryRateLimiter(config.now ? { now: config.now } : systemClock),
     ...(config.now ? { now: config.now } : {}),
     ...(config.liveHub ? { liveHub: config.liveHub } : {}),
+    ...(config.keyEncryptionKey ? { keyring: parseKeyring(config.keyEncryptionKey) } : {}),
     close: () => sqlite.close(),
   };
 }

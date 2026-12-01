@@ -26,6 +26,7 @@ const deps = createNodeDeps({
   google: oauth(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
   github: oauth(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET),
   liveHub,
+  keyEncryptionKey: env.KEY_ENCRYPTION_KEY,
 });
 
 const app = createApp(() => deps);

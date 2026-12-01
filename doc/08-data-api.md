@@ -22,6 +22,8 @@ The sync engine stores `sync_record` and `outbox` through a `SyncStore` (memory,
 | sync_item | PK(user_id, item_id), rev, updated_at, deleted, size, ciphertext BLOB ≤ 16 KB, device_id | Index on (user_id, rev) |
 | sync_counter | user_id PK, rev, items, bytes | Written in the same `batch()` as the items |
 | audit_log | id, user_id, action, device_id, created_at, meta JSON (no secrets) | Kept 90 days |
+| user_settings | user_id PK, document (JSON, 8 KB at most), version, updated_at | Phase 5 (ADR-042). Deleted with the user |
+| provider_key | PK(user_id, ref), sealed (`<key id>.<base64url>`), hint (last 4 characters), updated_at | Phase 5 (ADR-041). `ref` is a connection id or `mcp:<server>:<NAME>`; 100 per user at most. Deleted with the user |
 
 Generate the Better Auth tables with its CLI, and keep them in the Drizzle schema.
 
@@ -87,6 +89,10 @@ Generate the Better Auth tables with its CLI, and keep them in the Drizzle schem
 | GET /api/v1/sync/pull?since=&limit= | sync | `{rev, items[], more, reset}`. Items are `{item_id, rev, updated_at, deleted, ciphertext (base64url) \| null, device_id}` |
 | POST /api/v1/sync/push | sync | `{items: [{item_id, updated_at, deleted, ciphertext \| null}]}`: up to 50, each item_id once, ciphertext null exactly for deletions. Returns `{rev, results: [{item_id, status: ok, rev} \| {item_id, status: stale, current}]}` |
 | GET /api/v1/sync/live | sync | WebSocket to SyncHub |
+| GET /api/v1/settings[?keys=1] | Any session | Phase 5. `{settings, version, keys: [{ref, hint, value?, unreadable?}]}`. ETag `"<version>"` (or `"<version>-k"` with keys); `If-None-Match` answers 304. `value` only for a device session (CLI, desktop, VS Code) asking with `keys=1`, never for the website. Same burst limit as pulls |
+| PUT /api/v1/settings | Any session | Phase 5. `{settings}` with `If-Match: "<version read>"` (`"0"` for the first write) → `{version}`. A stale version gets 412 `version_conflict`; past 8 KB, 413 |
+| PUT /api/v1/keys/:ref | Any session | Phase 5. `{key}` → `{ref, hint, version}`. Sealed under `KEY_ENCRYPTION_KEY` (06-crypto, server keys); bumps the settings version. 503 `unavailable` when the secret isn't set |
+| DELETE /api/v1/keys/:ref | Any session | Phase 5. → `{removed, version}`; 404 if there's no such key |
 
 Error body: `{ "error": { "code", "message", "retry_after"? } }`
 
@@ -97,8 +103,10 @@ Error body: `{ "error": { "code", "message", "retry_after"? } }`
 | not_found | 404 |
 | invalid_request | 400 (the message names the field) |
 | stale_vault | 409 |
+| version_conflict | 412 (a settings write with a version that's no longer current: read again and re-apply) |
 | item_too_large, quota_exceeded | 413 |
 | rate_limited, daily_quota | 429, with retry_after. For daily_quota it points to 00:00 UTC |
 | internal | 500 (no internal details) |
+| unavailable | 503 (the server lacks something it needs, such as `KEY_ENCRYPTION_KEY`) |
 
 The gateway API is in 04-gateway.md.

@@ -28,6 +28,8 @@ export default defineConfig({
                 GOOGLE_CLIENT_SECRET: 'test-google-secret',
                 GITHUB_CLIENT_ID: 'test-github-id',
                 GITHUB_CLIENT_SECRET: 'test-github-secret',
+                // A test-only master key (ADR-041).
+                KEY_ENCRYPTION_KEY: 'k1:Ae6s1Q0V9mHq3xT2bY7cW4nR8pK5jL0dF1gS6hU2vZw',
               },
             },
           })),

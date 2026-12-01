@@ -671,7 +671,7 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
   - setup and rotation in 16-operations; the secret kept apart from backups (ops/backup)
 - **Done:** tests show D1 holds ciphertext, a key moved to another user or connection fails to open, a rotated key still opens old rows, and no log line carries a key.
 
-### P5-04 [ ] Settings and keys API (review)
+### P5-04 [x] Settings and keys API (review)
 
 - **Read:** 08-data-api; 05-accounts-sync; 09-hosting (budget).
 - **Make:**
