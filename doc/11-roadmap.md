@@ -121,3 +121,26 @@ Sign in, pick a provider, paste a key, pick a model, use it. Nothing else.
 6. At least 30% headroom on every free limit at about 10,000 daily users (ADR-044).
 
 What was dropped is listed in the non-goals (01-overview.md) and in 14-decisions.md.
+
+## Phase 6: Free (ADR-045 to ADR-052)
+
+Sign in, connect a provider, and every free model it offers is ready on every client.
+
+- **Free only:** a reviewed free list decides which models are free. Paid models stay hidden and are never a fallback. Codefree never turns on billing.
+- **The server lists models:** saving a key lists the provider's models with it, and the free ones go into the settings document for every client.
+- **Auto and Manual:** Auto, the default, uses every free model, best first. Manual follows the user's choices and order.
+- **Sign-in everywhere:** every client needs an account, and everything syncs with it.
+- **One design:** the website, desktop app, VS Code panel and terminal dashboard share one clean, minimal design system.
+- **A local control center:** models with scores and strategies; keys with health checks; a playground; one-click agent setup; analytics and logs; every gateway surface (chat, responses, completions, messages, Gemini- and Ollama-style APIs, embeddings, images, speech, transcription, video); and the routing extras of ADR-050.
+- **Later:** languages.
+
+**Gate G**
+
+1. Connecting a provider from any client shows its free models on every client after one sync, and no paid model appears anywhere. The gateway refuses a paid model, even by name, and never falls back to one.
+2. Auto is the default and orders models by size class, then by score. In Manual, the gateway follows the user's on/off choices and order, and the mode and order sync between clients.
+3. Signed out, no client does anything but sign in, help and version.
+4. The website, the desktop app, the CLI and VS Code can each connect providers and keys, see and order free models, and show usage with success rate and latency.
+5. The desktop app's pages (Models, Keys, Playground, Agents, Analytics, Logs) work against scripted providers, and every listed agent connects in one click.
+6. The gateway answers every surface in ADR-050 against scripted providers.
+7. The server's model sync calls only model-list addresses with a key and never logs one. The budget holds: 7 or fewer requests per user per day, and 30% headroom at 10,000 daily users.
+8. Every screen uses the shared design system and passes axe checks in light and dark modes.

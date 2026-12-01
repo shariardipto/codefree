@@ -762,3 +762,295 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
   - The maintainer reviews the key encryption (P5-03), the settings and keys API (P5-04) and the removals (P5-12).
   - STATUS.md says Phase 5 is done.
 - **Progress:** every Gate F check is real and passes (2026-12-01); F5 added a test that no log line holds a key and a check that a backup export holds keys only sealed. Open on the maintainer's reviews.
+
+## Phase 6: Free (gate: 11-roadmap.md, Gate G)
+
+Every free model on every client, with a full local control center (ADR-045 to ADR-052). The free list (P6-02) comes first, because every later task shows or routes only what it allows. Test accounts' synced data is reset, not migrated: nothing has launched. Languages come after this phase.
+
+### P6-00 [x] Expand Phase 6 tasks
+
+### P6-01 [ ] Gate G tests (failing)
+
+- **Read:** 11-roadmap (Gate G).
+- **Make:** `e2e/gate-g` with one `it.todo` per Gate G check, each naming its task, and `pnpm gate:g`.
+- **Done:** `pnpm gate:g` runs, and every check is still a todo.
+
+### P6-02 [ ] The free list
+
+- **Read:** 04-gateway (catalog); 14-decisions (ADR-045, ADR-046, ADR-028).
+- **Make:**
+  - the free list's schema in `packages/catalog`, with one rule per provider:
+    - which models are free: the whole free plan, a zero price in the provider's own list, or named models (ids or patterns), plus excluded ids
+    - each model's size class (frontier, large, medium or small)
+    - the published limits (requests and tokens per minute and per day, and tokens per month)
+    - whether the provider needs a key, its billing note, the source page and the date it was checked
+  - the first list, written from each provider's own pages, starting with the maintainer's provider checklist
+  - the catalog build marks every model free or not, with its size class, and keeps paid models (hidden)
+  - the nightly probe checks each free model still answers within its free plan
+- **Done:** catalog tests cover each rule, show that a model priced above zero is never free and that a rule without a source is refused, and check the signed output.
+
+### P6-03 [ ] Free models only
+
+- **Read:** 04-gateway (routing, profiles); 07-clients; 14-decisions (ADR-045, ADR-046).
+- **Make:**
+  - **Gateway:** routes only to free models. A request that names a paid model gets a 403 with the reason, and profiles and fallbacks skip paid models. A quota error waits or moves to another free model, never to a paid one.
+  - **"Needs a paid plan" answers:** a provider's answer that a model needs a paid plan marks that model not free on the device, and the device's next settings write carries the mark.
+  - **Clients:** every client shows free models only, with paid ones kept in the data. The Models page's Free and Paid sections go. Providers with no free model aren't offered. Keyless providers connect in one click. The billing note shows at connect.
+- **Done:** gateway tests refuse a paid model by name and skip paid models in fallbacks. Browser and CLI tests show no paid model and show the billing note.
+
+### P6-04 [ ] Sign-in required everywhere (review)
+
+- **Read:** 05-accounts-sync; 07-clients; 14-decisions (ADR-049).
+- **Make:**
+  - **CLI:** signed out, every command except `login`, help and version stops with a message to sign in.
+  - **Gateway:** doesn't start or answer while signed out.
+  - **Desktop app and VS Code:** signed out, they show only sign-in.
+  - **First sign-in:** merges local data into the account, as it does today.
+  - **Old assumptions:** the docs, tests and gate checks that assume no account move to ADR-049.
+- **Done:** each client's tests show the signed-out behavior, and the existing suites pass signed in.
+
+### P6-05 [ ] The server lists models (review)
+
+- **Read:** 08-data-api; 10-security; 09-hosting (budget, CPU limit); 14-decisions (ADR-047).
+- **Make:**
+  - **On key save:** `PUT /api/v1/keys/<connection>` also lists the provider's models with that key, in the same request:
+    - it calls only the catalog's model-list address, with a 5-second timeout, a 2 MB cap and no redirect to another host
+    - it applies the free list and writes the free ids into the settings document
+  - **Refresh:** `POST /api/v1/connections/<id>/models` refreshes one connection, under the burst limit. The dashboard calls it when a list is more than a day old.
+  - **Errors:** a failed list (bad key, provider down) is saved on the connection, never with the key.
+- **Done:** API tests with a scripted provider show:
+  - the free ids saved and paid ids dropped
+  - only the list address called
+  - no log line holding the key
+  - CPU time within the free plan on the largest recorded list
+  - the rows each call reads and writes
+
+### P6-06 [ ] Auto and Manual
+
+- **Read:** 04-gateway (profiles, strategy); 14-decisions (ADR-048).
+- **Make:**
+  - **Settings document:** a model mode (Auto or Manual) and Manual's entries (provider, model, on or off, priority), as pure changes within the 8 KB cap.
+  - **Gateway:** Auto orders free models by size class, then by score. Manual uses the ordered strategy over the user's list.
+  - **CLI:** `codefree models mode auto|manual`, `enable`, `disable` and `order`.
+- **Done:** unit tests cover both orders, sync tests carry the mode between clients, and gateway tests route in both modes.
+
+### P6-07 [ ] Fuller usage totals
+
+- **Read:** 14-decisions (ADR-043, ADR-051); 08-data-api (usage).
+- **Make:**
+  - device totals add requests, failures, average latency and time to first token, per tool
+  - the upload, the API and the dashboard read carry them
+  - the usage cap re-measured in doc/09
+- **Done:** API and upload tests cover the new fields, and a size test keeps 90 days under the cap.
+
+### P6-08 [ ] The design system (review: CSP)
+
+- **Read:** 14-decisions (ADR-052); 07-clients (UX rules); `packages/ui`.
+- **Make:**
+  - **Tokens:** color, type, spacing, radius, shadow and motion, for light and dark modes.
+  - **Fonts:** Inter and JetBrains Mono bundled, with `font-src 'self'`.
+  - **Components:**
+    - app shell with sidebar, page header, command palette
+    - button, icon button, input, select, switch
+    - tabs, table with sorting, list, card, badge
+    - dialog, popover, tooltip, toast, empty state
+    - bar, line and sparkline charts
+  - keyboard navigation throughout
+  - a gallery page for the tests
+- **Done:** browser tests render every component in both modes with axe, and no external font or style host is used.
+
+### P6-09 [ ] Website on the new design
+
+- **Read:** 07-clients (web app); 14-decisions (ADR-040, ADR-052).
+- **Make:**
+  - the landing, download, setup, sign-in and legal pages
+  - the dashboard: Providers and keys, Models (Auto and Manual), Usage and analytics, Profiles, Devices, Settings
+  - all of it on the design system, with the command palette for navigation
+- **Done:** browser tests walk every page in both modes with axe, and the Gate F website checks still pass.
+
+### P6-10 [ ] Desktop app shell and tray
+
+- **Read:** 07-clients (desktop); 10-security (desktop app).
+- **Make:**
+  - the app on the design system, with its device-only pages behind the bundled CLI, signed in only
+  - a tray window with live stats (requests and tokens today, success rate, the last model used) and the local API key
+- **Done:** the desktop tests and the packaged app's smoke test pass.
+
+### P6-11 [ ] Keys (review: key export)
+
+- **Read:** 06-crypto; 07-clients; 14-decisions (ADR-046, ADR-047).
+- **Make:**
+  - **Health:** per provider and key, a health dot and the time of the last check (a model-list call), plus "Check all"
+  - **Managing keys:**
+    - several keys per provider, rotated
+    - import from an env file or JSON
+    - export to a file the user picks, after a warning
+    - keyless providers
+    - monthly request and token caps per key
+  - **The local API key** for apps: show, copy, rotate
+  - **Where:** in the desktop app, on the website (checks through the server's list call), and in the CLI (`codefree keys add|list|test|import|export|cap`)
+- **Done:** tests cover each action, and the export is written only where the user picked.
+
+### P6-12 [ ] Models: scores, strategies and chains
+
+- **Read:** 04-gateway (strategy, health); 14-decisions (ADR-048, ADR-050).
+- **Make:**
+  - **The free models table:**
+    - provider, size class, context, tools and vision
+    - reliability, speed, intelligence and score from the device's gateway
+    - limits and today's use
+    - filters and sorting
+  - **Routing controls:**
+    - the strategy picker: balanced, quality, speed, reliability, or custom weights
+    - fallback chains: create, rename, reorder
+  - **Budget:** the month's free-token budget across connected providers
+  - **A detail page per model**
+  - **On the website:** the parts that don't need a device (scores show "measured on your devices")
+- **Done:** browser and desktop tests cover the table, the picker, a chain and the budget.
+
+### P6-13 [ ] Playground
+
+- **Read:** 07-clients (desktop chat).
+- **Make:**
+  - the desktop app's chat grows into a playground, also in VS Code
+  - **Settings:** model picker (Auto, a chain or a model), system prompt, temperature, top-p, max tokens, stop, seed, JSON mode, tools on or off
+  - **Attachments:** images (downscaled in the app) and text files (inlined)
+  - **Streaming**, with the model that answered, its latency and its tokens shown on each reply
+  - history kept on the device
+- **Done:** desktop tests run each setting against a scripted model.
+
+### P6-14 [ ] Agents in one click
+
+- **Read:** 07-clients (agents); `apps/cli/src/setup`.
+- **Make:**
+  - `codefree setup <tool>` for about 20 coding tools: each backs up the tool's config and merges into it, with `--dry-run` and undo
+  - an Agents page that shows each tool as installed or connected, with a Connect button
+  - a setup page per tool on the website
+- **Done:** CLI tests write and undo each tool's config in a temporary home, and desktop tests connect one tool.
+
+### P6-15 [ ] Analytics and logs
+
+- **Read:** 14-decisions (ADR-051); 04-gateway (health).
+- **Make:**
+  - **The device's request log**, kept 90 days:
+    - time, tool, provider, model, status, tokens, latency, time to first token, the route taken, the error
+    - prompt text only if the user turns it on, on that device
+  - **Analytics:**
+    - requests, success rate, tokens in and out, latency p50 and p95, time to first token
+    - by provider, model and tool, over 24 hours, 7, 30 or 90 days
+    - with charts
+  - **Logs** with filters
+  - **Where:** the website's analytics from synced totals, plus `codefree stats` and `codefree logs`
+- **Done:** tests compute the numbers from recorded requests, and browser tests render the charts.
+
+### P6-16 [ ] Gateway text surfaces
+
+- **Read:** 04-gateway (surfaces).
+- **Make:**
+  - **Surfaces:** check and fill in each of these:
+    - `/v1/chat/completions`, `/v1/responses`, `/v1/completions`, `/v1/messages`
+    - Gemini-style `/v1beta` (generate, stream, count tokens, models)
+    - opt-in Ollama-style `/api/chat`, `/api/generate`, `/api/tags`, `/api/show` and `/api/embed`
+  - **Tools and outputs:** tool calls rescued from plain text, and structured outputs passed through per provider.
+  - **Routing header:** a response header naming the provider and model that answered.
+- **Done:** replay tests per surface with recorded fixtures.
+
+### P6-17 [ ] Embeddings and media
+
+- **Read:** 04-gateway (surfaces); 14-decisions (ADR-029, ADR-050).
+- **Make:**
+  - **Surfaces,** routed across free providers that serve them:
+    - `/v1/embeddings`
+    - `/v1/images/generations`
+    - `/v1/audio/speech` and `/v1/audio/transcriptions`
+    - `/v1/videos/generations`, with queued jobs turned into a finished file
+  - the free list covers media models
+  - Images, Audio, Video and Embeddings pages in the desktop app
+- **Done:** replay tests per surface, and desktop tests per page.
+
+### P6-18 [ ] Routing extras
+
+- **Read:** 04-gateway (routing, health).
+- **Make:**
+  - one entry per model served by several providers, failing over only within that model
+  - sticky sessions (a conversation stays on one model for 30 minutes)
+  - an optional handoff note when a conversation must switch models
+  - rate limits learned per key from provider headers
+  - monthly caps per key enforced
+- **Done:** router unit tests for each.
+
+### P6-19 [ ] Multi-model answer
+
+- **Read:** 04-gateway (profiles).
+- **Make:**
+  - a virtual model, named in the task, that sends a prompt to several free models at once, then has a judge model merge the drafts
+  - limits and timeouts
+- **Done:** tests with scripted models cover the merge, a slow panel member and a failed judge.
+
+### P6-20 [ ] Prompt compression and response cache
+
+- **Read:** 04-gateway.
+- **Make:**
+  - **Prompt compression (opt-in):** drops repeats, trims tool output, compacts JSON and drops stale context. If it fails, the request goes through unchanged.
+  - **Response cache (opt-in):** on the device.
+- **Done:** unit tests show the savings, the unchanged pass-through on failure, and cache hits.
+
+### P6-21 [ ] Web search
+
+- **Read:** 04-gateway (tools).
+- **Make:**
+  - a search tool for the playground and agents, through free search providers the user connects with keys like any provider
+  - a Search page
+- **Done:** replay tests.
+
+### P6-22 [ ] CLI and terminal dashboard
+
+- **Read:** 07-clients (CLI).
+- **Make:**
+  - CLI commands for everything above
+  - a full-screen terminal dashboard with Models, Keys, Usage and Logs, in the design system's colors
+- **Done:** CLI tests, and snapshot tests of the dashboard.
+
+### P6-23 [ ] VS Code on the new design
+
+- **Read:** 07-clients (VS Code).
+- **Make:** the panel on the design system, with providers and keys, models and modes, usage and analytics, the playground and agents.
+- **Done:** extension tests.
+
+### P6-24 [ ] MCP tools
+
+- **Read:** 14-decisions (ADR-027, ADR-030).
+- **Make:**
+  - **New read-only tools** in `codefree.*`: models (free, with scores), health, usage and routing.
+  - **Changes** to the mode or strategy, after the user approves.
+  - **An ask tool** that routes a prompt through the local gateway.
+- **Done:** MCP tests.
+
+### P6-25 [ ] Config file and settings export
+
+- **Read:** 07-clients (CLI); 14-decisions (ADR-042).
+- **Make:**
+  - **A config file** the CLI applies on start, for servers and CI: providers to expect, the mode, chains and preferences, with keys from environment variables.
+  - **Export and import** of the settings document as JSON, without keys.
+- **Done:** tests cover both.
+
+### P6-26 [ ] LAN access (review)
+
+- **Read:** 10-security (gateway); 04-gateway (server).
+- **Make:** opt-in serving of the gateway to other devices on the local network, with its own token and a Host allowlist. It's off by default and shown in the tray.
+- **Done:** gateway tests show it's off by default and that a LAN request without the token is refused.
+
+### P6-27 [ ] Capacity check
+
+- **Read:** 09-hosting (budget, headroom); 14-decisions (ADR-044).
+- **Make:**
+  - the budget test adds model syncs, refreshes and the fuller usage
+  - the headroom plan and doc/09 updated
+- **Done:** every simulated day stays within the budget, with 30% headroom at 10,000 daily users.
+
+### P6-28 [ ] Gate G
+
+- **Done:**
+  - Every Gate G check passes.
+  - The maintainer reviews P6-04, P6-05, P6-08 (CSP), P6-11 (key export) and P6-26.
+  - STATUS.md says Phase 6 is done.
