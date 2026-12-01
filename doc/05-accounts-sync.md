@@ -77,12 +77,15 @@ A read sends the version it has (`If-None-Match`); an unchanged document costs a
 
 **Failures:** a read that fails keeps the cached settings, and the next trigger tries again; there is no retry loop. On 401 the session is gone: sign in again. On 429, wait for `Retry-After`. On 412, read and re-apply (above).
 
-**Local mode** (no account, R4):
+**Signed out** (ADR-049, R4): every client needs an account.
 
-- The same settings document and keys, kept on the machine only (`apps/cli/src/settings-sync.ts`); keys sealed under the local master key (06-crypto.md). The CLI and gateway work as usual.
-- Signing out takes the account's settings and keys off the machine; it starts over in local mode, empty.
+- **CLI:** only `login`, help and version work; anything else stops with `auth_required` ("Not signed in. Run `codefree login` first."). `codefree bridge` also runs, as the desktop app's way to sign in, and answers every other request with a 401.
+- **Gateway:** it doesn't start (`codefree gateway` is a command like the rest), and a running one answers every request with a 401 until the CLI signs in again.
+- **Desktop app:** it shows only "Sign in with the CLI". **VS Code:** every command but sign-in and the log asks to sign in first.
+- A signed-in device keeps working offline with what it last synced, until its session ends.
+- Signing out takes the account's settings and keys off the machine.
 
-**Signing in after using local mode** (Phase 5; ADR-041, ADR-042):
+**The first sign-in on a machine an older version set up without an account** (ADR-041, ADR-042, ADR-049):
 
 1. The browser step, then the account's settings and keys come down. No passphrase, no question.
 2. What the account lacks is added, with its keys: a connection unless the account has one with the same provider, URL and label; a profile, alias or MCP server unless the account has one by that name. A same-named one stays as the account has it, unless `--prefer local` (checked before the browser step).

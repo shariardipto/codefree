@@ -12,7 +12,13 @@ import {
   MemoryHealthStore,
   type ResolverData,
 } from '@codefree/gateway-core';
-import { createGateway, type LocalControl, type TokenStore } from '@codefree/gateway-core/server';
+import {
+  createGateway,
+  errorResponse,
+  GatewayError,
+  type LocalControl,
+  type TokenStore,
+} from '@codefree/gateway-core/server';
 import { eq, like } from 'drizzle-orm';
 import { parseArgs } from './args.js';
 import { loadCliCatalog } from './catalog.js';
@@ -193,10 +199,16 @@ export async function createLocalGateway(
   // One upload at a time: requests that arrive meanwhile don't start another.
   let uploading: Promise<unknown> | undefined;
   const handler = async (request: Request): Promise<Response> => {
-    if (!MODEL_PATHS.test(new URL(request.url).pathname)) return inner(request);
+    // Signed out, the gateway answers nothing (ADR-049): sign in again, and it serves as before.
     const signedIn = Boolean(await sessionToken(services));
-    if (signedIn && now() - (await cachedSettings(db)).pulledAt > IN_USE_EVERY_MS) void refresh();
-    if (signedIn && options.uploadUsage && !uploading)
+    if (!signedIn)
+      return errorResponse(
+        'plain',
+        new GatewayError('authentication', 'Codefree is signed out. Run `codefree login`, then try again.'),
+      );
+    if (!MODEL_PATHS.test(new URL(request.url).pathname)) return inner(request);
+    if (now() - (await cachedSettings(db)).pulledAt > IN_USE_EVERY_MS) void refresh();
+    if (options.uploadUsage && !uploading)
       uploading = uploadUsageIfDue(ctx)
         .catch(() => undefined)
         .finally(() => {
@@ -207,7 +219,7 @@ export async function createLocalGateway(
     const res = await inner(request);
     // An unknown model or profile, or a key the provider refused: maybe another device just changed it.
     const stale = res.status === 404 || (res.status >= 400 && keyRejected);
-    if (!stale || !signedIn || now() - lastOnDemand < ON_DEMAND_EVERY_MS) return res;
+    if (!stale || now() - lastOnDemand < ON_DEMAND_EVERY_MS) return res;
     lastOnDemand = now();
     return (await refresh()) ? inner(again) : res;
   };

@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import type { AgentEvent } from '@codefree/agent';
 import { agentEngineContract, type Script, scriptedModel } from '@codefree/agent/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type ApiServer, signInCli, startApiServer } from '../../web/test/api-server.js';
 import { AgentController, type AgentState, type Serve, startServe } from '../src/index.js';
 
 const GATE_C = fileURLToPath(new URL('../../../e2e/gate-c/', import.meta.url));
@@ -24,7 +25,8 @@ const BUN = ['-y', 'bun@1.4.5', 'src/main.ts'];
 
 const home = mkdtempSync(join(tmpdir(), 'codefree-vscode-home-'));
 const repo = mkdtempSync(join(tmpdir(), 'codefree-vscode-repo-'));
-const env = { ...process.env, CODEFREE_HOME: home, CI: 'true' };
+const env: Record<string, string | undefined> = { ...process.env, CODEFREE_HOME: home, CI: 'true' };
+let api: ApiServer;
 /** The model behind the local provider: the Gate C fixture, then each C3 case's turns. */
 let model = scriptedModel(script);
 let provider: Server;
@@ -59,6 +61,9 @@ ${out}`,
 const testsPass = () => spawnSync(process.execPath, ['--test'], { cwd: repo, encoding: 'utf8' }).status === 0;
 
 beforeAll(async () => {
+  // Every client needs an account (ADR-049): the CLI signs in to a real API on this computer first.
+  api = await startApiServer();
+  await signInCli(api, env, 'vscode-gate-c');
   // The scripted model, as an OpenAI-compatible server on loopback.
   provider = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
@@ -94,6 +99,7 @@ beforeAll(async () => {
 }, 240_000);
 
 afterAll(async () => {
+  api?.close();
   await serve?.stop();
   provider?.close();
   // Windows may hold the CLI's files for a moment after it exits.

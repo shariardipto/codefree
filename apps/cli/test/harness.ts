@@ -21,7 +21,7 @@ import { DISCOVERY_URL } from '@codefree/shared';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-import { MemoryIo, MemorySecretStore, runCli, type Services } from '../src/index.js';
+import { ExitCode, MemoryIo, MemorySecretStore, runCli, type Services } from '../src/index.js';
 
 export const API = 'http://api.test';
 export const GROQ_KEY = 'gsk_test_key_abcdefghijklmnop';
@@ -246,6 +246,7 @@ export function createWorld() {
   }
 
   let browsers = 0;
+  let autoAccounts = 0;
   function device(
     options: {
       answers?: string[];
@@ -257,8 +258,14 @@ export function createWorld() {
       gateway?: (request: Request) => Promise<Response>;
       /** Answers Groq's chat completions instead of the echo fixture: a scripted model, for the agent. */
       model?: typeof globalThis.fetch;
+      /**
+       * Every client needs an account (ADR-049): a device without a webToken signs in to a new account before its
+       * first command, unless this is false. A test that passes a webToken signs in itself.
+       */
+      signedIn?: boolean;
     } = {},
   ) {
+    let webToken = options.webToken;
     const io = new MemoryIo(options.answers ?? [], options.stdin ?? '', options.interactive ?? true);
     const browserIp = `203.0.113.${++browsers}`;
     const sqlite = new Database(':memory:');
@@ -292,7 +299,7 @@ export function createWorld() {
       clock: {
         now: () => time,
         sleep: async (ms) => {
-          if (options.webToken) await approve(io, options.webToken, browserIp);
+          if (webToken) await approve(io, webToken, browserIp);
           time += ms;
         },
       },
@@ -310,7 +317,24 @@ export function createWorld() {
       },
       catalogKeys: [catalogKey.publicKey],
     };
-    const run = (...argv: string[]) => runCli(argv, services);
+    const SELF_SIGNING = new Set(['login', 'logout', 'help', 'version']);
+    const run = async (...argv: string[]) => {
+      if (
+        options.signedIn !== false &&
+        !options.webToken &&
+        !SELF_SIGNING.has(argv[0] ?? '') &&
+        !argv.includes('--help') &&
+        !(await services.secrets.get('session'))
+      ) {
+        const n = ++autoAccounts;
+        webToken = await seedAccount(`u-auto-${n}`, `auto${n}@example.com`);
+        const stdin = io.stdin;
+        const code = await runCli(['login', '--name', `test-${n}`, '--json'], services);
+        io.stdin = stdin;
+        if (code !== ExitCode.ok) throw new Error(`test sign-in failed: ${io.stdout.at(-1)}`);
+      }
+      return runCli(argv, services);
+    };
     return { io, db, services, run, home, launched, executed };
   }
 

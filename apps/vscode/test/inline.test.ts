@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type ApiServer, signInCli, startApiServer } from '../../web/test/api-server.js';
 import {
   AFTER_CHARS,
   BEFORE_CHARS,
@@ -96,7 +97,8 @@ const CLI_DIR = fileURLToPath(new URL('../../cli/', import.meta.url));
 const NPX = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 const BUN = ['-y', 'bun@1.4.5', 'src/main.ts'];
 const home = mkdtempSync(join(tmpdir(), 'codefree-inline-home-'));
-const env = { ...process.env, CODEFREE_HOME: home, CI: 'true' };
+const env: Record<string, string | undefined> = { ...process.env, CODEFREE_HOME: home, CI: 'true' };
+let api: ApiServer;
 const asked: Array<{ path: string; body: Record<string, unknown> }> = [];
 let model: Server;
 let serve: Serve;
@@ -115,6 +117,9 @@ async function codefree(args: string[]) {
 }
 
 beforeAll(async () => {
+  // Every client needs an account (ADR-049): the CLI signs in to a real API on this computer first.
+  api = await startApiServer();
+  await signInCli(api, env, 'vscode-inline');
   // A local server that fills in the middle on /v1/completions (the `suffix` style).
   model = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
@@ -149,6 +154,7 @@ beforeAll(async () => {
 }, 240_000);
 
 afterAll(async () => {
+  api?.close();
   await serve?.stop();
   model?.close();
   rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

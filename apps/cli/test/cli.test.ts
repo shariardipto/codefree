@@ -11,6 +11,29 @@ const world = createWorld();
 afterAll(() => world.close());
 
 describe('codefree CLI', () => {
+  it('signed out, only sign-in, help and version work, and a running gateway answers nothing (ADR-049)', async () => {
+    const d = world.device({ interactive: false, signedIn: false });
+    expect(await d.run('help')).toBe(ExitCode.ok);
+    expect(await d.run('version')).toBe(ExitCode.ok);
+    for (const argv of [
+      ['providers', 'list'],
+      ['models'],
+      ['gateway'],
+      ['setup', 'generic'],
+      ['usage'],
+      ['whoami'],
+    ]) {
+      expect(await d.run(...argv, '--json')).toBe(ExitCode.authRequired);
+      expect(d.io.json()).toMatchObject({ error: { code: 'auth_required' } });
+    }
+    const gateway = await createLocalGateway(d.services);
+    const res = await gateway.handler(
+      new Request('http://127.0.0.1:4141/v1/models', { headers: { host: '127.0.0.1:4141' } }),
+    );
+    expect(res.status).toBe(401);
+    gateway.close();
+  });
+
   it('two machines: sign in, add a key, pick a model, chat, and the second machine uses the same key', async () => {
     const webToken = await world.seedAccount('u1', 'ada@example.com');
 

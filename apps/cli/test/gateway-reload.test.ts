@@ -22,6 +22,8 @@ async function withGateway(options: { webToken?: string; answers?: string[] } = 
     stdin: `${GROQ_KEY}\n`,
     gateway: (request) => (gateway as LocalGateway).handler(request),
   });
+  // Signed in first (ADR-049): a test with a web token signs in itself.
+  if (!options.webToken) await d.run('whoami');
   gateway = await createLocalGateway(d.services);
   const status = async () => {
     const admin = await gatewayAdminToken(d.services);

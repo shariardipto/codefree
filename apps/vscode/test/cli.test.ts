@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import type { AgentEvent } from '@codefree/agent';
 import { downloadUrl } from '@codefree/cli/release';
 import { afterAll, describe, expect, it } from 'vitest';
+import { signInCli, startApiServer } from '../../web/test/api-server.js';
 import { cliTarget, downloadCli, downloadedCli, findCli, startServe } from '../src/index.js';
 
 const dirs: string[] = [];
@@ -113,10 +114,13 @@ describe('codefree serve --stdio', () => {
     writeFileSync(join(repo, 'README.md'), 'hello\n');
     // The CLI from source, on Bun, as `pnpm --filter @codefree/cli start` runs it; its own home folder.
     const cliDir = fileURLToPath(new URL('../../cli/', import.meta.url));
+    const env: Record<string, string | undefined> = { ...process.env, CODEFREE_HOME: home, CI: 'true' };
+    const api = await startApiServer();
+    await signInCli(api, env, 'vscode-serve'); // every client needs an account (ADR-049)
     const serve = startServe(process.platform === 'win32' ? 'npx.cmd' : 'npx', {
       args: ['-y', 'bun@1.4.5', 'src/main.ts'],
       cwd: cliDir,
-      env: { ...process.env, CODEFREE_HOME: home, CI: 'true' },
+      env: env as NodeJS.ProcessEnv,
     });
     try {
       const session = await serve.engine.createSession({
@@ -139,6 +143,7 @@ describe('codefree serve --stdio', () => {
       expect((await serve.engine.getSession(session.id))?.info.state).toBe('done');
     } finally {
       await serve.stop();
+      api.close();
     }
     expect(await serve.exited, serve.stderr()).toBe(0);
   }, 180_000);

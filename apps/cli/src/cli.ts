@@ -4,12 +4,12 @@ import { has, parseArgs } from './args.js';
 import { login, logout, whoami } from './commands/account.js';
 import { acp, code, run, serve } from './commands/agent.js';
 import { bridge } from './commands/bridge.js';
-import type { Ctx } from './commands/common.js';
+import { type Ctx, sessionToken } from './commands/common.js';
 import { catalogCommand, models, profiles, providers, sync, tokens, usage } from './commands/data.js';
 import { mcp } from './commands/mcp.js';
 import { registry } from './commands/registry.js';
 import { chat, doctor, gateway } from './commands/run.js';
-import { CliError, ExitCode } from './errors.js';
+import { CliError, ExitCode, signInRequired } from './errors.js';
 import type { Services } from './services.js';
 import { pullSettings } from './settings-sync.js';
 import { autostart, launch, setup } from './setup/commands.js';
@@ -42,6 +42,12 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
 Without an account, keys stay on this machine (local mode). Every command takes --json and --server <url>. Exit codes: 0 ok, 1 error, 2 usage, 3 sign-in needed,
 4 quota or sync paused. Set CI=true to never prompt.`;
 
+/**
+ * Signed out, only sign-in, help and version work (ADR-049, R4). The bridge is the desktop app's way to sign in, and
+ * it answers every other request signed out with a 401 itself.
+ */
+const OPEN_COMMANDS = new Set(['login', 'version', 'bridge']);
+
 /** Returns the process exit code: an ExitCode, or the launched tool's own code for `launch`. */
 const READS_SETTINGS = new Set(['providers', 'models', 'profiles', 'mcp', 'setup', 'launch', 'chat']);
 
@@ -55,6 +61,7 @@ export async function runCli(argv: readonly string[], services: Services): Promi
       services.io.out(HELP);
       return ExitCode.ok;
     }
+    if (!OPEN_COMMANDS.has(command) && !(await sessionToken(services))) throw signInRequired();
     // Commands that show or use the settings read them first, at most every 10 minutes (ADR-042); offline, they
     // use what this machine has. Agents and the gateway's own commands don't: the gateway reads on demand.
     if (READS_SETTINGS.has(command)) {

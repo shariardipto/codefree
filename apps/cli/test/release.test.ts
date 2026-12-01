@@ -145,9 +145,14 @@ describe("this machine's binary", () => {
     const home = join(work, 'home');
     const env = { ...process.env, CODEFREE_HOME: home, CODEFREE_SERVER: 'http://127.0.0.1:9', CI: 'true' };
     expect(execFileSync(binary, ['version'], { env, encoding: 'utf8' }).trim()).toBe(VERSION);
-    expect(
-      JSON.parse(execFileSync(binary, ['providers', 'list', '--json'], { env, encoding: 'utf8' })),
-    ).toEqual([]);
+    // Signed out, a command stops and asks to sign in (ADR-049); the database is created and migrated all the same.
+    let refused = '';
+    try {
+      execFileSync(binary, ['providers', 'list', '--json'], { env, encoding: 'utf8' });
+    } catch (error) {
+      refused = String((error as { stdout?: string }).stdout ?? '');
+    }
+    expect(JSON.parse(refused)).toMatchObject({ error: { code: 'auth_required' } });
   });
 
   const installer = process.platform === 'win32' ? 'install.ps1' : 'install.sh';

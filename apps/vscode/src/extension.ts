@@ -38,6 +38,15 @@ const ORIGINAL = 'codefree-original';
 
 let current: Serve | undefined;
 
+/** What works signed out (ADR-049): signing in, and the log. */
+const SIGNED_OUT_COMMANDS = new Set([
+  'codefree.signIn',
+  'codefree.enterCode',
+  'codefree.signOut',
+  'codefree.showLog',
+]);
+const SIGNED_OUT_MESSAGES = new Set<PanelMessage['type']>(['ready', 'signIn', 'enterCode', 'signOut']);
+
 export function activate(context: vscode.ExtensionContext): void {
   const version = String((context.extension.packageJSON as { version?: string }).version ?? '0.0.0');
   const log = vscode.window.createOutputChannel('Codefree', { log: true });
@@ -211,7 +220,16 @@ export function activate(context: vscode.ExtensionContext): void {
     await vscode.commands.executeCommand('vscode.diff', before, now, `${path} (before the agent ↔ now)`);
   }
 
+  /** Signed out, the editor offers only sign-in (ADR-049): anything else asks to sign in first. */
+  async function signedIn(): Promise<boolean> {
+    if (await connect.session()) return true;
+    const choice = await vscode.window.showInformationMessage('Sign in to Codefree first.', 'Sign in');
+    if (choice === 'Sign in') await signIn();
+    return false;
+  }
+
   async function onPanel(message: PanelMessage) {
+    if (!SIGNED_OUT_MESSAGES.has(message.type) && !(await signedIn())) return;
     switch (message.type) {
       case 'ready':
         await refreshAccount();
@@ -461,7 +479,10 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   for (const [id, run] of Object.entries(commands))
     context.subscriptions.push(
-      vscode.commands.registerCommand(id, (...args: never[]) => run(...args).catch(fail)),
+      vscode.commands.registerCommand(id, async (...args: never[]) => {
+        if (!SIGNED_OUT_COMMANDS.has(id) && !(await signedIn())) return;
+        return run(...args).catch(fail);
+      }),
     );
 
   context.subscriptions.push(

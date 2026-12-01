@@ -800,7 +800,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - **Paid-plan warning:** the gateway compares the limits a provider reports with its replies (rate-limit headers) with the free plan's. When they're higher, the key is marked "looks like a paid plan" on the device, the next settings write carries the mark, and every client shows the warning on that key. The key keeps working, and no request is added.
 - **Done:** gateway tests refuse a paid model by name, skip paid models in fallbacks, and mark a key whose reported limits are above the free plan's. Browser and CLI tests show no paid model, the two labels, the billing note and the paid-plan warning.
 
-### P6-04 [ ] Sign-in required everywhere
+### P6-04 [x] Sign-in required everywhere
 
 - **Read:** 05-accounts-sync; 07-clients; 14-decisions (ADR-049).
 - **Make:**

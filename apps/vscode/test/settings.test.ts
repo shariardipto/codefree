@@ -6,7 +6,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type ApiServer, signInCli, startApiServer } from '../../web/test/api-server.js';
 import {
   type CliCommand,
   CliCommandError,
@@ -18,15 +19,25 @@ import {
 } from '../src/index.js';
 
 const home = mkdtempSync(join(tmpdir(), 'codefree-vscode-settings-'));
-afterAll(() => rmSync(home, { recursive: true, force: true }));
+let api: ApiServer;
+afterAll(() => {
+  api?.close();
+  rmSync(home, { recursive: true, force: true });
+});
 
 const cli: CliCommand = {
   command: process.platform === 'win32' ? 'npx.cmd' : 'npx',
   args: ['-y', 'bun@1.4.5', 'src/main.ts'],
   cwd: fileURLToPath(new URL('../../cli/', import.meta.url)),
   // Local mode, and a server that answers nothing: no call leaves this computer.
-  env: { ...process.env, CODEFREE_HOME: home, CODEFREE_SERVER: 'http://127.0.0.1:9' },
+  env: { ...process.env, CODEFREE_HOME: home },
 };
+
+// Every client needs an account (ADR-049): the CLI signs in to a real API on this computer first.
+beforeAll(async () => {
+  api = await startApiServer();
+  await signInCli(api, cli.env as Record<string, string>, 'vscode-settings');
+}, 120_000);
 
 describe('providers, models and usage from the editor', () => {
   it('connects a provider with a key, picks its model, and shows usage, with no passphrase', async () => {

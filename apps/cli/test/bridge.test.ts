@@ -29,6 +29,7 @@ function open(device: ReturnType<typeof world.device>) {
 describe('codefree bridge --stdio', () => {
   it('gives the desktop app one gateway token at a time, for the gateway only, with no server call', async () => {
     const d = world.device({ interactive: false });
+    expect(await d.run('whoami')).toBe(0); // signed in first: that one talks to the server
     const sent: string[] = [];
     const fetchFn = d.services.fetch;
     d.services.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
@@ -78,7 +79,7 @@ describe('codefree bridge --stdio', () => {
   });
 
   it('answers signed out without asking the server', async () => {
-    const d = world.device({ interactive: false });
+    const d = world.device({ interactive: false, signedIn: false });
     const sent: string[] = [];
     const fetchFn = d.services.fetch;
     d.services.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
