@@ -36,6 +36,15 @@
 | devices | List devices (everyone). Revoke, approve CLI codes and IDE connect (web only) | Web. CLI and IDE are read-only |
 | sync | Pull, push, live socket, read and replace the vault | All |
 
+## Settings document (Phase 5; ADR-042; `packages/sync/src/settings.ts`)
+
+Phase 5 replaces item sync (below) with one JSON document per user. It holds no secret: provider keys and MCP env values are in the encrypted key store (ADR-041), and the document only names them.
+
+- **Holds:** `connections` (id, provider, label, base URL when it isn't the registry's, `local`, `enabled`, the chosen `model`, the `models` turned on or none for all, the key's last four characters), `profiles`, `aliases`, `mcp_servers` (command, arguments, env names) and `preferences` (small values by name). Model facts come from the catalog on each device, so the document never lists a provider's whole catalog.
+- **Size:** 8 KB at most as JSON (ADR-044), with the reason when a change would pass it. Up to 50 connections, 50 profiles, 100 aliases and 30 MCP servers.
+- **Changes are data** (`SettingsChange`: connect, disconnect, enable, pick a model, set the models, set the key hint, put or remove a profile, alias or MCP server, set a preference), applied by a pure `applyChange`. Disconnecting removes the connection's entries from profiles.
+- **Writes** carry the version the client read. On a conflict, `updateSettings` reads again and re-applies the same changes, up to three times.
+
 ## Sync
 
 **Synced, as encrypted items:**

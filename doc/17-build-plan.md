@@ -653,7 +653,7 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
 - **Make:** `e2e/gate-f` with one `it.todo` per Gate F check, each naming its task; `pnpm gate:f`.
 - **Done:** `pnpm gate:f` runs, and every check is still a todo.
 
-### P5-02 [ ] The settings document
+### P5-02 [x] The settings document
 
 - **Read:** 14-decisions (ADR-041, ADR-042); 08-data-api.
 - **Make:**
