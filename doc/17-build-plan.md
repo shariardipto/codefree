@@ -781,13 +781,14 @@ Every free model on every client, with a full local control center (ADR-045 to A
 - **Make:**
   - the free list's schema in `packages/catalog`, with one rule per provider:
     - which models are free: the whole free plan, a zero price in the provider's own list, or named models (ids or patterns), plus excluded ids
+    - how they stay free: a **free model** (never billed) or a **free plan** (billed once billing is on)
     - each model's size class (frontier, large, medium or small)
     - the published limits (requests and tokens per minute and per day, and tokens per month)
     - whether the provider needs a key, its billing note, the source page and the date it was checked
   - the first list, written from each provider's own pages, starting with the maintainer's provider checklist
   - the catalog build marks every model free or not, with its size class, and keeps paid models (hidden)
   - the nightly probe checks each free model still answers within its free plan
-- **Done:** catalog tests cover each rule, show that a model priced above zero is never free and that a rule without a source is refused, and check the signed output.
+- **Done:** catalog tests cover each rule and both kinds, show that a model priced above zero is never free and that a rule without a source is refused, and check the signed output.
 
 ### P6-03 [ ] Free models only
 
@@ -795,8 +796,9 @@ Every free model on every client, with a full local control center (ADR-045 to A
 - **Make:**
   - **Gateway:** routes only to free models. A request that names a paid model gets a 403 with the reason, and profiles and fallbacks skip paid models. A quota error waits or moves to another free model, never to a paid one.
   - **"Needs a paid plan" answers:** a provider's answer that a model needs a paid plan marks that model not free on the device, and the device's next settings write carries the mark.
-  - **Clients:** every client shows free models only, with paid ones kept in the data. The Models page's Free and Paid sections go. Providers with no free model aren't offered. Keyless providers connect in one click. The billing note shows at connect.
-- **Done:** gateway tests refuse a paid model by name and skip paid models in fallbacks. Browser and CLI tests show no paid model and show the billing note.
+  - **Clients:** every client shows free models only, with paid ones kept in the data. The Models page's Free and Paid sections go. Providers with no free model aren't offered. Keyless providers connect in one click. Each free model shows **Free model** or **Free plan**, and the billing note shows at connect and on free-plan models only.
+  - **Paid-plan warning:** the gateway compares the limits a provider reports with its replies (rate-limit headers) with the free plan's. When they're higher, the key is marked "looks like a paid plan" on the device, the next settings write carries the mark, and every client shows the warning on that key. The key keeps working, and no request is added.
+- **Done:** gateway tests refuse a paid model by name, skip paid models in fallbacks, and mark a key whose reported limits are above the free plan's. Browser and CLI tests show no paid model, the two labels, the billing note and the paid-plan warning.
 
 ### P6-04 [ ] Sign-in required everywhere (review)
 

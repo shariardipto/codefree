@@ -136,7 +136,7 @@ Sign in, connect a provider, and every free model it offers is ready on every cl
 
 **Gate G**
 
-1. Connecting a provider from any client shows its free models on every client after one sync, and no paid model appears anywhere. The gateway refuses a paid model, even by name, and never falls back to one.
+1. Connecting a provider from any client shows its free models on every client after one sync, and no paid model appears anywhere. Each free model says whether it's a free model or a free plan, and a key whose reported limits are above the free plan's shows a warning. The gateway refuses a paid model, even by name, and never falls back to one.
 2. Auto is the default and orders models by size class, then by score. In Manual, the gateway follows the user's on/off choices and order, and the mode and order sync between clients.
 3. Signed out, no client does anything but sign in, help and version.
 4. The website, the desktop app, the CLI and VS Code can each connect providers and keys, see and order free models, and show usage with success rate and latency. Their Models pages list every free model of each connected provider with its availability for the user's key and its health: live on the desktop app, CLI and VS Code, and from the devices' last daily totals on the website.

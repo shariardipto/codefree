@@ -6,7 +6,7 @@ import { describe, it } from 'vitest';
 
 describe('Gate G', () => {
   it.todo(
-    'G1 a provider connected from any client shows its free models on every client after one sync, no paid model appears anywhere, and the gateway refuses a paid model, even by name, and never falls back to one (P6-02, P6-03, P6-05)',
+    'G1 a provider connected from any client shows its free models on every client after one sync, no paid model appears anywhere, each free model says whether it is a free model or a free plan, a key whose reported limits are above the free plan limits shows a warning, and the gateway refuses a paid model, even by name, and never falls back to one (P6-02, P6-03, P6-05)',
   );
   it.todo(
     'G2 Auto is the default and orders models by size class, then by score; in Manual the gateway follows the on/off choices and order, and the mode and order sync between clients (P6-06)',
