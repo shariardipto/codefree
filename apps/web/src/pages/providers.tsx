@@ -18,8 +18,17 @@ import {
 } from '../lib/catalog.js';
 import { problemText } from '../lib/settings.js';
 
+/**
+ * The signed catalog. A good one stays for an hour (the loader itself refreshes it at most daily); a missing one is
+ * asked for again on the next page or when the window regains focus, so a catalog published meanwhile shows up.
+ */
 export function useCatalog() {
-  return useQuery({ queryKey: ['catalog'], queryFn: fetchCatalog, staleTime: 60 * 60 * 1000 });
+  return useQuery({
+    queryKey: ['catalog'],
+    queryFn: fetchCatalog,
+    staleTime: (query) => (query.state.data?.catalog ? 60 * 60 * 1000 : 0),
+    refetchOnWindowFocus: (query) => !query.state.data?.catalog,
+  });
 }
 
 /** One of your connections. */
@@ -257,7 +266,9 @@ export function ProvidersPage() {
   const catalog = useCatalog();
   const [query, setQuery] = useState('');
   const [onlyFree, setOnlyFree] = useState(false);
-  const [connecting, setConnecting] = useState<CatalogProvider | 'custom' | null>(null);
+  // The provider being connected, by id: the form follows the current list, so a catalog that arrives meanwhile
+  // brings its models (and no model field).
+  const [connecting, setConnecting] = useState<string | null>(null);
   // While no signed catalog is there (or it can't be read), the registry's providers built into the app stand in.
   const { providers, builtIn } = offeredProviders(catalog.data?.catalog);
   const shown = useMemo(
@@ -270,6 +281,8 @@ export function ProvidersPage() {
       }).slice(0, 60),
     [providers, query, onlyFree],
   );
+  const connectingProvider =
+    connecting && connecting !== 'custom' ? providers.find((p) => p.id === connecting) : undefined;
   const connections = settings.data?.settings.connections ?? [];
   const hints = new Map(settings.data?.keys.map((k) => [k.ref, k.hint]));
 
@@ -296,7 +309,8 @@ export function ProvidersPage() {
       </Panel>
       {connecting ? (
         <ConnectForm
-          {...(connecting === 'custom' ? {} : { provider: connecting })}
+          key={connecting}
+          {...(connectingProvider ? { provider: connectingProvider } : {})}
           onDone={() => setConnecting(null)}
         />
       ) : (
@@ -329,7 +343,7 @@ export function ProvidersPage() {
                     <span className="ml-2 text-sm text-emerald-700 dark:text-emerald-400">free tier</span>
                   )}
                 </span>
-                <Button variant="secondary" onClick={() => setConnecting(p)}>
+                <Button variant="secondary" onClick={() => setConnecting(p.id)}>
                   Connect
                 </Button>
               </li>

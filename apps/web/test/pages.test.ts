@@ -327,7 +327,20 @@ describe('the dashboard', () => {
     await page.getByText('Key …6789').waitFor();
     await nav('Models');
     await page.getByText('mistral-small-latest').first().waitFor();
+    // The catalog is published meanwhile: the next page asks again, and the built-in list gives way to it.
     await context.unroute('**/catalog/v1/catalog.json*');
+    await nav('Providers');
+    await page.getByText("The model lists aren't available yet").waitFor({ state: 'detached' });
+    await page.getByLabel('Search providers').fill('groq');
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: 'Groq' })
+      .getByRole('button', { name: 'Connect', exact: true })
+      .click();
+    await heading('Connect Groq').waitFor();
+    // Its models come from the catalog: there's no model field to fill in.
+    expect(await page.getByLabel('Models').count()).toBe(0);
+    await page.getByRole('button', { name: 'Cancel' }).click();
   });
 
   it('deletes the account, and its settings and keys with it', async () => {
