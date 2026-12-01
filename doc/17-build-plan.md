@@ -861,7 +861,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - a gallery page for the tests
 - **Done:** browser tests render every component in both modes with axe, and no external font or style host is used.
 
-### P6-09 [ ] Website on the new design
+### P6-09 [x] Website on the new design
 
 - **Read:** 07-clients (web app); 14-decisions (ADR-040, ADR-052).
 - **Make:**

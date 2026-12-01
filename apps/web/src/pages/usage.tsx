@@ -2,6 +2,7 @@
 // Usage (doc/07-clients.md, dashboard; ADR-043): the tokens and requests your devices sent, by day and by model, as
 // each device uploads its totals once a day; and what's left where a provider says (a balance on your key), or the
 // free-tier allowance the catalog lists. Nothing per request leaves your devices.
+import { BarChart, Table } from '@codefree/ui';
 import { useState } from 'react';
 import { useSettings, useUsage } from '../app/state.js';
 import { Notice, Page, Panel } from '../components/ui.js';
@@ -9,6 +10,10 @@ import { problemText } from '../lib/settings.js';
 import { useCatalog } from './providers.js';
 
 const number = (n: number) => n.toLocaleString('en');
+/** The share of requests that succeeded. */
+const percent = (ok: number, failed: number) =>
+  ok + failed === 0 ? '—' : `${Math.round((ok / (ok + failed)) * 100)}%`;
+const ms = (value: number | undefined) => (value === undefined ? '—' : `${number(value)} ms`);
 
 export function UsagePage() {
   const [days, setDays] = useState(30);
@@ -88,54 +93,85 @@ export function UsagePage() {
           Providers not listed here don't say what's left on a key.
         </p>
       </Panel>
-      {data && data.by_model.length > 0 && (
-        <Panel title="By model">
-          <table className="text-sm">
-            <thead>
-              <tr>
-                <th className="pr-4 text-left">Model</th>
-                <th className="pr-4 text-right">Requests</th>
-                <th className="pr-4 text-right">Tokens in</th>
-                <th className="text-right">Tokens out</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.by_model.map((m) => (
-                <tr key={`${m.provider}/${m.model}`}>
-                  <td className="pr-4">
-                    {m.provider}/{m.model}
-                  </td>
-                  <td className="pr-4 text-right">{number(m.requests)}</td>
-                  <td className="pr-4 text-right">{number(m.input_tokens)}</td>
-                  <td className="text-right">{number(m.output_tokens)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {data && data.days.length > 0 && (
+        <Panel title="Requests per day">
+          <BarChart
+            title="Requests per day"
+            points={data.days.map((d) => ({ label: d.day.slice(5), value: d.requests }))}
+          />
         </Panel>
       )}
-      {data && data.days.length > 0 && (
-        <Panel title="By day">
-          <table className="text-sm">
-            <thead>
-              <tr>
-                <th className="pr-4 text-left">Day</th>
-                <th className="pr-4 text-right">Requests</th>
-                <th className="pr-4 text-right">Tokens in</th>
-                <th className="text-right">Tokens out</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.days.map((d) => (
-                <tr key={d.day}>
-                  <td className="pr-4">{d.day}</td>
-                  <td className="pr-4 text-right">{number(d.requests)}</td>
-                  <td className="pr-4 text-right">{number(d.input_tokens)}</td>
-                  <td className="text-right">{number(d.output_tokens)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {data && data.by_model.length > 0 && (
+        <Panel title="By model">
+          <Table
+            caption="Each model's requests, success rate and speed, as your devices measured them"
+            rows={data.by_model}
+            rowKey={(m) => `${m.provider}/${m.model}`}
+            initialSort={{ key: 'requests', direction: 'descending' }}
+            columns={[
+              {
+                key: 'model',
+                label: 'Model',
+                render: (m) => `${m.provider}/${m.model}`,
+                sort: (m) => m.model,
+              },
+              {
+                key: 'requests',
+                label: 'Requests',
+                render: (m) => number(m.requests),
+                sort: (m) => m.requests,
+              },
+              {
+                key: 'success',
+                label: 'Success rate',
+                render: (m) => percent(m.requests, m.failures ?? 0),
+                sort: (m) => m.requests / Math.max(1, m.requests + (m.failures ?? 0)),
+              },
+              {
+                key: 'latency',
+                label: 'Latency',
+                render: (m) => ms(m.latency_ms),
+                sort: (m) => m.latency_ms ?? Number.MAX_SAFE_INTEGER,
+              },
+              {
+                key: 'ttft',
+                label: 'First token',
+                render: (m) => ms(m.ttft_ms),
+                sort: (m) => m.ttft_ms ?? Number.MAX_SAFE_INTEGER,
+              },
+              {
+                key: 'in',
+                label: 'Tokens in',
+                render: (m) => number(m.input_tokens),
+                sort: (m) => m.input_tokens,
+              },
+              {
+                key: 'out',
+                label: 'Tokens out',
+                render: (m) => number(m.output_tokens),
+                sort: (m) => m.output_tokens,
+              },
+            ]}
+          />
+        </Panel>
+      )}
+      {data?.by_tool && data.by_tool.length > 0 && (
+        <Panel title="By tool">
+          <Table
+            caption="Requests from each tool"
+            rows={data.by_tool}
+            rowKey={(t) => t.tool}
+            columns={[
+              { key: 'tool', label: 'Tool', render: (t) => t.tool, sort: (t) => t.tool },
+              {
+                key: 'requests',
+                label: 'Requests',
+                render: (t) => number(t.requests),
+                sort: (t) => t.requests,
+              },
+              { key: 'success', label: 'Success rate', render: (t) => percent(t.requests, t.failures) },
+            ]}
+          />
         </Panel>
       )}
     </Page>

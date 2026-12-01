@@ -21,6 +21,9 @@ const answers: string[] = [];
 
 beforeAll(async () => {
   world = await createWebWorld();
+  // These tests walk every page several times a minute, past the per-user burst limit, which the API's own suites
+  // test: here it's lifted.
+  world.deps.rateLimiter = { hit: async () => ({ allowed: true, remaining: 1, retryAfterSeconds: 0 }) };
   context = await world.browser.newContext();
   await routeGitHubAuthorize(context);
   await context.addInitScript(() => {
@@ -164,6 +167,38 @@ describe('the dashboard', () => {
     await page.getByText('Model in use: qwen-coder (codefree/coding)').waitFor();
   });
 
+  it('switches between Auto and Manual, and orders and turns off models in Manual (ADR-048)', async () => {
+    await nav('Models');
+    const mode = page.getByRole('group', { name: 'Model mode' });
+    await mode.getByRole('button', { name: 'Manual' }).click();
+    const order = page.getByRole('list', { name: 'Manual order' });
+    await order.getByRole('listitem').first().waitFor();
+    const before = await order.getByRole('switch').count();
+    expect(before).toBeGreaterThan(1);
+    await order.getByRole('switch').first().click();
+    await page
+      .getByRole('button', { name: /^Move .* down$/ })
+      .first()
+      .click();
+    await expectAccessible('models, manual');
+    let doc = JSON.parse((await settingsRow())?.document ?? '{}') as {
+      routing?: { mode: string; manual: Array<{ on: boolean }> };
+      profiles: Array<{ name: string }>;
+    };
+    await expect
+      .poll(async () => {
+        doc = JSON.parse((await settingsRow())?.document ?? '{}');
+        return doc.routing?.manual.filter((e) => !e.on).length;
+      })
+      .toBe(1);
+    expect(doc.routing?.mode).toBe('manual');
+    expect(doc.profiles.some((p) => p.name === 'coding')).toBe(false); // the mode now picks for codefree/coding
+    await mode.getByRole('button', { name: 'Auto' }).click();
+    await expect
+      .poll(async () => (JSON.parse((await settingsRow())?.document ?? '{}') as typeof doc).routing?.mode)
+      .toBe('auto');
+  });
+
   it('shows usage: what devices uploaded, and what a provider says is left', async () => {
     const [user] = await world.deps.db.select().from(serverSchema.user);
     const today = new Date().toISOString().slice(0, 10);
@@ -258,6 +293,32 @@ describe('the dashboard', () => {
       }),
     );
     expect(((await exchange.json()) as { token?: string }).token).toBeTruthy();
+  });
+
+  it('passes the accessibility checks on every page in dark mode too', async () => {
+    const dark = await world.browser.newContext({
+      colorScheme: 'dark',
+      storageState: await context.storageState(),
+    });
+    const view = await dark.newPage();
+    try {
+      // One page load, then in-app navigation, as a person moves around (a load per page would pass the burst limit).
+      await view.goto(`${world.origin}/dashboard`);
+      for (const [name, path] of Object.entries(PATHS)) {
+        await view.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true }).click();
+        await view.waitForURL(`**${path}`);
+        await view.getByRole('heading', { level: 1 }).first().waitFor();
+        const result = await new AxeBuilder({ page: view })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        const bad = result.violations
+          .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+          .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+        expect(bad, `${name} (dark)`).toEqual([]);
+      }
+    } finally {
+      await dark.close();
+    }
   });
 
   it('opens the Ctrl+K palette to jump to a page', async () => {

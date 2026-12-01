@@ -4,6 +4,7 @@
 // default profile's only model, so every app and tool picks it up (the simple flow: sign in, provider, key, model,
 // use).
 import type { Connection, Profile, SettingsChange } from '@codefree/sync';
+import { IconButton, Switch } from '@codefree/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useChange, useSettings } from '../app/state.js';
@@ -58,6 +59,17 @@ export function ModelsPage() {
       .then(() => queryClient.invalidateQueries({ queryKey: ['settings'] }))
       .catch(() => undefined);
   }, [stale, queryClient]);
+  const save = async (changes: SettingsChange[]) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await change(changes);
+    } catch (e) {
+      setError(problemText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const use = async (connection: Connection, model: string) => {
     const profile: Profile = {
       name: profileName,
@@ -81,8 +93,98 @@ export function ModelsPage() {
   };
   const connections = (doc?.connections ?? []).filter((c) => c.enabled);
 
+  // Auto and Manual (ADR-048): Auto uses every free model best first; Manual, the ones turned on, in this order.
+  const routing = doc?.routing ?? { mode: 'auto' as const, manual: [] };
+  const freeEverywhere = connections.flatMap((c) => {
+    const provider = providerOf(c);
+    const own = c.provider === 'custom' || c.local === true || provider?.local === true;
+    const ids = modelsOf(c);
+    const list = own ? ids.map((id) => ({ id })) : freeModels(provider, ids, c.paid_models ?? []);
+    return list.map((m) => ({ connection_id: c.id, model: m.id, label: `${c.label}: ${m.id}` }));
+  });
+  const labelOf = (e: { connection_id: string; model: string }) =>
+    freeEverywhere.find((f) => f.connection_id === e.connection_id && f.model === e.model)?.label ?? e.model;
+  const setMode = (mode: 'auto' | 'manual') => {
+    const changes: SettingsChange[] = [{ op: 'set_mode', mode }];
+    if (mode === 'manual' && routing.manual.length === 0)
+      changes.push({
+        op: 'set_manual',
+        entries: freeEverywhere
+          .slice(0, 60)
+          .map((f) => ({ connection_id: f.connection_id, model: f.model, on: true })),
+      });
+    // The default profile follows the mode: a pinned one of that name gives way.
+    if (doc?.profiles.some((p) => p.name === profileName))
+      changes.push({ op: 'remove_profile', name: profileName });
+    void save(changes);
+  };
+  const setManual = (entries: typeof routing.manual) => void save([{ op: 'set_manual', entries }]);
+  const move = (at: number, by: number) => {
+    const next = [...routing.manual];
+    const [entry] = next.splice(at, 1);
+    if (!entry) return;
+    next.splice(Math.max(0, Math.min(next.length, at + by)), 0, entry);
+    setManual(next);
+  };
+
   return (
     <Page title="Models">
+      <Panel title="Model mode">
+        <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
+          <legend className="sr-only">Model mode</legend>
+          <Button
+            variant={routing.mode === 'auto' ? 'primary' : 'secondary'}
+            aria-pressed={routing.mode === 'auto'}
+            disabled={busy}
+            onClick={() => setMode('auto')}
+          >
+            Auto
+          </Button>
+          <Button
+            variant={routing.mode === 'manual' ? 'primary' : 'secondary'}
+            aria-pressed={routing.mode === 'manual'}
+            disabled={busy}
+            onClick={() => setMode('manual')}
+          >
+            Manual
+          </Button>
+        </fieldset>
+        <p className="cf-hint">
+          {routing.mode === 'auto'
+            ? `Auto uses every free model of your providers, best first: the largest models, then the best scores. Tools set up for codefree/${profileName} use it.`
+            : 'Manual uses the models you turn on, in this order. The first one that answers is used.'}
+        </p>
+        {routing.mode === 'manual' && (
+          <ol className="cf-list" aria-label="Manual order">
+            {routing.manual.map((e, i) => (
+              <li key={`${e.connection_id}/${e.model}`} className="flex items-center justify-between gap-2">
+                <Switch
+                  label={labelOf(e)}
+                  checked={e.on}
+                  disabled={busy}
+                  onChange={(on) => setManual(routing.manual.map((x, j) => (j === i ? { ...x, on } : x)))}
+                />
+                <span className="flex gap-1">
+                  <IconButton
+                    label={`Move ${e.model} up`}
+                    disabled={busy || i === 0}
+                    onClick={() => move(i, -1)}
+                  >
+                    ↑
+                  </IconButton>
+                  <IconButton
+                    label={`Move ${e.model} down`}
+                    disabled={busy || i === routing.manual.length - 1}
+                    onClick={() => move(i, 1)}
+                  >
+                    ↓
+                  </IconButton>
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Panel>
       {inUse ? (
         <Notice>
           In use: <strong>{inUse.model}</strong>, as codefree/{profileName}. Tools you set up use it.

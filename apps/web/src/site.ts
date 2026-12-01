@@ -205,10 +205,11 @@ function clientPage(c: Client, o: SiteOptions): string {
 }
 
 const CSS = `/* SPDX-License-Identifier: Apache-2.0 */
-:root { color-scheme: light dark; --fg: #1a1a1a; --bg: #ffffff; --muted: #4d4d4d; --line: #d0d0d0; --link: #0b57d0; --code: #f2f2f2; --accent: #0b57d0; --on-accent: #ffffff; }
-@media (prefers-color-scheme: dark) { :root { --fg: #e8e8e8; --bg: #121212; --muted: #b8b8b8; --line: #3a3a3a; --link: #8ab4f8; --code: #1f1f1f; --accent: #8ab4f8; --on-accent: #10213f; } }
+/* The design system's tokens (ADR-052; packages/ui styles.css), for pages served as plain files. */
+:root { color-scheme: light dark; --fg: #1a1a19; --bg: #fbfbfa; --muted: #5e5e5a; --line: rgba(10, 10, 10, 0.14); --link: #1f5fd6; --code: #f3f3f1; --accent: #1f5fd6; --on-accent: #ffffff; }
+@media (prefers-color-scheme: dark) { :root { --fg: #ececea; --bg: #0e0e0f; --muted: #a3a3a0; --line: rgba(255, 255, 255, 0.12); --link: #8fb4fa; --code: #1e1e20; --accent: #6f9ff7; --on-accent: #0e0e0f; } }
 * { box-sizing: border-box; }
-body { margin: 0; font: 17px/1.6 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+body { margin: 0; font: 16px/1.6 "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
 a { color: var(--link); }
 a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 .skip { position: absolute; left: -9999px; }
@@ -230,7 +231,7 @@ a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 .cards a { font-weight: 600; }
 .cards p { margin: .4rem 0 0; color: var(--muted); }
 .points { padding-left: 1.25rem; }
-code { font-family: ui-monospace, monospace; background: var(--code); padding: 0 .25rem; border-radius: 3px; overflow-wrap: anywhere; }
+code { font-family: "JetBrains Mono", ui-monospace, monospace; background: var(--code); padding: 0 .25rem; border-radius: 3px; overflow-wrap: anywhere; }
 pre { background: var(--code); padding: .75rem; overflow-x: auto; border-radius: 6px; }
 pre code { padding: 0; }
 `;

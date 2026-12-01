@@ -97,14 +97,25 @@ export const problemText = (error: unknown) =>
 export interface UsageView {
   from: string;
   to: string;
-  days: Array<{ day: string; input_tokens: number; output_tokens: number; requests: number }>;
+  days: Array<{
+    day: string;
+    input_tokens: number;
+    output_tokens: number;
+    requests: number;
+    failures?: number;
+  }>;
   by_model: Array<{
     provider: string;
     model: string;
     input_tokens: number;
     output_tokens: number;
     requests: number;
+    /** ADR-051: failed requests, and averages over the successful ones in milliseconds. */
+    failures?: number;
+    latency_ms?: number;
+    ttft_ms?: number;
   }>;
+  by_tool?: Array<{ tool: string; requests: number; failures: number }>;
   balances: Array<{ provider: string; remaining: number; unit: string; checked: string }>;
 }
 

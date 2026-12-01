@@ -28,50 +28,40 @@ function OfflineBanner() {
   const { online } = useApp();
   if (online) return null;
   return (
-    <div
-      role="status"
-      data-testid="offline-banner"
-      className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
-    >
+    <div role="status" data-testid="offline-banner" className="cf-notice" data-tone="warning">
       You're offline. Changes need Codefree; try again when you're back.
     </div>
   );
 }
 
+/** The signed-in frame on the design system (ADR-052): a sidebar of pages, the page, and the Ctrl+K palette. */
 export function Shell({ children }: { children: ReactNode }) {
   const app = useApp();
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between gap-4 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <Link to="/" className="font-semibold">
+    <div className="cf cf-shell">
+      <nav aria-label="Main" className="cf-sidebar">
+        <Link to="/dashboard" className="cf-brand">
           Codefree
         </Link>
-        <nav aria-label="Main" className="flex flex-wrap gap-1 text-sm">
-          {navFor().map(([to, label]) => (
-            <Link
-              key={to}
-              to={to}
-              className="rounded-md px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              activeProps={{ 'aria-current': 'page', className: 'font-semibold underline' }}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <div className="flex items-center gap-2 text-sm">
-          <span className="hidden text-zinc-600 sm:inline dark:text-zinc-400">{app.boot?.account.email}</span>
+        {navFor().map(([to, label]) => (
+          <Link key={to} to={to} activeProps={{ 'aria-current': 'page' }}>
+            {label}
+          </Link>
+        ))}
+        <div className="cf-sidebar-foot">
+          <span className="cf-muted cf-email">{app.boot?.account.email}</span>
           <Button variant="ghost" onClick={() => void app.signOut()}>
             Sign out
           </Button>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/terms">Terms</Link>
         </div>
-      </header>
-      <OfflineBanner />
-      <Palette />
-      <main className="flex-1 px-4 pb-12">{children}</main>
-      <footer className="flex gap-4 px-4 py-4 text-sm text-zinc-600 dark:text-zinc-400">
-        <Link to="/privacy">Privacy</Link>
-        <Link to="/terms">Terms</Link>
-      </footer>
+      </nav>
+      <main className="cf-main">
+        <OfflineBanner />
+        <Palette />
+        {children}
+      </main>
     </div>
   );
 }

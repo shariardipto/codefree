@@ -12,6 +12,8 @@ export function storedTheme(): Theme {
 export function applyTheme(theme: Theme = storedTheme()): void {
   const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', dark);
+  // The design system's tokens follow these classes, or the system when neither is set.
+  document.documentElement.classList.toggle('light', !dark);
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
 }
 
