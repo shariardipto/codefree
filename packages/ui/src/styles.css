@@ -1,0 +1,464 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * Codefree's design system (ADR-052): tokens for light and dark, the bundled fonts, and every component's style.
+ * Plain CSS with `cf-` classes, so the website, the desktop app, the VS Code panel and the gallery share it. Fonts are
+ * served from the page's own origin (font-src 'self'); no style or font host outside it.
+ */
+@font-face {
+  font-family: "Inter";
+  src: url("../fonts/inter-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --cf-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --cf-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+  --cf-text-xs: 0.75rem;
+  --cf-text-sm: 0.8125rem;
+  --cf-text-md: 0.875rem;
+  --cf-text-lg: 1rem;
+  --cf-text-xl: 1.25rem;
+  --cf-space-1: 0.25rem;
+  --cf-space-2: 0.5rem;
+  --cf-space-3: 0.75rem;
+  --cf-space-4: 1rem;
+  --cf-space-6: 1.5rem;
+  --cf-radius-sm: 4px;
+  --cf-radius: 6px;
+  --cf-radius-lg: 10px;
+  --cf-motion: 120ms ease-out;
+
+  /* Light */
+  --cf-bg: #fbfbfa;
+  --cf-surface: #ffffff;
+  --cf-surface-2: #f3f3f1;
+  --cf-border: rgba(10, 10, 10, 0.1);
+  --cf-border-strong: rgba(10, 10, 10, 0.2);
+  --cf-text: #1a1a19;
+  --cf-text-muted: #5e5e5a;
+  --cf-accent: #1f5fd6;
+  --cf-accent-text: #ffffff;
+  --cf-good: #137a3a;
+  --cf-warn: #8a5a00;
+  --cf-bad: #b3261e;
+  --cf-focus: #1f5fd6;
+  --cf-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.08);
+  color-scheme: light;
+}
+
+/* Dark: the system's choice, unless the page sets .light or .dark itself. */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --cf-bg: #0e0e0f;
+    --cf-surface: #161617;
+    --cf-surface-2: #1e1e20;
+    --cf-border: rgba(255, 255, 255, 0.09);
+    --cf-border-strong: rgba(255, 255, 255, 0.18);
+    --cf-text: #ececea;
+    --cf-text-muted: #a3a3a0;
+    --cf-accent: #6f9ff7;
+    --cf-accent-text: #0e0e0f;
+    --cf-good: #4cc27a;
+    --cf-warn: #e0b24f;
+    --cf-bad: #f07a72;
+    --cf-focus: #8fb4fa;
+    --cf-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+:root.dark {
+  --cf-bg: #0e0e0f;
+  --cf-surface: #161617;
+  --cf-surface-2: #1e1e20;
+  --cf-border: rgba(255, 255, 255, 0.09);
+  --cf-border-strong: rgba(255, 255, 255, 0.18);
+  --cf-text: #ececea;
+  --cf-text-muted: #a3a3a0;
+  --cf-accent: #6f9ff7;
+  --cf-accent-text: #0e0e0f;
+  --cf-good: #4cc27a;
+  --cf-warn: #e0b24f;
+  --cf-bad: #f07a72;
+  --cf-focus: #8fb4fa;
+  --cf-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+.cf {
+  font-family: var(--cf-font);
+  font-size: var(--cf-text-md);
+  color: var(--cf-text);
+  background: var(--cf-bg);
+  line-height: 1.5;
+}
+.cf code,
+.cf-mono {
+  font-family: var(--cf-mono);
+  font-size: 0.92em;
+}
+.cf-muted {
+  color: var(--cf-text-muted);
+}
+.cf :focus-visible {
+  outline: 2px solid var(--cf-focus);
+  outline-offset: 2px;
+}
+
+/* App shell: sidebar, header, main */
+.cf-shell {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: 100vh;
+}
+.cf-sidebar {
+  border-right: 1px solid var(--cf-border);
+  padding: var(--cf-space-4) var(--cf-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cf-space-1);
+}
+.cf-sidebar a {
+  display: block;
+  padding: var(--cf-space-1) var(--cf-space-2);
+  border-radius: var(--cf-radius-sm);
+  color: var(--cf-text-muted);
+  text-decoration: none;
+}
+.cf-sidebar a:hover,
+.cf-sidebar a[aria-current="page"] {
+  background: var(--cf-surface-2);
+  color: var(--cf-text);
+}
+.cf-main {
+  padding: var(--cf-space-6);
+  min-width: 0;
+}
+.cf-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--cf-space-4);
+  margin-bottom: var(--cf-space-4);
+}
+.cf-page-header h1 {
+  font-size: var(--cf-text-xl);
+  font-weight: 600;
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .cf-shell {
+    grid-template-columns: 1fr;
+  }
+  .cf-sidebar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: 0;
+    border-bottom: 1px solid var(--cf-border);
+  }
+}
+
+/* Controls */
+.cf-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cf-space-2);
+  height: 30px;
+  padding: 0 var(--cf-space-3);
+  border-radius: var(--cf-radius);
+  border: 1px solid var(--cf-border-strong);
+  background: var(--cf-surface);
+  color: var(--cf-text);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--cf-motion);
+}
+.cf-button:hover {
+  background: var(--cf-surface-2);
+}
+.cf-button[data-variant="primary"] {
+  background: var(--cf-accent);
+  border-color: var(--cf-accent);
+  color: var(--cf-accent-text);
+}
+.cf-button[data-variant="ghost"] {
+  border-color: transparent;
+  background: transparent;
+}
+.cf-button[data-variant="danger"] {
+  color: var(--cf-bad);
+}
+.cf-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.cf-icon-button {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+.cf-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cf-space-1);
+}
+.cf-field label {
+  font-size: var(--cf-text-sm);
+  font-weight: 500;
+}
+.cf-input,
+.cf-select {
+  height: 30px;
+  padding: 0 var(--cf-space-2);
+  border-radius: var(--cf-radius);
+  border: 1px solid var(--cf-border-strong);
+  background: var(--cf-surface);
+  color: var(--cf-text);
+  font: inherit;
+}
+.cf-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cf-space-2);
+  cursor: pointer;
+}
+.cf-switch button {
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  border: 1px solid var(--cf-border-strong);
+  background: var(--cf-surface-2);
+  position: relative;
+  padding: 0;
+  cursor: pointer;
+}
+.cf-switch button::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--cf-text-muted);
+  transition: transform var(--cf-motion);
+}
+.cf-switch button[aria-checked="true"] {
+  background: var(--cf-accent);
+  border-color: var(--cf-accent);
+}
+.cf-switch button[aria-checked="true"]::after {
+  transform: translateX(14px);
+  background: var(--cf-accent-text);
+}
+
+/* Tabs */
+.cf-tabs [role="tablist"] {
+  display: flex;
+  gap: var(--cf-space-1);
+  border-bottom: 1px solid var(--cf-border);
+  margin-bottom: var(--cf-space-3);
+}
+.cf-tabs [role="tab"] {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: var(--cf-space-2) var(--cf-space-3);
+  color: var(--cf-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.cf-tabs [role="tab"][aria-selected="true"] {
+  color: var(--cf-text);
+  border-bottom-color: var(--cf-accent);
+}
+
+/* Table, list, card, badge */
+.cf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--cf-text-sm);
+}
+.cf-table th,
+.cf-table td {
+  text-align: left;
+  padding: var(--cf-space-2) var(--cf-space-3);
+  border-bottom: 1px solid var(--cf-border);
+}
+.cf-table th {
+  font-weight: 500;
+  color: var(--cf-text-muted);
+}
+.cf-table th button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.cf-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+}
+.cf-list > li {
+  padding: var(--cf-space-2) var(--cf-space-3);
+  border-bottom: 1px solid var(--cf-border);
+}
+.cf-list > li:last-child {
+  border-bottom: 0;
+}
+.cf-card {
+  background: var(--cf-surface);
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: var(--cf-space-4);
+}
+.cf-card h2 {
+  font-size: var(--cf-text-lg);
+  font-weight: 600;
+  margin: 0 0 var(--cf-space-3);
+}
+.cf-badge {
+  display: inline-block;
+  padding: 0 var(--cf-space-2);
+  border-radius: 999px;
+  font-size: var(--cf-text-xs);
+  line-height: 1.6;
+  border: 1px solid var(--cf-border-strong);
+  color: var(--cf-text-muted);
+}
+.cf-badge[data-tone="good"] {
+  color: var(--cf-good);
+  border-color: currentColor;
+}
+.cf-badge[data-tone="warn"] {
+  color: var(--cf-warn);
+  border-color: currentColor;
+}
+.cf-badge[data-tone="bad"] {
+  color: var(--cf-bad);
+  border-color: currentColor;
+}
+.cf-empty {
+  text-align: center;
+  padding: var(--cf-space-6);
+  color: var(--cf-text-muted);
+  border: 1px dashed var(--cf-border-strong);
+  border-radius: var(--cf-radius-lg);
+}
+
+/* Dialog, popover, tooltip, toast */
+.cf-dialog {
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  background: var(--cf-surface);
+  color: var(--cf-text);
+  box-shadow: var(--cf-shadow);
+  padding: var(--cf-space-4);
+  min-width: min(420px, 90vw);
+}
+.cf-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+.cf-popover {
+  position: relative;
+  display: inline-block;
+}
+.cf-popover-panel,
+.cf-tooltip-panel {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  background: var(--cf-surface);
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius);
+  box-shadow: var(--cf-shadow);
+  padding: var(--cf-space-2) var(--cf-space-3);
+  min-width: 160px;
+}
+.cf-tooltip-panel {
+  font-size: var(--cf-text-xs);
+  min-width: 0;
+  white-space: nowrap;
+  display: none;
+}
+.cf-tooltip:hover .cf-tooltip-panel,
+.cf-tooltip:focus-within .cf-tooltip-panel {
+  display: block;
+}
+.cf-popover-panel {
+  margin: 0;
+  color: var(--cf-text);
+}
+.cf-toasts {
+  position: fixed;
+  right: var(--cf-space-4);
+  bottom: var(--cf-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cf-space-2);
+  z-index: 20;
+}
+.cf-toast {
+  background: var(--cf-surface);
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius);
+  box-shadow: var(--cf-shadow);
+  padding: var(--cf-space-2) var(--cf-space-3);
+}
+
+/* Charts */
+.cf-chart {
+  display: block;
+  max-width: 100%;
+  color: var(--cf-accent);
+}
+.cf-chart text {
+  fill: var(--cf-text-muted);
+  font-size: 10px;
+}
+.cf-chart .cf-grid {
+  stroke: var(--cf-border);
+}
+
+/* Command palette */
+.cf-palette {
+  width: min(560px, 92vw);
+  padding: 0;
+}
+.cf-palette input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  border-bottom: 1px solid var(--cf-border);
+  padding: var(--cf-space-3);
+  background: transparent;
+  color: var(--cf-text);
+  font: inherit;
+  outline: none;
+}
+.cf-palette [role="listbox"] {
+  margin: 0;
+  padding: var(--cf-space-1);
+  max-height: 320px;
+  overflow: auto;
+}
+.cf-palette [role="option"] {
+  padding: var(--cf-space-2) var(--cf-space-3);
+  border-radius: var(--cf-radius-sm);
+  cursor: pointer;
+}
+.cf-palette [role="option"][aria-selected="true"] {
+  background: var(--cf-surface-2);
+}

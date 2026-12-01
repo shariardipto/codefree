@@ -1,3 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
-// @codefree/ui: Shared React components (web app, VS Code webview). Phase 1.
-export {};
+// @codefree/ui: Codefree's design system (ADR-052). Components here; tokens, fonts and styles in styles.css
+// (`import '@codefree/ui/styles.css'`), so the website, the desktop app and the VS Code panel look the same.
+export {
+  AppShell,
+  Badge,
+  BarChart,
+  Button,
+  Card,
+  type Column,
+  type Command,
+  CommandPalette,
+  cx,
+  Dialog,
+  EmptyState,
+  IconButton,
+  Input,
+  LineChart,
+  List,
+  type NavItem,
+  PageHeader,
+  type Point,
+  Popover,
+  Select,
+  Sparkline,
+  Switch,
+  Table,
+  Tabs,
+  type ToastMessage,
+  Tooltip,
+  useToasts,
+} from './components.js';

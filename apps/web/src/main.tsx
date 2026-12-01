@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { router } from './app/router.js';
 import { AppProvider } from './app/state.js';
 import { applyTheme, watchSystemTheme } from './lib/theme.js';
+import '@codefree/ui/styles.css';
 import './styles.css';
 
 applyTheme();

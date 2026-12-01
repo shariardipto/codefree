@@ -13,6 +13,8 @@ export function webCsp(): string {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self'",
+    // The design system's fonts, bundled with the app (ADR-052).
+    "font-src 'self'",
     "img-src 'self' data:",
     "connect-src 'self'",
     "frame-ancestors 'none'",

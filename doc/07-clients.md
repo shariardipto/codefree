@@ -200,3 +200,13 @@ A public page for every provider, tool and MCP server in `registry/` (`apps/web/
 5. A Ctrl+K palette on the web, and consistent CLI verbs.
 6. Errors say what to do. Example: "Sync paused until 00:00 UTC (daily limit). Your changes are saved."
 7. WCAG 2.2 AA, light and dark themes, i18n with English first, then Bangla.
+
+## Design system (ADR-052; packages/ui)
+
+One look for the website, the desktop app, the VS Code panel and the terminal dashboard. `packages/ui` holds:
+
+- **Tokens** (`styles.css`): color, type, spacing, radius, shadow and motion. Light and dark follow the system, or the page's `.light` / `.dark` class.
+- **Fonts:** Inter and JetBrains Mono, bundled under the SIL Open Font License (`packages/ui/fonts`). They are served from the page's own origin (`font-src 'self'`).
+- **Components:** app shell, page header, command palette (Ctrl+K), button, icon button, input, select, switch, tabs, sortable table, list, card, badge, dialog, popover, tooltip, toast, empty state, and bar, line and sparkline charts. Every one works from the keyboard.
+
+`/gallery` shows every component; the browser tests check it with axe in both modes.

@@ -14,6 +14,7 @@ import { Button, Card, Notice } from '../components/ui.js';
 import { desktopBridge } from '../lib/desktop.js';
 import { ChatPage } from '../pages/chat.js';
 import { ConnectEditorPage, DeviceApprovePage, DevicesPage } from '../pages/devices.js';
+import { GalleryPage } from '../pages/gallery.js';
 import { HomePage } from '../pages/home.js';
 import { PrivacyPage, TermsPage } from '../pages/legal.js';
 import { ModelsPage } from '../pages/models.js';
@@ -25,7 +26,7 @@ import { SignInPage } from '../pages/sign-in.js';
 import { UsagePage } from '../pages/usage.js';
 import { useApp } from './state.js';
 
-const PUBLIC = new Set(['/privacy', '/terms']);
+const PUBLIC = new Set(['/privacy', '/terms', '/gallery']);
 const SESSION_ONLY = new Set(['/device', '/connect/vscode']);
 
 function Gate() {
@@ -115,6 +116,11 @@ const privacyRoute = createRoute({
   component: PrivacyPage,
 });
 const termsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/terms', component: TermsPage });
+const galleryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/gallery',
+  component: GalleryPage,
+});
 
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
@@ -134,6 +140,7 @@ export const router = createRouter({
     settingsRoute,
     privacyRoute,
     termsRoute,
+    galleryRoute,
   ]),
 });
 

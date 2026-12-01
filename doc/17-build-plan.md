@@ -845,7 +845,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - the usage cap re-measured in doc/09
 - **Done:** API and upload tests cover the new fields, and a size test keeps 90 days under the cap.
 
-### P6-08 [ ] The design system
+### P6-08 [x] The design system
 
 - **Read:** 14-decisions (ADR-052); 07-clients (UX rules); `packages/ui`.
 - **Make:**

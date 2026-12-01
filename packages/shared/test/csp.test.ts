@@ -7,7 +7,7 @@ describe('web security headers', () => {
   it('is strict: the page’s own origin only, nothing inline, no eval', () => {
     const csp = webCsp();
     expect(csp).toBe(
-      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+      "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; " +
         "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; " +
         "require-trusted-types-for 'script'; trusted-types",
     );

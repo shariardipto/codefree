@@ -359,3 +359,43 @@ describe('the dashboard', () => {
     expect(problems.filter((p) => !/Failed to load resource.*(401|404)/.test(p))).toEqual([]);
   });
 });
+
+describe('the design system gallery (ADR-052)', () => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    it(`renders every component accessibly in ${colorScheme} mode, with fonts and styles from this origin only`, async () => {
+      const gallery = await world.browser.newContext({ colorScheme });
+      const hosts = new Set<string>();
+      const view = await gallery.newPage();
+      view.on('request', (r) => hosts.add(new URL(r.url()).host));
+      await view.goto(`${world.origin}/gallery`);
+      await view.getByRole('heading', { name: 'Design system' }).waitFor();
+      await view.evaluate(() => document.fonts.ready);
+      expect(await view.evaluate(() => document.fonts.check('14px Inter'))).toBe(true);
+      expect([...hosts]).toEqual([new URL(world.origin).host]);
+
+      // Keyboard: tabs follow the arrow keys, the palette opens with Ctrl+K and closes with Escape.
+      await view.getByRole('tab', { name: 'Models' }).focus();
+      await view.keyboard.press('ArrowRight');
+      await view.getByRole('tab', { name: 'Keys', selected: true }).waitFor();
+      await view.getByText('No keys yet').waitFor();
+      await view.keyboard.press('ArrowLeft');
+      await view.getByRole('columnheader', { name: 'Success' }).getByRole('button').click();
+      expect(await view.getByRole('columnheader', { name: 'Success' }).getAttribute('aria-sort')).toBe(
+        'ascending',
+      );
+      await view.keyboard.press('Control+k');
+      await view.getByRole('combobox', { name: 'Search commands' }).waitFor();
+      await view.keyboard.press('Escape');
+      await view.getByRole('combobox', { name: 'Search commands' }).waitFor({ state: 'hidden' });
+
+      const result = await new AxeBuilder({ page: view })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      const bad = result.violations
+        .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+        .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+      expect(bad, `gallery ${colorScheme}`).toEqual([]);
+      await gallery.close();
+    });
+  }
+});

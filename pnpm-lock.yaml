@@ -400,6 +400,9 @@ importers:
       '@codefree/sync':
         specifier: workspace:*
         version: link:../../packages/sync
+      '@codefree/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tanstack/react-query':
         specifier: 5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
@@ -647,7 +650,14 @@ importers:
         specifier: 4.6.6
         version: 4.6.6
 
-  packages/ui: {}
+  packages/ui:
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   registry:
     devDependencies:
