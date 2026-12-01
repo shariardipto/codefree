@@ -3,7 +3,7 @@
 import { serverSchema as s } from '@codefree/db';
 import { emptySettings, type Settings } from '@codefree/sync';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type Harness, req, seedSession, seedUser } from './api.suite.js';
 
 export const GROQ_KEY = 'gsk_test_0123456789abcdefghijklmnop';
@@ -140,6 +140,37 @@ export function settingsSuite(runtime: string, h: () => Harness) {
       ).toBe(404);
       expect((await putKey('tok-s3-cli', 'not a ref', 'x')).status).toBe(400);
       expect((await putKey('tok-s3-cli', 'c-empty', '   ')).status).toBe(400);
+    });
+
+    it('never logs a key, when it works or when it fails (Gate F5)', async () => {
+      const db = h().db();
+      await seedUser(db, 's6', 'logs@example.com');
+      await seedSession(db, 's6', 'cli', 'tok-s6-cli');
+      const logged: string[] = [];
+      const text = (value: unknown) =>
+        value instanceof Error
+          ? `${value.message} ${value.stack ?? ''}`
+          : typeof value === 'string'
+            ? value
+            : (JSON.stringify(value) ?? String(value));
+      const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+        vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+          logged.push(args.map(text).join(' '));
+        }),
+      );
+      try {
+        expect((await putKey('tok-s6-cli', 'c-groq', GROQ_KEY)).status).toBe(200);
+        expect((await get('tok-s6-cli', '/api/v1/settings?keys=1')).status).toBe(200);
+        // Refusals: a key past the size limit, a bad reference, a session that isn't one.
+        expect((await putKey('tok-s6-cli', 'c-groq', `${GROQ_KEY}${'x'.repeat(5000)}`)).status).toBe(400);
+        expect((await putKey('tok-s6-cli', 'Not A Ref', GROQ_KEY)).status).toBe(400);
+        expect((await putKey('not-a-session', 'c-groq', GROQ_KEY)).status).toBe(401);
+      } finally {
+        for (const spy of spies) spy.mockRestore();
+      }
+      const all = logged.join('\n');
+      expect(all).not.toContain(GROQ_KEY);
+      expect(all).not.toContain(GROQ_KEY.slice(0, 12));
     });
 
     it('keeps each account to itself, and deleting the account takes its settings and keys', async () => {

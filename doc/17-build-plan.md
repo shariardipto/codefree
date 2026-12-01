@@ -761,3 +761,4 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
   - Every Gate F check passes.
   - The maintainer reviews the key encryption (P5-03), the settings and keys API (P5-04) and the removals (P5-12).
   - STATUS.md says Phase 5 is done.
+- **Progress:** every Gate F check is real and passes (2026-12-01); F5 added a test that no log line holds a key and a check that a backup export holds keys only sealed. Open on the maintainer's reviews.

@@ -136,7 +136,9 @@ beforeAll(async () => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('the restore drill', () => {
-  it("passes on a clean export and opens the test account's keys", async () => {
+  it("passes on a clean export, which holds the keys only sealed, and opens the test account's keys", async () => {
+    expect(dump).toContain('provider_key');
+    expect(dump).not.toContain('sk-drill-');
     const report = await verifyRestore(restored(dump), {
       testAccount: { email: EMAIL, keyEncryptionKey: KEY_ENCRYPTION_KEY },
     });
