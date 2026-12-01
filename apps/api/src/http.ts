@@ -8,6 +8,7 @@ import {
   type Permission,
   touchDevice,
 } from '@codefree/auth';
+import type { FreeList } from '@codefree/catalog';
 import type { Keyring } from '@codefree/crypto';
 import { type ServerDb, serverSchema as s } from '@codefree/db';
 import type { RateLimiter } from '@codefree/platform';
@@ -23,6 +24,10 @@ export interface AppDeps {
   /** Provider keys' master keys, from KEY_ENCRYPTION_KEY (ADR-041); parsed once. Absent: keys can't be stored. */
   keyring?: Promise<Keyring> | undefined;
   now?: () => number;
+  /** The server's free list (the catalog's `free.json`; ADR-047): which providers' models it lists with a key. */
+  freeList?: (() => Promise<FreeList | null>) | undefined;
+  /** Outbound requests to providers' model lists: global fetch, or a script in tests. */
+  fetch?: typeof fetch | undefined;
 }
 
 export type AppEnv = { Bindings: object; Variables: { deps: AppDeps } };

@@ -51,7 +51,7 @@ export function settingsSuite(runtime: string, h: () => Harness) {
       const first = await get('tok-s1-cli');
       expect(first.status).toBe(200);
       expect(first.headers.get('etag')).toBe('"0"');
-      expect(await first.json()).toEqual({ settings: emptySettings(), version: '0', keys: [] });
+      expect(await first.json()).toEqual({ settings: emptySettings(), version: '0', keys: [], lists: {} });
 
       const saved = await put('tok-s1-cli', withConnection, '0');
       expect(saved.status).toBe(200);
@@ -185,6 +185,7 @@ export function settingsSuite(runtime: string, h: () => Harness) {
         settings: emptySettings(),
         version: '0',
         keys: [],
+        lists: {},
       });
       const deleted = await h().fetch(
         req('/api/v1/me', {

@@ -24,6 +24,8 @@ const deps = createNodeDeps({
   google: oauth(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
   github: oauth(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET),
   keyEncryptionKey: env.KEY_ENCRYPTION_KEY,
+  // The catalog's free list, in the web build (ADR-047).
+  freeListFile: env.CODEFREE_WEB_DIR ? `${env.CODEFREE_WEB_DIR}/catalog/v1/free.json` : undefined,
 });
 
 const app = createApp(() => deps);

@@ -15,6 +15,8 @@ export type MetaKey =
   | 'settings_keys'
   /** Free-list marks a provider's answers left here, sent with the next settings write (free-marks.ts). */
   | 'pending_marks'
+  /** The free models each connection's provider listed on the server (ADR-047). */
+  | 'model_lists'
   /** The models discovered for a connection on this machine. */
   | `models:${string}`
   /** The UTC day this machine last uploaded its usage (usage-upload.ts). */

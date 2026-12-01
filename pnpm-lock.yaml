@@ -212,6 +212,9 @@ importers:
       '@codefree/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@codefree/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
       '@codefree/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto

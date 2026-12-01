@@ -133,3 +133,23 @@ export const auditLog = sqliteTable(
 export const AUDIT_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
 export const nowMs = sql<number>`(cast(unixepoch('subsec') * 1000 as integer))`;
+
+/**
+ * The free models a provider listed for one connection's key (ADR-047), kept beside the settings document so its 8 KB
+ * holds: the server lists them when the key is saved, and on refresh when the list is over a day old. `error` says why
+ * the last list failed (never with the key).
+ */
+export const modelList = sqliteTable(
+  'model_list',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    connectionId: text('connection_id').notNull(),
+    /** JSON: the free model ids, at most 500. */
+    models: text('models').notNull(),
+    error: text('error'),
+    listedAt: integer('listed_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.connectionId] })],
+);

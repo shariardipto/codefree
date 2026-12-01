@@ -811,7 +811,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - **Old assumptions:** the docs, tests and gate checks that assume no account move to ADR-049.
 - **Done:** each client's tests show the signed-out behavior, and the existing suites pass signed in.
 
-### P6-05 [ ] The server lists models
+### P6-05 [x] The server lists models
 
 - **Read:** 08-data-api; 10-security; 09-hosting (budget, CPU limit); 14-decisions (ADR-047).
 - **Make:**

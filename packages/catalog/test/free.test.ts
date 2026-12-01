@@ -6,8 +6,11 @@ import {
   CatalogSchema,
   type FreeRule,
   FreeRuleSchema,
+  freeIdsOf,
+  freeListOf,
   freeStatus,
   generateSigningKey,
+  modelIdsIn,
   type ProviderManifest,
   parseCatalog,
   probeFree,
@@ -208,5 +211,47 @@ describe('the free-model probe', () => {
     expect(needsPaidPlan(429, 'quota exceeded, see billing')).toBe(false);
     expect(needsPaidPlan(400, 'messages must not be empty')).toBe(false);
     expect(needsPaidPlan(undefined, 'billing')).toBe(false);
+  });
+});
+
+describe('the server free list (ADR-047)', () => {
+  it('keeps providers with a rule, and finds free ids in a model list without parsing it all', () => {
+    const catalog = buildCatalog({ manifests, previous, freeRules, generatedAt: today });
+    const list = freeListOf(catalog);
+    expect(list.providers.map((p) => p.id).sort()).toEqual(['free-co', 'plan-co']);
+    const freeCo = list.providers.find((p) => p.id === 'free-co');
+    if (!freeCo) throw new Error('no free-co');
+    const text = JSON.stringify({
+      data: [
+        { id: 'two:free', hugging_face_id: 'x/y' },
+        { id: 'one:free' },
+        { id: 'brand-new:free' },
+        { id: 'paid' },
+        { id: 'models/three:free' },
+      ],
+    });
+    const ids = modelIdsIn(text);
+    expect(ids).toEqual(['two:free', 'one:free', 'brand-new:free', 'paid', 'three:free']);
+    // one:free's last probe said it needs a paid plan, so the catalog hides it; paid is no :free model.
+    expect(freeIdsOf(freeCo, ids)).toEqual(['two:free', 'brand-new:free', 'three:free']);
+  });
+
+  it('reads the largest list in a few milliseconds', () => {
+    const big = JSON.stringify({
+      data: Array.from({ length: 6000 }, (_, i) => ({
+        id: `vendor/model-${i}${i % 3 === 0 ? ':free' : ''}`,
+        description: 'x'.repeat(250),
+        pricing: { prompt: '0.000001', completion: '0.000002' },
+      })),
+    });
+    expect(big.length).toBeGreaterThan(1_900_000);
+    const freeCo = freeListOf(
+      buildCatalog({ manifests, previous, freeRules, generatedAt: today }),
+    ).providers.find((p) => p.id === 'free-co');
+    if (!freeCo) throw new Error('no free-co');
+    const started = performance.now();
+    const free = freeIdsOf(freeCo, modelIdsIn(big));
+    expect(free).toHaveLength(500); // capped
+    expect(performance.now() - started).toBeLessThan(50);
   });
 });

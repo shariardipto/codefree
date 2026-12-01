@@ -45,6 +45,14 @@ export {
   SIZE_CLASSES,
   type SizeClass,
 } from './schema.js';
+export {
+  type FreeList,
+  type FreeListProvider,
+  freeIdsOf,
+  freeListOf,
+  MAX_LISTED,
+  modelIdsIn,
+} from './server-list.js';
 export { generateSigningKey, signCatalog, verifyCatalog } from './sign.js';
 export {
   PROBE_TOOL,

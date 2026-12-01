@@ -32,6 +32,7 @@ import {
   buildCatalog,
   CATALOG_PUBLIC_KEYS,
   FreeRuleSchema,
+  freeListOf,
   generateSigningKey,
   parseCatalog,
   probeFree,
@@ -184,6 +185,8 @@ async function build(): Promise<void> {
   });
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'catalog.json'), serializeCatalog(catalog));
+  // The server's free list (ADR-047): what listing a provider's models with a user's key needs, and nothing else.
+  writeFileSync(join(out, 'free.json'), JSON.stringify(freeListOf(catalog)));
   const models = catalog.providers.reduce((n, p) => n + p.models.length, 0);
   console.error(
     `catalog: ${catalog.providers.length} providers, ${models} models → ${join(out, 'catalog.json')}`,

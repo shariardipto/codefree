@@ -16,9 +16,18 @@ export interface SettingsView {
   version: string;
   /** Each stored key's reference and last four characters. */
   keys: Array<{ ref: string; hint: string }>;
+  /** The free models each connection's provider listed with its key, on the server (ADR-047). */
+  lists?: Record<string, { models: string[]; error?: string; listed_at: number }>;
 }
 
 export const fetchSettings = () => api<SettingsView>('/api/v1/settings');
+
+/** Asks the server to list one connection's models again, or every list over a day old (ADR-047). */
+export const refreshLists = (connection?: string) =>
+  api<{ refreshed: string[] }>('/api/v1/models/refresh', {
+    method: 'POST',
+    body: connection ? { connection } : {},
+  });
 
 export interface KeyChanges {
   set?: ReadonlyArray<{ ref: string; value: string }>;

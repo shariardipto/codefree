@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Node/Docker dependencies: SQLite file (WAL, foreign keys on), migrations applied on start (doc/08).
 
+import { readFileSync } from 'node:fs';
 import { CLIENT_IP_HEADER, createAuth, type OAuthApp } from '@codefree/auth';
+import type { FreeList } from '@codefree/catalog';
 import { parseKeyring } from '@codefree/crypto';
 import { serverSchema } from '@codefree/db';
 import { serverMigrationsDir } from '@codefree/db/node';
@@ -22,6 +24,24 @@ export interface NodeConfig {
   now?: () => number;
   /** KEY_ENCRYPTION_KEY (ADR-041); without it, keys can't be stored. */
   keyEncryptionKey?: string | undefined;
+  /** The catalog's free.json (ADR-047), usually in the web build: catalog/v1/free.json. */
+  freeListFile?: string | undefined;
+}
+
+/** The free list from a file, read again at most every minute (a nightly deploy replaces it). */
+function freeListFrom(file: string): () => Promise<FreeList | null> {
+  let cached: { at: number; list: FreeList | null } | undefined;
+  return async () => {
+    if (cached && Date.now() - cached.at < 60_000) return cached.list;
+    let list: FreeList | null = null;
+    try {
+      list = JSON.parse(readFileSync(file, 'utf8')) as FreeList;
+    } catch {
+      list = null;
+    }
+    cached = { at: Date.now(), list };
+    return list;
+  };
 }
 
 export function createNodeDeps(config: NodeConfig): AppDeps & { close(): void } {
@@ -45,6 +65,7 @@ export function createNodeDeps(config: NodeConfig): AppDeps & { close(): void } 
     rateLimiter: new MemoryRateLimiter(config.now ? { now: config.now } : systemClock),
     ...(config.now ? { now: config.now } : {}),
     ...(config.keyEncryptionKey ? { keyring: parseKeyring(config.keyEncryptionKey) } : {}),
+    ...(config.freeListFile ? { freeList: freeListFrom(config.freeListFile) } : {}),
     close: () => sqlite.close(),
   };
 }

@@ -48,6 +48,8 @@ interface SettingsReply {
   settings: Settings;
   version: string;
   keys: Array<{ ref: string; hint: string; value?: string; unreadable?: boolean }>;
+  /** The free models each connection's provider listed with its key, on the server (ADR-047). */
+  lists?: Record<string, { models: string[]; error?: string; listed_at: number }>;
 }
 
 /** Each key, sealed under the local master key: the same at-rest format credentials always used here. */
@@ -108,6 +110,7 @@ async function storeReply(services: Services, reply: SettingsReply, now: number)
   }
   await setMeta(db, 'settings_keys', keys);
   await setMeta(db, 'settings', { settings: reply.settings, version: reply.version, pulledAt: now });
+  await setMeta(db, 'model_lists', reply.lists ?? {});
 }
 
 /**
@@ -238,10 +241,18 @@ async function modelsFor(
   conn: Connection,
 ): Promise<ModelEntry[]> {
   const discovered = await getMeta<ModelEntry[]>(db, `models:${conn.id}`);
-  const known =
-    discovered ??
+  // The catalog's models, and the free ones the provider listed for this key on the server (ADR-047).
+  const listed =
+    (await getMeta<Record<string, { models: string[] }>>(db, 'model_lists'))?.[conn.id]?.models ?? [];
+  const fromCatalog =
     catalogProvider(catalog, conn.provider)?.models.map((m) => modelEntry(catalog, conn.provider, m.id)) ??
     [];
+  const known = discovered ?? [
+    ...fromCatalog,
+    ...listed
+      .filter((id) => !fromCatalog.some((m) => m.id === id))
+      .map((id) => modelEntry(catalog, conn.provider, id)),
+  ];
   const wanted = conn.models ?? (known.length === 0 && conn.model ? [conn.model] : undefined);
   if (!wanted) return known;
   return wanted.map((id) => known.find((m) => m.id === id) ?? modelEntry(catalog, conn.provider, id));

@@ -7,6 +7,8 @@
   "compatibility_date": "2026-11-20",
   "assets": {
     "directory": "../apps/web/dist",
+    // The Worker reads the catalog's free.json through it (ADR-047).
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },

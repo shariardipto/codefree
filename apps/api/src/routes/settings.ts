@@ -6,6 +6,7 @@
 //   PUT    /api/v1/settings           the whole document, with If-Match: the version read. A stale one gets 412
 //   PUT    /api/v1/keys/:ref          seals a provider key or an MCP env value (`mcp:<server>:<NAME>`)
 //   DELETE /api/v1/keys/:ref
+//   POST   /api/v1/models/refresh     lists models with the user's keys again (routes/models.ts; ADR-047)
 // A change to a key bumps the document's version too, so one version tells a client whether anything changed. No
 // key, sealed or not, is ever logged or put in an error.
 
@@ -27,6 +28,7 @@ import {
   requireCaller,
   requireKeyring,
 } from '../http.js';
+import { listOnKeySave, listsOf, modelRoutes } from './models.js';
 
 /** A connection id, or one env value of an MCP server. */
 const REF = /^(?:[A-Za-z0-9_-]{1,40}|mcp:[a-z0-9][a-z0-9-]{0,31}:[A-Za-z_][A-Za-z0-9_]*)$/;
@@ -67,7 +69,14 @@ function refOf(c: AppContext): string {
   return ref;
 }
 
+/** The user's settings document, or an empty one. */
+async function readSettings(c: AppContext, userId: string): Promise<Settings> {
+  const [row] = await c.var.deps.db.select().from(s.userSettings).where(eq(s.userSettings.userId, userId));
+  return row ? (JSON.parse(row.document) as Settings) : emptySettings();
+}
+
 export function settingsRoutes(app: Hono<AppEnv>): void {
+  modelRoutes(app, { readSettings, bumpVersion });
   app.get('/api/v1/settings', async (c) => {
     const caller = await requireCaller(c);
     const userId = caller.user.id;
@@ -95,7 +104,8 @@ export function settingsRoutes(app: Hono<AppEnv>): void {
       }),
     );
     const settings: Settings = row ? (JSON.parse(row.document) as Settings) : emptySettings();
-    return c.json({ settings, version: String(version), keys });
+    // The free models each connection's provider listed with its key (ADR-047), kept beside the document.
+    return c.json({ settings, version: String(version), keys, lists: await listsOf(c, userId) });
   });
 
   app.put('/api/v1/settings', async (c) => {
@@ -175,6 +185,8 @@ export function settingsRoutes(app: Hono<AppEnv>): void {
       .insert(s.providerKey)
       .values(row)
       .onConflictDoUpdate({ target: [s.providerKey.userId, s.providerKey.ref], set: row });
+    // In the same request, the provider lists its models with this key, and the free ones are kept (ADR-047).
+    if (!ref.startsWith('mcp:')) await listOnKeySave(c, userId, await readSettings(c, userId), ref, key);
     const version = await bumpVersion(c, userId);
     return c.json({ ref, hint: row.hint, version: String(version) });
   });

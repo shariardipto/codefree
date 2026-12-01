@@ -96,5 +96,5 @@ jobs:
           # The registry site lists this catalog's models.
           CODEFREE_CATALOG="$RUNNER_TEMP/catalog/catalog.json" pnpm --filter @codefree/web build
           mkdir -p apps/web/dist/catalog/v1
-          cp "$RUNNER_TEMP/catalog/catalog.json" "$RUNNER_TEMP/catalog/catalog.json.sig" apps/web/dist/catalog/v1/
+          cp "$RUNNER_TEMP/catalog/catalog.json" "$RUNNER_TEMP/catalog/catalog.json.sig" "$RUNNER_TEMP/catalog/free.json" apps/web/dist/catalog/v1/
           pnpm --filter @codefree/api deploy:worker

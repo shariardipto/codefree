@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@codefree/auth": "workspace:*",
+    "@codefree/catalog": "workspace:*",
     "@codefree/crypto": "workspace:*",
     "@codefree/db": "workspace:*",
     "@codefree/platform": "workspace:*",
