@@ -310,6 +310,11 @@ describe('the dashboard', () => {
     await heading('Connect Mistral AI').waitFor();
     await expectAccessible('connect without a catalog');
     await page.getByLabel('API key').fill('mistral-test-key-0123456789');
+    // With no model list, a model must be named, or nothing could use the connection.
+    await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    await page
+      .getByText("Name the model to use: Mistral AI's model list isn't available here yet.")
+      .waitFor();
     await page.getByLabel('Models').fill('mistral-small-latest');
     await page.getByRole('button', { name: 'Connect', exact: true }).click();
     await page.getByText('Key …6789').waitFor();

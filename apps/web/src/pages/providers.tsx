@@ -139,7 +139,13 @@ function ConnectForm({ provider, onDone }: { provider?: CatalogProvider; onDone:
     if (!provider && !/^https?:\/\//.test(baseUrl.trim()))
       return setError('Give the address, starting with https://.');
     const ids = [...new Set(models.split(/[\s,]+/).filter(Boolean))];
-    if (!provider && ids.length === 0) return setError('Name at least one model this address serves.');
+    // With no model list (another address, or no catalog yet), a connection needs a model named, or nothing can use it.
+    if (ids.length === 0 && (!provider || provider.models.length === 0))
+      return setError(
+        provider
+          ? `Name the model to use: ${provider.name}'s model list isn't available here yet.`
+          : 'Name at least one model this address serves.',
+      );
     const url = provider
       ? params.reduce(
           (u, p) => u.replace(`{${p}}`, encodeURIComponent(values[p]?.trim() ?? '')),
