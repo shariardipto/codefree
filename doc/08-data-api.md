@@ -23,6 +23,7 @@ The sync engine stores `sync_record` and `outbox` through a `SyncStore` (memory,
 | sync_counter | user_id PK, rev, items, bytes | Written in the same `batch()` as the items |
 | audit_log | id, user_id, action, device_id, created_at, meta JSON (no secrets) | Kept 90 days |
 | user_settings | user_id PK, document (JSON, 8 KB at most), version, updated_at | Phase 5 (ADR-042). Deleted with the user |
+| usage_month | PK(user_id, month `YYYY-MM`), data JSON (by day of the month, then device: `[provider, model, input, output, requests]`; the latest balance per provider), version, updated_at | Phase 5 (ADR-043). 32 KB at most; housekeeping drops months older than about 90 days. Deleted with the user |
 | provider_key | PK(user_id, ref), sealed (`<key id>.<base64url>`), hint (last 4 characters), updated_at | Phase 5 (ADR-041). `ref` is a connection id or `mcp:<server>:<NAME>`; 100 per user at most. Deleted with the user |
 
 Generate the Better Auth tables with its CLI, and keep them in the Drizzle schema.
@@ -92,6 +93,8 @@ Generate the Better Auth tables with its CLI, and keep them in the Drizzle schem
 | GET /api/v1/settings[?keys=1] | Any session | Phase 5. `{settings, version, keys: [{ref, hint, value?, unreadable?}]}`. ETag `"<version>"` (or `"<version>-k"` with keys); `If-None-Match` answers 304. `value` only for a device session (CLI, desktop, VS Code) asking with `keys=1`, never for the website. Same burst limit as pulls |
 | PUT /api/v1/settings | Any session | Phase 5. `{settings}` with `If-Match: "<version read>"` (`"0"` for the first write) → `{version}`. A stale version gets 412 `version_conflict`; past 8 KB, 413 |
 | PUT /api/v1/keys/:ref | Any session | Phase 5. `{key}` → `{ref, hint, version}`. Sealed under `KEY_ENCRYPTION_KEY` (06-crypto, server keys); bumps the settings version. 503 `unavailable` when the secret isn't set |
+| POST /api/v1/usage | Device session | Phase 5. `{days: [{day, usage: [{provider, model, input_tokens, output_tokens, requests}]}], balances?: [{provider, remaining, unit, checked}]}`: up to 40 days in the last 90, 100 entries a day. The device's part of each day is replaced, so a repeat never counts twice. One write per month touched. The website gets 403 |
+| GET /api/v1/usage?days= | Any session | Phase 5. 1 to 90 days (30 by default) → `{from, to, days: [{day, input_tokens, output_tokens, requests}], by_model: [...], balances: [...]}`, added up across devices |
 | DELETE /api/v1/keys/:ref | Any session | Phase 5. → `{removed, version}`; 404 if there's no such key |
 
 Error body: `{ "error": { "code", "message", "retry_after"? } }`

@@ -73,4 +73,30 @@ describe('settings calls in D1 rows', () => {
     // A key is its row and index, and the version bump.
     expect(calls.addKey.written).toBeLessThanOrEqual(4);
   });
+
+  it('usage: an upload writes one month row, a 30-day read is a few rows (P5-05)', async () => {
+    const db = drizzle(env.DB, { schema: serverSchema });
+    await seedUser(db, 'r2', 'usage-rows@example.com');
+    await seedSession(db, 'r2', 'cli', 'tok-r2');
+    await cost('tok-r2', '/api/v1/settings'); // the day's last-seen write, out of the way
+    const today = new Date().toISOString().slice(0, 10);
+    const usage = [{ provider: 'groq', model: 'llama', input_tokens: 10, output_tokens: 1, requests: 1 }];
+    const upload = await cost('tok-r2', '/api/v1/usage', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ days: [{ day: today, usage }] }),
+    });
+    const again = await cost('tok-r2', '/api/v1/usage', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ days: [{ day: today, usage }] }),
+    });
+    const read = await cost('tok-r2', '/api/v1/usage?days=30');
+    expect([upload.status, again.status, read.status]).toEqual([200, 200, 200]);
+    // A month row and its index; an update rewrites the row only.
+    expect(upload.written).toBeLessThanOrEqual(2);
+    expect(again.written).toBeLessThanOrEqual(2);
+    expect(read.read).toBeLessThanOrEqual(8);
+    expect(read.written).toBe(0);
+  });
 });

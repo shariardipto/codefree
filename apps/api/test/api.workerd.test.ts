@@ -8,6 +8,7 @@ import worker from '../src/entry.worker.js';
 import { accountSuite } from './account.suite.js';
 import { apiSuite, type Harness } from './api.suite.js';
 import { settingsSuite } from './settings.suite.js';
+import { usageSuite } from './usage.suite.js';
 
 beforeEach(async () => {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
@@ -25,6 +26,7 @@ const harness = (): Harness => ({
 apiSuite('workerd', harness);
 accountSuite('workerd', harness);
 settingsSuite('workerd', harness);
+usageSuite('workerd', harness);
 
 function nextMessage(ws: WebSocket, timeoutMs = 2000): Promise<string | 'timeout'> {
   return new Promise((resolve) => {

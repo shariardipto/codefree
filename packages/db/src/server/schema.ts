@@ -32,6 +32,26 @@ export const userSettings = sqliteTable('user_settings', {
 });
 
 /**
+ * Daily usage totals (ADR-043), one row per user per month: by day of the month, then device, the tokens and requests
+ * per provider and model, and the latest balance per provider. A device's part of a day is replaced on each upload,
+ * so a repeat never counts twice. `version` guards concurrent uploads. Rows older than about 90 days are purged.
+ */
+export const usageMonth = sqliteTable(
+  'usage_month',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** `YYYY-MM`, UTC. */
+    month: text('month').notNull(),
+    data: text('data').notNull(),
+    version: integer('version').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.month] })],
+);
+
+/**
  * Provider keys and MCP env values (ADR-041), sealed under KEY_ENCRYPTION_KEY with the user and `ref` bound in
  * (packages/crypto keyring.ts). `ref` is a connection id or `mcp:<server>:<NAME>`; `hint` is the last four characters.
  */

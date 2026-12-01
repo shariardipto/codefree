@@ -680,12 +680,12 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
   - D1 tables for the document and the keys, the burst limit (ADR-023), and the session's last-seen write at most once a day
 - **Done:** API tests cover reads, 304s, conflicts, the cap, who gets keys, and the rows each call reads and writes.
 
-### P5-05 [ ] Daily usage totals
+### P5-05 [x] Daily usage totals
 
 - **Read:** 14-decisions (ADR-043); 07-clients (usage).
 - **Make:**
   - `POST /api/v1/usage` takes a device's totals per day, provider and model (tokens in and out, requests) and any balances; `GET /api/v1/usage?days=` for the dashboard
-  - one row per user per day; the daily cron drops rows older than 90 days
+  - one row per user per month (an upload writes each month it touches once; a 90-day read is four rows at most); the daily cron drops months older than about 90 days
 - **Done:** API tests cover an upload, a repeat upload of the same day (no double count), the 90-day cut, and the rows written.
 
 ### P5-06 [ ] CLI on the settings document

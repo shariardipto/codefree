@@ -3,6 +3,7 @@
 // Runs from the Worker's cron trigger, or a daily timer in the Node server.
 import { purgeCountersQuery, runAtomic, type ServerDb, serverSchema as s } from '@codefree/db';
 import { and, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { firstKeptMonth } from './routes/usage.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Revoked or orphaned device rows stay this long, so the device list can explain recent changes. */
@@ -36,5 +37,7 @@ export async function runHousekeeping(db: ServerDb, now: number): Promise<void> 
       .delete(s.device)
       .where(and(isNull(s.device.sessionId), lt(s.device.lastSeenAt, now - DEVICE_RETENTION_MS))),
     purgeCountersQuery(db, now - SHORT_RETENTION_MS),
+    // Usage totals: about 90 days (ADR-043), a month row at a time.
+    db.delete(s.usageMonth).where(lt(s.usageMonth.month, firstKeptMonth(now))),
   ]);
 }
