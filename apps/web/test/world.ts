@@ -108,6 +108,11 @@ async function testCatalog() {
               limit: { context: 131072, output: 8192 },
               cost: { input: 0.59, output: 0.79 },
             },
+            'llama-3.1-8b-free': {
+              tool_call: true,
+              limit: { context: 131072, output: 8192 },
+              cost: { input: 0, output: 0 },
+            },
           },
         },
       },

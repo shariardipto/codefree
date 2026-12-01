@@ -8,7 +8,10 @@ import {
   builtInProviders,
   disabledNotice,
   isDisabled,
+  modelCost,
   offeredProviders,
+  priceText,
+  splitByCost,
   visibleProviders,
 } from '../src/lib/catalog.js';
 
@@ -70,5 +73,38 @@ describe('before a signed catalog is published', () => {
     const catalog = { providers: [provider('zeta')] };
     expect(offeredProviders(catalog)).toEqual({ providers: catalog.providers, builtIn: false });
     expect(offeredProviders({ providers: [] }).builtIn).toBe(true);
+  });
+});
+
+describe('free and paid models', () => {
+  const router = provider('openrouter', {
+    models: [
+      { id: 'meta/llama:free', pricing: { input: 0, output: 0 } },
+      { id: 'zero-priced', pricing: { input: 0, output: 0 } },
+      { id: 'gpt-x', pricing: { input: 0.15, output: 0.6 } },
+      { id: 'unpriced' },
+    ],
+  });
+
+  it('splits a provider’s models by the catalog’s prices, keeping their order', () => {
+    const { free, paid } = splitByCost(router, [
+      'gpt-x',
+      'meta/llama:free',
+      'unpriced',
+      'zero-priced',
+      'named:free',
+    ]);
+    expect(free.map((m) => m.id)).toEqual(['meta/llama:free', 'zero-priced', 'named:free']);
+    expect(paid.map((m) => m.id)).toEqual(['gpt-x', 'unpriced']);
+  });
+
+  it('says what a model costs', () => {
+    expect(priceText(modelCost(router, 'gpt-x'))).toBe('$0.15 in · $0.60 out per 1M tokens');
+    expect(priceText(modelCost(router, 'zero-priced'))).toBe('Free');
+    expect(priceText(modelCost(router, 'unpriced'))).toBe('Price not listed');
+    expect(priceText(modelCost(undefined, 'anything'))).toBe('Price not listed');
+    // With no price listed, a provider's free tier covers its models.
+    const tiered = provider('tiered', { free_tier: { rpd: 1000 }, models: [{ id: 'm' }] });
+    expect(priceText(modelCost(tiered, 'm'))).toBe('Free tier');
   });
 });

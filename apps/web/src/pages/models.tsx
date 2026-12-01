@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Models (doc/07-clients.md, dashboard): the models your connected providers offer, and the one to use. "Use" does
-// what `codefree models use` does: the connection's chosen model, and the default profile's only model, so every
-// app and tool picks it up (the simple flow: sign in, provider, key, model, use).
+// Models (doc/07-clients.md, dashboard): the models your connected providers offer, as Free and Paid by the catalog's
+// prices, and the one to use. "Use" does what `codefree models use` does: the connection's chosen model, and the
+// default profile's only model, so every app and tool picks it up (the simple flow: sign in, provider, key, model,
+// use).
 import type { Connection, Profile, SettingsChange } from '@codefree/sync';
 import { useState } from 'react';
 import { useChange, useSettings } from '../app/state.js';
 import { Button, Field, Notice, Page, Panel } from '../components/ui.js';
+import { type CatalogProvider, type ModelCost, priceText, splitByCost } from '../lib/catalog.js';
 import { problemText } from '../lib/settings.js';
 import { useCatalog } from './providers.js';
 
@@ -22,11 +24,10 @@ export function ModelsPage() {
     (typeof preferred === 'string' ? preferred : undefined) ?? doc?.profiles[0]?.name ?? 'coding';
   const inUse = doc?.profiles.find((p) => p.name === profileName)?.models[0];
 
-  const modelsOf = (c: Connection): string[] => {
-    const known =
-      catalog.data?.catalog?.providers.find((p) => p.id === c.provider)?.models.map((m) => m.id) ?? [];
-    return c.models ?? known;
-  };
+  const providerOf = (c: Connection): CatalogProvider | undefined =>
+    catalog.data?.catalog?.providers.find((p) => p.id === c.provider);
+  // The catalog's models for the provider (all of them, unless the connection names its own).
+  const modelsOf = (c: Connection): string[] => c.models ?? providerOf(c)?.models.map((m) => m.id) ?? [];
   const use = async (connection: Connection, model: string) => {
     const profile: Profile = {
       name: profileName,
@@ -67,31 +68,56 @@ export function ModelsPage() {
         <Field label="Search models" value={query} onChange={(e) => setQuery(e.target.value)} />
       )}
       {connections.map((c) => {
-        const models = modelsOf(c).filter((m) => m.toLowerCase().includes(query.trim().toLowerCase()));
-        return (
-          <Panel key={c.id} title={c.label}>
-            {models.length === 0 ? (
-              <p className="text-sm">No models listed for this provider yet.</p>
+        const query_ = query.trim().toLowerCase();
+        const models = modelsOf(c).filter((m) => m.toLowerCase().includes(query_));
+        const { free, paid } = splitByCost(providerOf(c), models);
+        const group = (title: string, list: Array<{ id: string; cost: ModelCost }>) => (
+          <section aria-label={`${c.label}: ${title}`} className="flex flex-col gap-1">
+            <h3 className="text-sm font-semibold">
+              {title} <span className="font-normal text-zinc-600 dark:text-zinc-400">({list.length})</span>
+            </h3>
+            {list.length === 0 ? (
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">None{query_ ? ' match' : ''}.</p>
             ) : (
               <ul className="flex flex-col gap-1">
-                {models.slice(0, 100).map((m) => {
-                  const current = inUse?.model === m && inUse.connection_id === c.id;
+                {list.slice(0, 100).map(({ id, cost }) => {
+                  const current = inUse?.model === id && inUse.connection_id === c.id;
                   return (
-                    <li key={m} className="flex items-center justify-between gap-2">
-                      <code className="text-sm">{m}</code>
+                    <li key={id} className="flex items-center justify-between gap-2">
+                      <span className="flex flex-col">
+                        <code className="text-sm">{id}</code>
+                        <span className="text-xs text-zinc-600 dark:text-zinc-400">{priceText(cost)}</span>
+                      </span>
                       {current ? (
                         <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
                           In use
                         </span>
                       ) : (
-                        <Button variant="secondary" disabled={busy} onClick={() => void use(c, m)}>
+                        <Button variant="secondary" disabled={busy} onClick={() => void use(c, id)}>
                           Use
                         </Button>
                       )}
                     </li>
                   );
                 })}
+                {list.length > 100 && (
+                  <li className="text-sm text-zinc-600 dark:text-zinc-400">
+                    And {list.length - 100} more: search to find one.
+                  </li>
+                )}
               </ul>
+            )}
+          </section>
+        );
+        return (
+          <Panel key={c.id} title={c.label}>
+            {models.length === 0 && !query_ ? (
+              <p className="text-sm">No models listed for this provider yet.</p>
+            ) : (
+              <div className="flex flex-col gap-4">
+                {group('Free', free)}
+                {group('Paid', paid)}
+              </div>
             )}
           </Panel>
         );

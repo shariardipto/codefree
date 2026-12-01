@@ -27,7 +27,7 @@ The signed-in part of the website, and the same screens in the desktop app. It m
 | Sign in (`/signin`) | Google and GitHub; Sign up is the same. Comes back to `/dashboard` |
 | Dashboard | The steps (provider, key, model, use) and what's done; providers connected, the model in use, the last week's tokens |
 | Providers | Your connections: the key's last four characters, Turn off or on, Replace key, Disconnect, the nightly check's notice. The signed catalog with search and a free-tier filter, Connect with a key ("Get a key" link), and any OpenAI-compatible address. Until a signed catalog is there (none published yet, or one that can't be checked), the registry's providers built into the app stand in, without model lists, and Connect asks for the model |
-| Models | The models your enabled providers offer (the catalog's, or the ones named when connecting); Use picks one: the connection's chosen model and the default profile's only model, as `codefree models use` does |
+| Models | The models your enabled providers offer (the catalog's, or the ones named when connecting), as Free and Paid: free is a listed price of 0, an OpenRouter-style `:free` model, or, with no price listed, a provider's free tier; paid shows the price per million tokens when the catalog has one; Use picks one: the connection's chosen model and the default profile's only model, as `codefree models use` does |
 | Usage | Totals for 7, 30 or 90 days, by model and by day, from the devices' daily uploads (ADR-043); what's left: balances providers report, and free-tier allowances from the catalog |
 | Profiles | Your profiles (`codefree/<name>`), pinned or auto; add or remove |
 | Tools (`/tools`) | The CLI's install command per OS and a `codefree setup <tool>` command per tool |

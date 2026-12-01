@@ -140,7 +140,14 @@ describe('the dashboard', () => {
   it('picks a model, which becomes the default profile', async () => {
     await nav('Models');
     await expectAccessible('models');
-    await page
+    // The provider's models come from the catalog on their own, as Free and Paid by its prices.
+    const free = page.getByRole('region', { name: 'Groq: Free' });
+    const paid = page.getByRole('region', { name: 'Groq: Paid' });
+    await free.getByText('llama-3.1-8b-free').waitFor();
+    expect(await free.getByText('qwen-coder').count()).toBe(0);
+    await paid.getByRole('listitem').filter({ hasText: 'qwen-coder' }).waitFor();
+    await paid.getByText('$0.29 in · $0.59 out per 1M tokens').waitFor();
+    await paid
       .getByRole('listitem')
       .filter({ hasText: 'qwen-coder' })
       .getByRole('button', { name: 'Use' })

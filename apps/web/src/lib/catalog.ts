@@ -132,6 +132,58 @@ export function visibleProviders(all: readonly CatalogProvider[], f: CatalogFilt
   );
 }
 
+/** What a model costs, from the catalog: free, or paid with its price per million tokens when listed. */
+export type ModelCost =
+  | { free: true; freeTier?: true }
+  | { free: false; price?: { input?: number; output?: number } };
+
+/**
+ * Free: a listed price of 0 (input and output), an OpenRouter-style `:free` model, or, with no price listed, a provider
+ * whose free tier covers it. Paid: everything else, with the price when the catalog has one.
+ */
+export function modelCost(provider: CatalogProvider | undefined, modelId: string): ModelCost {
+  const pricing = provider?.models.find((m) => m.id === modelId)?.pricing;
+  const listed = pricing?.input !== undefined || pricing?.output !== undefined;
+  if (modelId.endsWith(':free') || (listed && (pricing?.input ?? 0) === 0 && (pricing?.output ?? 0) === 0))
+    return { free: true };
+  if (!listed && provider?.free_tier !== undefined) return { free: true, freeTier: true };
+  return listed
+    ? {
+        free: false,
+        price: {
+          ...(pricing?.input !== undefined ? { input: pricing.input } : {}),
+          ...(pricing?.output !== undefined ? { output: pricing.output } : {}),
+        },
+      }
+    : { free: false };
+}
+
+/** A connection's models in two lists, free first, each in the order given. */
+export function splitByCost(
+  provider: CatalogProvider | undefined,
+  modelIds: readonly string[],
+): { free: Array<{ id: string; cost: ModelCost }>; paid: Array<{ id: string; cost: ModelCost }> } {
+  const free: Array<{ id: string; cost: ModelCost }> = [];
+  const paid: Array<{ id: string; cost: ModelCost }> = [];
+  for (const id of modelIds) {
+    const cost = modelCost(provider, id);
+    (cost.free ? free : paid).push({ id, cost });
+  }
+  return { free, paid };
+}
+
+/** `$0.15 in · $0.60 out per 1M tokens`, or what's known of it. */
+export function priceText(cost: ModelCost): string {
+  if (cost.free) return cost.freeTier ? 'Free tier' : 'Free';
+  const { input, output } = cost.price ?? {};
+  const usd = (n: number) => `$${n === 0 || n >= 0.01 ? n.toFixed(2) : n.toPrecision(2)}`;
+  const parts = [
+    ...(input !== undefined ? [`${usd(input)} in`] : []),
+    ...(output !== undefined ? [`${usd(output)} out`] : []),
+  ];
+  return parts.length > 0 ? `${parts.join(' · ')} per 1M tokens` : 'Price not listed';
+}
+
 export const isFree = (p: CatalogProvider) =>
   p.free_tier !== undefined || p.models.some((m) => m.pricing?.input === 0 && m.pricing?.output === 0);
 
