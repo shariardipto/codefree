@@ -29,6 +29,8 @@ export {
   type GatewayState,
   gatewayPort,
   gatewayRunning,
+  statsLines,
   type TrayActions,
+  type TrayStats,
   trayMenu,
 } from './tray.js';

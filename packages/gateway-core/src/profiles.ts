@@ -298,7 +298,11 @@ export function modelIds(data: ResolverData): string[] {
   const fallback = data.defaultProfile ?? 'coding';
   const ids = [
     ...data.profiles.map((p) => `${PROFILE_PREFIX}${p.name}`),
-    ...(data.profiles.some((p) => p.name === fallback) ? [] : [`${PROFILE_PREFIX}${fallback}`]),
+    // The default route, when it has a free model to use and no profile of its name stands in for it.
+    ...(data.profiles.some((p) => p.name === fallback) ||
+    !data.connections.some((c) => c.models.some((m) => !m.paid))
+      ? []
+      : [`${PROFILE_PREFIX}${fallback}`]),
     ...data.aliases.filter((a) => !a.name.includes('*')).map((a) => a.name),
     ...data.connections.flatMap((c) => c.models.filter((m) => !m.paid).map((m) => m.id)),
   ];

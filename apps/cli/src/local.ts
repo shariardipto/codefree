@@ -17,6 +17,8 @@ export type MetaKey =
   | 'pending_marks'
   /** The free models each connection's provider listed on the server (ADR-047). */
   | 'model_lists'
+  /** The local API key for apps, sealed under the local master key (stats.ts). */
+  | 'api_key'
   /** The models discovered for a connection on this machine. */
   | `models:${string}`
   /** The UTC day this machine last uploaded its usage (usage-upload.ts). */

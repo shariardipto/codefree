@@ -89,6 +89,9 @@ async function open(services: Services, ref: string, sealed: string): Promise<st
 }
 
 /** A key's value on this machine, for a command that needs it (`providers test`). */
+/** Seals a secret under this machine's local master key, and opens one: for secrets kept on this device only. */
+export { open as openLocally, seal as sealLocally };
+
 export async function keyValue(services: Services, ref: string): Promise<string | undefined> {
   const sealed = (await keyCache(await services.db()))[ref]?.sealed;
   return sealed ? open(services, ref, sealed) : undefined;

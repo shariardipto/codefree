@@ -210,3 +210,8 @@ One look for the website, the desktop app, the VS Code panel and the terminal da
 - **Components:** app shell, page header, command palette (Ctrl+K), button, icon button, input, select, switch, tabs, sortable table, list, card, badge, dialog, popover, tooltip, toast, empty state, and bar, line and sparkline charts. Every one works from the keyboard.
 
 `/gallery` shows every component; the browser tests check it with axe in both modes.
+
+## Desktop tray and the local API key (ADR-050)
+
+- **The tray** shows today's numbers on this computer, refreshed every 10 seconds through the bundled CLI with no server request: requests and tokens, the success rate and the last model used. Signed in, it also offers "Copy the API key for apps" and "New API key for apps".
+- **The local API key for apps** is one gateway key kept sealed on the device, so it can be shown again (`codefree apikey`, or the tray's copy). `codefree apikey --rotate` or "New API key for apps" replaces it, and the old one stops working at once.

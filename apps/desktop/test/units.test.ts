@@ -17,6 +17,7 @@ import {
   isAppUrl,
   runCli,
   securityHeaders,
+  statsLines,
   trayMenu,
   webPreferences,
 } from '../src/index.js';
@@ -181,7 +182,7 @@ describe('the CLI sidecar', () => {
 });
 
 describe('the tray', () => {
-  const noop = { start() {}, stop() {}, open() {}, chat() {}, quit() {} };
+  const noop = { start() {}, stop() {}, open() {}, chat() {}, copyKey() {}, newKey() {}, quit() {} };
   const labels = (state: Parameters<typeof trayMenu>[0]) =>
     trayMenu(state, noop).map((item) => item.label ?? item.type);
 
@@ -189,6 +190,9 @@ describe('the tray', () => {
     expect(labels({ running: false, port: 4141, busy: false })).toEqual([
       'Gateway: stopped',
       'Start the gateway',
+      'separator',
+      'Copy the API key for apps',
+      'New API key for apps',
       'separator',
       'Open Codefree',
       'Open the chat',
@@ -202,6 +206,31 @@ describe('the tray', () => {
     const busy = trayMenu({ running: false, port: 4141, busy: true }, noop);
     expect(busy[0]?.label).toBe('Gateway: working…');
     expect(busy[1]?.enabled).toBe(false);
+  });
+
+  it("shows today's numbers once signed in, and offers the API key for apps only then", () => {
+    const stats = {
+      requests: 1234,
+      failures: 2,
+      input_tokens: 50_000,
+      output_tokens: 7000,
+      success_rate: 0.998,
+      last_model: 'groq/openai/gpt-oss-120b',
+    };
+    const menu = trayMenu({ running: true, port: 4141, busy: false, stats }, noop);
+    expect(menu.map((m) => m.label).filter(Boolean)).toEqual(
+      expect.arrayContaining([
+        'Today: 1,234 requests, 57,000 tokens',
+        'Success rate: 100%',
+        'Last model: groq/openai/gpt-oss-120b',
+      ]),
+    );
+    expect(menu.find((m) => m.label === 'Copy the API key for apps')?.enabled).toBe(true);
+    const signedOut = trayMenu({ running: false, port: 4141, busy: false }, noop);
+    expect(signedOut.find((m) => m.label === 'Copy the API key for apps')?.enabled).toBe(false);
+    expect(statsLines({ ...stats, success_rate: null, last_model: null })).toEqual([
+      'Today: 1,234 requests, 57,000 tokens',
+    ]);
   });
 
   it("finds the gateway's port as the CLI does", () => {

@@ -6,11 +6,23 @@ import type { MenuItemConstructorOptions } from 'electron';
 
 export const DEFAULT_GATEWAY_PORT = 4141;
 
+/** Today's numbers on this computer (the CLI's `stats`). */
+export interface TrayStats {
+  requests: number;
+  failures: number;
+  input_tokens: number;
+  output_tokens: number;
+  success_rate: number | null;
+  last_model: string | null;
+}
+
 export interface GatewayState {
   running: boolean;
   port: number;
   /** Starting or stopping: the item waits. */
   busy: boolean;
+  /** Today's numbers, once signed in. */
+  stats?: TrayStats;
 }
 
 export interface TrayActions {
@@ -18,7 +30,24 @@ export interface TrayActions {
   stop(): void;
   open(): void;
   chat(): void;
+  /** Copies the local API key for apps. */
+  copyKey(): void;
+  /** Replaces it: apps using the old one stop working. */
+  newKey(): void;
   quit(): void;
+}
+
+const count = (n: number) => n.toLocaleString('en');
+
+/** The tray's live lines: today's requests and tokens, the success rate, and the last model used. */
+export function statsLines(stats: TrayStats | undefined): string[] {
+  if (!stats) return [];
+  const lines = [
+    `Today: ${count(stats.requests)} requests, ${count(stats.input_tokens + stats.output_tokens)} tokens`,
+  ];
+  if (stats.success_rate !== null) lines.push(`Success rate: ${Math.round(stats.success_rate * 100)}%`);
+  if (stats.last_model) lines.push(`Last model: ${stats.last_model}`);
+  return lines;
 }
 
 /** The gateway's port, as the CLI picks it: CODEFREE_GATEWAY_PORT, else 4141. */
@@ -54,6 +83,10 @@ export function trayMenu(state: GatewayState, actions: TrayActions): MenuItemCon
     state.running
       ? { label: 'Stop the gateway', click: actions.stop, enabled: !state.busy }
       : { label: 'Start the gateway', click: actions.start, enabled: !state.busy },
+    ...statsLines(state.stats).map((label): MenuItemConstructorOptions => ({ label, enabled: false })),
+    { type: 'separator' },
+    { label: 'Copy the API key for apps', click: actions.copyKey, enabled: state.stats !== undefined },
+    { label: 'New API key for apps', click: actions.newKey, enabled: state.stats !== undefined },
     { type: 'separator' },
     { label: 'Open Codefree', click: actions.open },
     { label: 'Open the chat', click: actions.chat },

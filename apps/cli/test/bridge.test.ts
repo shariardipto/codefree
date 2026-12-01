@@ -4,7 +4,7 @@
 import { PassThrough } from 'node:stream';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readLines } from '../src/io.js';
-import { createWorld } from './harness.js';
+import { createWorld, GROQ_KEY } from './harness.js';
 
 const world = createWorld();
 afterAll(() => world.close());
@@ -184,5 +184,43 @@ describe('codefree bridge --stdio', () => {
     expect(read).toMatchObject({ id: 2, status: 200 });
     bridge.close();
     expect(await bridge.done).toBe(0);
+  });
+});
+
+describe('the tray’s stats and the local API key (ADR-050)', () => {
+  it('gives today’s numbers and one API key for apps, kept until rotated, and only signed in', async () => {
+    const out = world.device({ interactive: false, signedIn: false });
+    const closed = open(out);
+    expect(await closed.ask({ id: 1, kind: 'stats' })).toMatchObject({ id: 1, status: 401 });
+    expect(await closed.ask({ id: 2, kind: 'apiKey' })).toMatchObject({ id: 2, status: 401 });
+    closed.close();
+
+    const d = world.device({ interactive: false, stdin: `${GROQ_KEY}\n` });
+    expect(await d.run('providers', 'add', 'groq', '--key-stdin')).toBe(0);
+    expect(await d.run('chat', 'hello', '--model', 'groq/qwen-coder', '--json')).toBe(0);
+    expect(await d.run('apikey', '--json')).toBe(0);
+    const first = d.io.json<{ base_url: string; key: string }>();
+    expect(first).toMatchObject({
+      base_url: 'http://127.0.0.1:4141/v1',
+      key: expect.stringMatching(/^cfk_/),
+    });
+    expect(await d.run('apikey', '--json')).toBe(0);
+    expect(d.io.json()).toEqual(first); // the same key, shown again
+
+    const bridge = open(d);
+    expect(await bridge.ask({ id: 3, kind: 'stats' })).toMatchObject({
+      id: 3,
+      requests: 1,
+      failures: 0,
+      success_rate: 1,
+      last_model: 'groq/qwen-coder',
+    });
+    expect(await bridge.ask({ id: 4, kind: 'apiKey' })).toMatchObject({ key: first.key });
+    const rotated = await bridge.ask({ id: 5, kind: 'apiKey', rotate: true });
+    expect(rotated.key).not.toBe(first.key);
+    bridge.close();
+    expect(await d.run('tokens', 'list', '--json')).toBe(0);
+    const apps = d.io.json<Array<{ tool: string; revoked: boolean }>>().filter((t) => t.tool === 'apps');
+    expect(apps.map((t) => t.revoked)).toEqual([true, false]);
   });
 });

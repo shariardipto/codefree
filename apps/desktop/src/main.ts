@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import {
   app,
   BrowserWindow,
+  clipboard,
   ipcMain,
   Menu,
   nativeImage,
@@ -231,7 +232,30 @@ async function start(): Promise<void> {
         if (!state.running) await change(['gateway', 'start', '--background', '--json'], true);
         await showWindow('/chat');
       })(),
+    // The local API key goes to the clipboard on the user's click only; the tray never shows it.
+    copyKey: () =>
+      void bridge.apiKey().then((answer) => {
+        if (!answer) return;
+        clipboard.writeText(answer.key);
+        tray.setToolTip(`Codefree: API key copied (base URL ${answer.base_url})`);
+      }),
+    newKey: () =>
+      void bridge.apiKey(true).then((answer) => {
+        if (!answer) return;
+        clipboard.writeText(answer.key);
+        tray.setToolTip('Codefree: a new API key was copied; the old one stopped working');
+      }),
     quit: () => app.quit(),
+  };
+  /** Today's numbers, through the CLI on this computer: no request to the server. */
+  const refreshStats = async () => {
+    const stats = (await bridge.signedIn().catch(() => false))
+      ? await bridge.stats().catch(() => undefined)
+      : undefined;
+    if (JSON.stringify(stats) === JSON.stringify(state.stats)) return;
+    if (stats) state.stats = stats;
+    else delete state.stats;
+    draw();
   };
   function draw() {
     menu = Menu.buildFromTemplate(trayMenu(state, actions));
@@ -239,7 +263,9 @@ async function start(): Promise<void> {
     tray.setToolTip(state.running ? `Codefree: gateway on port ${state.port}` : 'Codefree: gateway stopped');
   }
   draw();
+  void refreshStats();
   setInterval(() => {
+    void refreshStats();
     if (state.busy) return;
     void gatewayRunning(port).then((running) => {
       if (running === state.running || state.busy) return;

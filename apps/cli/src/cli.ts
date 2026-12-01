@@ -4,7 +4,7 @@ import { has, parseArgs } from './args.js';
 import { login, logout, whoami } from './commands/account.js';
 import { acp, code, run, serve } from './commands/agent.js';
 import { bridge } from './commands/bridge.js';
-import { type Ctx, sessionToken } from './commands/common.js';
+import { type Ctx, emit, sessionToken } from './commands/common.js';
 import { catalogCommand, models, profiles, providers, sync, tokens, usage } from './commands/data.js';
 import { mcp } from './commands/mcp.js';
 import { registry } from './commands/registry.js';
@@ -13,6 +13,7 @@ import { CliError, ExitCode, signInRequired } from './errors.js';
 import type { Services } from './services.js';
 import { pullSettings } from './settings-sync.js';
 import { autostart, launch, setup } from './setup/commands.js';
+import { localApiKey } from './stats.js';
 import { uploadUsageIfDue } from './usage-upload.js';
 
 export const HELP = `codefree: your AI keys, connected once, usable everywhere.
@@ -28,7 +29,7 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   gateway start [--background] | stop | status | autostart [--off]   [--port 4141]
   setup <tool> [--profile <name>] [--dry-run] [--autostart]   launch <tool> [-- tool args]
                                  tools: claude-code, codex, continue, aider, cline, generic
-  tokens list | revoke <id>      sync     doctor     usage [--days 7]     catalog [--refresh]
+  tokens list | revoke <id>      apikey [--rotate]   sync     doctor     usage [--days 7]     catalog [--refresh]
   code [task]                    the coding agent, in this folder: asks before edits, Undo all at the end
   run "<task>" [--allow-edits] [--allow-commands safe|all]   one task, no questions (--json: events as lines)
   serve --stdio                  the agent for VS Code (JSON-RPC)
@@ -39,7 +40,7 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   registry add <file> | list | remove <id>   provider, tool and MCP server manifests added on this device
                                  agent flags: [--cwd <dir>] [--model <name>] [--mode ask|auto|plan]
 
-Without an account, keys stay on this machine (local mode). Every command takes --json and --server <url>. Exit codes: 0 ok, 1 error, 2 usage, 3 sign-in needed,
+Signed out, only login, help and version work. Every command takes --json and --server <url>. Exit codes: 0 ok, 1 error, 2 usage, 3 sign-in needed,
 4 quota or sync paused. Set CI=true to never prompt.`;
 
 /**
@@ -157,6 +158,12 @@ export async function runCli(argv: readonly string[], services: Services): Promi
       case 'usage':
         await usage(ctx);
         break;
+      case 'apikey': {
+        // The local API key for apps (ADR-050): shown again, or replaced with --rotate.
+        const { base_url, key } = await localApiKey(services, { rotate: has(args, 'rotate') });
+        emit(ctx, { base_url, key }, () => `Base URL: ${base_url}\nAPI key:  ${key}`);
+        break;
+      }
       case 'version':
         services.io.out(services.version);
         break;

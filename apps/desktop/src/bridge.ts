@@ -5,6 +5,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { Cli } from './sidecar.js';
+import type { TrayStats } from './tray.js';
 
 interface Answer {
   id: number;
@@ -15,6 +16,11 @@ interface Answer {
   url?: string;
   token?: string;
   signature?: string;
+  /** The tray's numbers (kind: stats). */
+  requests?: number;
+  /** The local API key for apps (kind: apiKey). */
+  base_url?: string;
+  key?: string;
 }
 
 const TIMEOUT_MS = 60_000;
@@ -115,6 +121,20 @@ export class CliBridge {
   async gateway(): Promise<{ url: string; token: string } | undefined> {
     const answer = await this.call({ kind: 'gateway' });
     return answer.url && answer.token ? { url: answer.url, token: answer.token } : undefined;
+  }
+
+  /** Today's numbers on this computer, for the tray (signed in only). */
+  async stats(): Promise<TrayStats | undefined> {
+    const answer = await this.call({ kind: 'stats' });
+    return typeof answer.requests === 'number' ? (answer as unknown as TrayStats) : undefined;
+  }
+
+  /** The local API key for apps, kept by the CLI; `rotate` replaces it (the old one stops working). */
+  async apiKey(rotate = false): Promise<{ base_url: string; key: string } | undefined> {
+    const answer = await this.call({ kind: 'apiKey', ...(rotate ? { rotate: true } : {}) });
+    return typeof answer.key === 'string' && typeof answer.base_url === 'string'
+      ? { base_url: answer.base_url, key: answer.key }
+      : undefined;
   }
 
   /** The signed catalog the CLI keeps; the page checks its signature again itself. */

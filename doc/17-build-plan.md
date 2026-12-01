@@ -870,7 +870,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - all of it on the design system, with the command palette for navigation
 - **Done:** browser tests walk every page in both modes with axe, and the Gate F website checks still pass.
 
-### P6-10 [ ] Desktop app shell and tray
+### P6-10 [x] Desktop app shell and tray
 
 - **Read:** 07-clients (desktop); 10-security (desktop app).
 - **Make:**

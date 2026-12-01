@@ -23,6 +23,7 @@ import { CliError, ExitCode, usageError } from '../errors.js';
 import { DEFAULT_GATEWAY_PORT } from '../gateway-runtime.js';
 import type { Services } from '../services.js';
 import { pullSettings } from '../settings-sync.js';
+import { localApiKey, todayStats } from '../stats.js';
 import { type Ctx, sessionToken } from './common.js';
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
@@ -126,6 +127,12 @@ export async function bridge(ctx: Ctx): Promise<void> {
     const id = typeof request.id === 'string' || typeof request.id === 'number' ? request.id : null;
     if (request.kind === 'session') return { id, signedIn: Boolean(await sessionToken(services)), server };
     if (request.kind === 'gateway') return { id, ...(await desktopGatewayToken(services)) };
+    // The tray's live numbers and the local API key for apps (stats.ts): signed in only (ADR-049).
+    if ((request.kind === 'stats' || request.kind === 'apiKey') && !(await sessionToken(services)))
+      return refuse(id, 401, 'unauthenticated', 'Sign in with the CLI.');
+    if (request.kind === 'stats') return { id, ...(await todayStats(services)) };
+    if (request.kind === 'apiKey')
+      return { id, ...(await localApiKey(services, { rotate: request.rotate === true })) };
     if (request.kind === 'catalog')
       return { id, ...((await signedCatalogCopy(services, ctx.args).catch(() => undefined)) ?? {}) };
     const { method, path, body, headers: asked } = request;
