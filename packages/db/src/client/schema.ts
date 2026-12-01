@@ -166,6 +166,8 @@ export const usageLog = sqliteTable(
     outputTokens: integer('output_tokens'),
     costUsd: real('cost_usd'),
     latencyMs: integer('latency_ms'),
+    /** A stream's time to its first token (ADR-051). */
+    ttftMs: integer('ttft_ms'),
     /** A FailureKind, or null on success. */
     errorKind: text('error_kind'),
   },

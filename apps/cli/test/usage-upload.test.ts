@@ -57,7 +57,7 @@ describe('usage uploads', () => {
     expect(await d.run('providers', 'add', 'groq', '--key-stdin', '--json')).toBe(ExitCode.ok);
     expect(uploads).toHaveLength(1);
     expect((await dashboard(webToken)).days).toEqual([
-      { day: isoDay(start - 2 * DAY), input_tokens: 100, output_tokens: 10, requests: 1 },
+      { day: isoDay(start - 2 * DAY), input_tokens: 100, output_tokens: 10, requests: 1, failures: 0 },
     ]);
 
     // Two chats today; later commands today upload nothing more.
@@ -73,8 +73,8 @@ describe('usage uploads', () => {
     expect(uploads).toHaveLength(2);
     expect((uploads[1] as { days: Array<{ day: string }> }).days.map((x) => x.day)).toEqual([isoDay(start)]);
     expect((await dashboard(webToken)).days).toEqual([
-      { day: isoDay(start - 2 * DAY), input_tokens: 100, output_tokens: 10, requests: 1 },
-      { day: isoDay(start), input_tokens: 8, output_tokens: 6, requests: 2 },
+      { day: isoDay(start - 2 * DAY), input_tokens: 100, output_tokens: 10, requests: 1, failures: 0 },
+      { day: isoDay(start), input_tokens: 8, output_tokens: 6, requests: 2, failures: 0 },
     ]);
 
     // A day with nothing used sends nothing.

@@ -269,6 +269,8 @@ export interface AttemptLog {
   kind?: FailureKind;
   message?: string;
   ms: number;
+  /** A stream's time to its first token. */
+  ttftMs?: number;
 }
 
 /** Every attempt failed, or one failed in a way no other route can fix (then `cause` is that error). */
@@ -359,7 +361,11 @@ export async function runRoute<T>(
       const result = await attempt(route);
       const end = now();
       health.recordSuccess(route, result, end);
-      attempts.push({ route, ms: end - start });
+      attempts.push({
+        route,
+        ms: end - start,
+        ...(result.ttftMs !== undefined ? { ttftMs: result.ttftMs } : {}),
+      });
       return { value: result.value, route, attempts };
     } catch (error) {
       const end = now();

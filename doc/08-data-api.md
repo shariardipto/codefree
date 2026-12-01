@@ -21,7 +21,7 @@ The CLI's connection, credential, profile, alias and MCP tables are rebuilt from
 | audit_log | id, user_id, action, device_id, created_at, meta JSON (no secrets) | Kept 90 days |
 | rate_counter | PK(key, window_start), count | Exact counters for rare events (sign-ups per IP). The key is an HMAC, never a raw IP |
 | user_settings | user_id PK, document (JSON, 8 KB at most), version, updated_at | ADR-042. Deleted with the user |
-| usage_month | PK(user_id, month `YYYY-MM`), data JSON (by day of the month, then device: `[provider, model, input, output, requests]`; the latest balance per provider), version, updated_at | ADR-043. 32 KB at most; housekeeping drops months older than about 90 days. Deleted with the user |
+| usage_month | PK(user_id, month `YYYY-MM`), data JSON (by day of the month, then device: `[provider, model, input, output, requests, failures, average latency ms, average time to first token ms]`, and `tools`: `[tool, requests, failures]`; the latest balance per provider), version, updated_at | ADR-043, ADR-051. 64 KB at most; housekeeping drops months older than about 90 days. Deleted with the user |
 | provider_key | PK(user_id, ref), sealed (`<key id>.<base64url>`), hint (last 4 characters), updated_at | ADR-041. `ref` is a connection id or `mcp:<server>:<NAME>`; 100 per user at most. Deleted with the user |
 
 Generate the Better Auth tables with its CLI, and keep them in the Drizzle schema.

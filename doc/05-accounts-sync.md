@@ -97,7 +97,7 @@ A read sends the version it has (`If-None-Match`); an unchanged document costs a
 | --- | --- |
 | Settings document | 8 KB |
 | Keys per account | 100, up to 4,096 characters each |
-| Usage | 90 days, at most 32 KB a month |
+| Usage | 90 days, at most 64 KB a month (re-measured for ADR-051: 10 models and 5 tools a day on two devices fit) |
 | Devices | 10 |
 | Reads per user (the app start, settings) | 20 a minute (burst limit through the rate-limit binding, ADR-023) |
 | Writes per user (settings, keys, usage) | 20 a minute, counted apart |

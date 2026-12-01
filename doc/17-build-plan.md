@@ -836,7 +836,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - **CLI:** `codefree models mode auto|manual`, `enable`, `disable` and `order`.
 - **Done:** unit tests cover both orders, sync tests carry the mode between clients, and gateway tests route in both modes.
 
-### P6-07 [ ] Fuller usage totals
+### P6-07 [x] Fuller usage totals
 
 - **Read:** 14-decisions (ADR-043, ADR-051); 08-data-api (usage).
 - **Make:**

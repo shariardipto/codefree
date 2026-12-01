@@ -88,6 +88,8 @@ export interface UsageEntry {
   inputTokens?: number;
   outputTokens?: number;
   latencyMs: number;
+  /** A stream's time to its first token (ADR-051). */
+  ttftMs?: number;
   errorKind?: string;
 }
 
@@ -534,6 +536,7 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
         provider: outcome.route.provider,
         model: outcome.route.model,
         latencyMs: winner?.ms ?? 0,
+        ...(winner?.ttftMs !== undefined ? { ttftMs: winner.ttftMs } : {}),
         ...(usage ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens } : {}),
       });
 

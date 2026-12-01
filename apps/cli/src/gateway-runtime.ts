@@ -182,6 +182,7 @@ export async function createLocalGateway(
           inputTokens: entry.inputTokens ?? null,
           outputTokens: entry.outputTokens ?? null,
           latencyMs: entry.latencyMs,
+          ttftMs: entry.ttftMs ?? null,
           errorKind: entry.errorKind ?? null,
         });
       },

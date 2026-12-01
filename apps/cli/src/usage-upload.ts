@@ -27,39 +27,74 @@ export interface DayTotals {
     input_tokens: number;
     output_tokens: number;
     requests: number;
+    /** ADR-051: failed requests, and averages over the successful ones. */
+    failures: number;
+    latency_ms?: number;
+    ttft_ms?: number;
   }>;
+  tools: Array<{ tool: string; requests: number; failures: number }>;
 }
 
-/** This machine's totals per day (UTC), provider and model since `since`: successful requests and all tokens. */
+/**
+ * This machine's totals per day (UTC) since `since`: per provider and model, successful requests, failures, all
+ * tokens, and the successful requests' average latency and time to first token; per tool, requests and failures.
+ */
 export async function dailyTotals(services: Services, since: number): Promise<DayTotals[]> {
   const db = await services.db();
   const rows = await db.select().from(c.usageLog).where(gte(c.usageLog.at, since));
-  const days = new Map<string, Map<string, DayTotals['usage'][number]>>();
+  type Sum = DayTotals['usage'][number] & { latencySum: number; ttftSum: number; ttftCount: number };
+  const days = new Map<
+    string,
+    { models: Map<string, Sum>; tools: Map<string, DayTotals['tools'][number]> }
+  >();
   for (const row of rows) {
     const day = isoDay(row.at);
-    const models = days.get(day) ?? new Map();
+    const entry = days.get(day) ?? { models: new Map(), tools: new Map() };
     const key = `${row.provider}\u0000${row.model}`;
-    const total = models.get(key) ?? {
+    const total = entry.models.get(key) ?? {
       provider: row.provider,
       model: row.model,
       input_tokens: 0,
       output_tokens: 0,
       requests: 0,
+      failures: 0,
+      latencySum: 0,
+      ttftSum: 0,
+      ttftCount: 0,
     };
     total.input_tokens += row.inputTokens ?? 0;
     total.output_tokens += row.outputTokens ?? 0;
-    if (!row.errorKind) total.requests += 1;
-    models.set(key, total);
-    days.set(day, models);
+    if (row.errorKind) total.failures += 1;
+    else {
+      total.requests += 1;
+      total.latencySum += row.latencyMs ?? 0;
+      if (row.ttftMs !== null && row.ttftMs !== undefined) {
+        total.ttftSum += row.ttftMs;
+        total.ttftCount += 1;
+      }
+    }
+    entry.models.set(key, total);
+    const tool = row.tool ?? 'unknown';
+    const t = entry.tools.get(tool) ?? { tool, requests: 0, failures: 0 };
+    if (row.errorKind) t.failures += 1;
+    else t.requests += 1;
+    entry.tools.set(tool, t);
+    days.set(day, entry);
   }
   return [...days.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([day, models]) => ({
+    .map(([day, { models, tools }]) => ({
       day,
       usage: [...models.values()]
-        .filter((u) => u.requests > 0 || u.input_tokens + u.output_tokens > 0)
+        .filter((u) => u.requests + u.failures > 0 || u.input_tokens + u.output_tokens > 0)
         .sort((a, b) => b.input_tokens + b.output_tokens - (a.input_tokens + a.output_tokens))
-        .slice(0, 100),
+        .slice(0, 100)
+        .map(({ latencySum, ttftSum, ttftCount, ...u }) => ({
+          ...u,
+          ...(u.requests > 0 ? { latency_ms: Math.round(latencySum / u.requests) } : {}),
+          ...(ttftCount > 0 ? { ttft_ms: Math.round(ttftSum / ttftCount) } : {}),
+        })),
+      tools: [...tools.values()].sort((a, b) => b.requests - a.requests).slice(0, 30),
     }))
     .filter((d) => d.usage.length > 0);
 }

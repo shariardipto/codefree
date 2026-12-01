@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Daily usage totals for the dashboard (ADR-043; doc/08-data-api.md, usage).
-//   POST /api/v1/usage       a device's totals for some days (tokens in and out, and requests, per provider and
-//                            model), and any balances its providers reported. Only devices: the website runs no AI
+//   POST /api/v1/usage       a device's totals for some days (per provider and model: tokens in and out, requests,
+//                            failures, average latency and time to first token; per tool: requests and failures;
+//                            ADR-051), and any balances its providers reported. Only devices: the website runs no AI
 //   GET  /api/v1/usage?days= the account's totals for the last `days` days (1 to 90): per day, per model, balances
 // One row per user per month (usage_month): an upload writes each month it touches once, and a 90-day read is at
 // most four rows. A device's part of a day is replaced, never added to, so a repeat upload doesn't count twice.
@@ -15,8 +16,8 @@ import { type AppContext, type AppEnv, jsonBody, limitWrites, nowOf, requireCall
 const DAY = 24 * 60 * 60 * 1000;
 /** How far back the dashboard looks, and how long rows are kept (housekeeping.ts). */
 export const USAGE_DAYS = 90;
-/** A month row's cap as JSON: about 30 days of a heavy user's models on a few devices. */
-export const USAGE_MONTH_MAX_BYTES = 32 * 1024;
+/** A month row's cap as JSON: 30 days of a heavy user's models and tools on a few devices (re-measured for ADR-051). */
+export const USAGE_MONTH_MAX_BYTES = 64 * 1024;
 
 const count = z.number().int().min(0).max(1e12);
 const Upload = z.object({
@@ -32,9 +33,17 @@ const Upload = z.object({
               input_tokens: count,
               output_tokens: count,
               requests: count,
+              failures: count.optional(),
+              /** Averages over the day's requests, in milliseconds. */
+              latency_ms: count.optional(),
+              ttft_ms: count.optional(),
             }),
           )
           .max(100),
+        tools: z
+          .array(z.object({ tool: z.string().min(1).max(40), requests: count, failures: count }))
+          .max(30)
+          .optional(),
       }),
     )
     .max(40),
@@ -51,11 +60,18 @@ const Upload = z.object({
     .optional(),
 });
 
-/** One provider and model's totals: [provider, model, input tokens, output tokens, requests]. */
-type Entry = [string, string, number, number, number];
+/**
+ * One provider and model's totals: [provider, model, input tokens, output tokens, requests, failures, average latency
+ * ms, average time to first token ms]. Rows written before ADR-051 end after requests.
+ */
+type Entry = [string, string, number, number, number, number?, number?, number?];
+/** One tool's totals: [tool, requests, failures]. */
+type ToolEntry = [string, number, number];
 interface MonthData {
   /** By day of the month ("01" to "31"), then device id. */
   days: Record<string, Record<string, Entry[]>>;
+  /** The same, per tool (ADR-051). */
+  tools?: Record<string, Record<string, ToolEntry[]>>;
   /** The latest balance per provider: [remaining, unit, checked]. */
   balances?: Record<string, [number, string, string]>;
 }
@@ -75,6 +91,35 @@ function monthsBetween(first: string, last: string): string[] {
 }
 
 const isDevice = (kind: string | undefined) => kind !== undefined && kind !== 'web';
+
+/** A weighted average of two averages, by their counts; undefined when neither has one. */
+function blend(
+  a: number | null | undefined,
+  na: number,
+  b: number | null | undefined,
+  nb: number,
+): number | undefined {
+  // Stored rows hold null for a missing average (JSON has no undefined).
+  if (a == null) return b ?? undefined;
+  if (b == null) return a;
+  const n = na + nb;
+  return n === 0 ? undefined : Math.round((a * na + b * nb) / n);
+}
+
+/** Adds one model's totals to another's. */
+function merge(was: Entry, add: Entry): Entry {
+  const [provider, model] = add;
+  return [
+    provider,
+    model,
+    was[2] + add[2],
+    was[3] + add[3],
+    was[4] + add[4],
+    (was[5] ?? 0) + (add[5] ?? 0),
+    blend(was[6], was[4], add[6], add[4]),
+    blend(was[7], was[4], add[7], add[4]),
+  ];
+}
 
 /** Writes one month for one device, re-reading and retrying if another device wrote it in between. */
 async function writeMonth(
@@ -122,25 +167,36 @@ export function usageRoutes(app: Hono<AppEnv>): void {
     const oldest = isoDay(now - (USAGE_DAYS + 2) * DAY);
     const newest = isoDay(now + DAY);
     const byMonth = new Map<string, Map<string, Entry[]>>();
-    for (const { day, usage } of upload.days) {
+    const toolsByMonth = new Map<string, Map<string, ToolEntry[]>>();
+    for (const { day, usage, tools } of upload.days) {
       if (Number.isNaN(Date.parse(`${day}T00:00:00Z`)) || day < oldest || day > newest)
         throw new CodefreeError('invalid_request', `days: ${day} is outside the last ${USAGE_DAYS} days.`);
       // Sums repeats of one provider and model within the day.
       const sums = new Map<string, Entry>();
       for (const u of usage) {
         const key = `${u.provider}\u0000${u.model}`;
-        const was = sums.get(key) ?? [u.provider, u.model, 0, 0, 0];
-        sums.set(key, [
+        const entry: Entry = [
           u.provider,
           u.model,
-          was[2] + u.input_tokens,
-          was[3] + u.output_tokens,
-          was[4] + u.requests,
-        ]);
+          u.input_tokens,
+          u.output_tokens,
+          u.requests,
+          u.failures ?? 0,
+          u.latency_ms,
+          u.ttft_ms,
+        ];
+        const was = sums.get(key);
+        sums.set(key, was ? merge(was, entry) : entry);
       }
       const month = byMonth.get(monthOf(day)) ?? new Map<string, Entry[]>();
       month.set(day.slice(8, 10), [...sums.values()]);
       byMonth.set(monthOf(day), month);
+      const toolMonth = toolsByMonth.get(monthOf(day)) ?? new Map<string, ToolEntry[]>();
+      toolMonth.set(
+        day.slice(8, 10),
+        (tools ?? []).map((t): ToolEntry => [t.tool, t.requests, t.failures]),
+      );
+      toolsByMonth.set(monthOf(day), toolMonth);
     }
     const balances = upload.balances ?? [];
     const current = monthOf(isoDay(now));
@@ -152,6 +208,14 @@ export function usageRoutes(app: Hono<AppEnv>): void {
           if (entries.length > 0) devices[deviceId] = entries;
           else delete devices[deviceId];
           data.days[day] = devices;
+          const tools = toolsByMonth.get(month)?.get(day) ?? [];
+          const toolDevices = data.tools?.[day] ?? {};
+          if (tools.length > 0) toolDevices[deviceId] = tools;
+          else delete toolDevices[deviceId];
+          if (Object.keys(toolDevices).length > 0) {
+            data.tools ??= {};
+            data.tools[day] = toolDevices;
+          } else if (data.tools) delete data.tools[day];
         }
         if (month === current && balances.length > 0) {
           data.balances ??= {};
@@ -173,8 +237,12 @@ export function usageRoutes(app: Hono<AppEnv>): void {
       .select({ month: s.usageMonth.month, data: s.usageMonth.data })
       .from(s.usageMonth)
       .where(and(eq(s.usageMonth.userId, userId), inArray(s.usageMonth.month, monthsBetween(first, last))));
-    const perDay = new Map<string, { input_tokens: number; output_tokens: number; requests: number }>();
+    const perDay = new Map<
+      string,
+      { input_tokens: number; output_tokens: number; requests: number; failures: number }
+    >();
     const perModel = new Map<string, Entry>();
+    const perTool = new Map<string, ToolEntry>();
     const balances: Record<string, [number, string, string]> = {};
     for (const { month, data } of rows.sort((a, b) => a.month.localeCompare(b.month))) {
       const parsed = JSON.parse(data) as MonthData;
@@ -183,15 +251,21 @@ export function usageRoutes(app: Hono<AppEnv>): void {
         const day = `${month}-${dd}`;
         if (day < first || day > last) continue;
         for (const entries of Object.values(devices))
-          for (const [provider, model, input, output, requests] of entries) {
-            const total = perDay.get(day) ?? { input_tokens: 0, output_tokens: 0, requests: 0 };
-            total.input_tokens += input;
-            total.output_tokens += output;
-            total.requests += requests;
+          for (const entry of entries) {
+            const total = perDay.get(day) ?? { input_tokens: 0, output_tokens: 0, requests: 0, failures: 0 };
+            total.input_tokens += entry[2];
+            total.output_tokens += entry[3];
+            total.requests += entry[4];
+            total.failures += entry[5] ?? 0;
             perDay.set(day, total);
-            const key = `${provider}\u0000${model}`;
-            const was = perModel.get(key) ?? [provider, model, 0, 0, 0];
-            perModel.set(key, [provider, model, was[2] + input, was[3] + output, was[4] + requests]);
+            const key = `${entry[0]}\u0000${entry[1]}`;
+            const was = perModel.get(key);
+            perModel.set(key, was ? merge(was, entry) : entry);
+          }
+        for (const tools of Object.values(parsed.tools?.[dd] ?? {}))
+          for (const [tool, requests, failures] of tools) {
+            const was = perTool.get(tool) ?? [tool, 0, 0];
+            perTool.set(tool, [tool, was[1] + requests, was[2] + failures]);
           }
       }
     }
@@ -200,14 +274,20 @@ export function usageRoutes(app: Hono<AppEnv>): void {
       to: last,
       days: [...perDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, t]) => ({ day, ...t })),
       by_model: [...perModel.values()]
-        .map(([provider, model, input_tokens, output_tokens, requests]) => ({
+        .map(([provider, model, input_tokens, output_tokens, requests, failures, latency_ms, ttft_ms]) => ({
           provider,
           model,
           input_tokens,
           output_tokens,
           requests,
+          failures: failures ?? 0,
+          ...(latency_ms != null ? { latency_ms } : {}),
+          ...(ttft_ms != null ? { ttft_ms } : {}),
         }))
         .sort((a, b) => b.input_tokens + b.output_tokens - (a.input_tokens + a.output_tokens)),
+      by_tool: [...perTool.values()]
+        .map(([tool, requests, failures]) => ({ tool, requests, failures }))
+        .sort((a, b) => b.requests - a.requests),
       balances: Object.entries(balances).map(([provider, [remaining, unit, checked]]) => ({
         provider,
         remaining,
