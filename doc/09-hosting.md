@@ -234,7 +234,7 @@ There are also `install.sh` and `install.ps1` scripts. Windows binaries are sign
 ## Self-hosting (Docker)
 
 - **Image:** `ghcr.io/<org>/codefree-server`, built from `entry.node.ts`.
-- **Runs with:** a SQLite file at `/data/codefree.db`, an in-process live hub and in-memory rate limits.
+- **Runs with:** a SQLite file at `/data/codefree.db` and in-memory rate limits.
 - **Started from:** `deploy/docker/compose.yaml`.
 - **HTTPS:** through the user's own proxy. Set `CODEFREE_PROXY_IP_HEADER` (e.g. `x-forwarded-for`) to the header that proxy writes. Otherwise the socket address is the client IP.
 - **Web app:** the container serves it too.
