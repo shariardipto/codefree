@@ -10,7 +10,12 @@ export type MetaKey =
   | 'email'
   | 'vault_key_version'
   | 'endpoints'
-  | 'mode';
+  | 'mode'
+  /** The settings document and its version (settings-sync.ts), and the keys sealed under the local master key. */
+  | 'settings'
+  | 'settings_keys'
+  /** The models discovered for a connection on this machine. */
+  | `models:${string}`;
 
 export async function getMeta<T = unknown>(db: ClientDb, key: MetaKey): Promise<T | undefined> {
   const [row] = await db.select().from(c.meta).where(eq(c.meta.key, key));

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The local gateway as the CLI runs it: tool tokens from local_token, routes from the projection, route health
 // persisted in router_state, one usage row per attempt. `codefree gateway start` binds it; `chat` calls it in-process.
+// It reads the account's settings on demand, never while idle (ADR-042): when a request names a model or profile it
+// doesn't know, or a provider rejects a key (at most every 5 minutes), and every 6 hours while it's in use.
 import { toBase64Url } from '@codefree/crypto';
 import { clientSchema as c } from '@codefree/db/client';
 import {
@@ -18,11 +20,20 @@ import {
   type TokenStore,
 } from '@codefree/gateway-core/server';
 import { and, eq, gt, isNotNull, isNull, like, or } from 'drizzle-orm';
+import { parseArgs } from './args.js';
 import { cachedCatalog } from './catalog.js';
+import { sessionToken } from './commands/common.js';
 import { CliMcpHub } from './mcp/hub.js';
 import { loadResolverData } from './resolver-data.js';
 import type { Services } from './services.js';
+import { cachedSettings, pullSettings } from './settings-sync.js';
 import { loadItemKeys } from './vault.js';
+
+/** Requests that reach a provider: the ones a missing model or a stale key can fail. */
+const MODEL_PATHS = /^\/v1\/(?:chat\/completions|completions|responses|messages|embeddings|images\/|audio\/)/;
+/** How often a failing request may read the settings, and how often a gateway in use reads them anyway. */
+export const ON_DEMAND_EVERY_MS = 5 * 60_000;
+export const IN_USE_EVERY_MS = 6 * 60 * 60_000;
 
 export const DEFAULT_GATEWAY_PORT = 4141;
 const HEALTH_ROW = 'health';
@@ -160,7 +171,9 @@ export async function createLocalGateway(
 
   // /mcp: Codefree's own tools, and the MCP servers this device approved (ADR-027).
   const mcp = new CliMcpHub(services);
-  const handler = createGateway({
+  // Set when a provider rejects a key during a request: the settings may hold a newer one.
+  let keyRejected = false;
+  const inner = createGateway({
     port,
     adminToken,
     tokens,
@@ -173,6 +186,7 @@ export async function createLocalGateway(
     fetch: services.fetch,
     usage: {
       record: async (entry) => {
+        if (entry.errorKind === 'auth') keyRejected = true;
         await db.insert(c.usageLog).values({
           at: entry.at,
           tool: entry.tool,
@@ -186,5 +200,27 @@ export async function createLocalGateway(
       },
     },
   });
+  const ctx = { services, args: parseArgs([]) };
+  /** Reads the account's settings; true if they changed (the routes are reloaded then). */
+  const refresh = async (): Promise<boolean> => {
+    const result = await pullSettings(ctx, { force: true }).catch(() => 'failed');
+    if (result !== 'pulled') return false;
+    await reload();
+    return true;
+  };
+  let lastOnDemand = 0;
+  const handler = async (request: Request): Promise<Response> => {
+    if (!MODEL_PATHS.test(new URL(request.url).pathname)) return inner(request);
+    const signedIn = Boolean(await sessionToken(services));
+    if (signedIn && now() - (await cachedSettings(db)).pulledAt > IN_USE_EVERY_MS) void refresh();
+    const again = request.clone();
+    keyRejected = false;
+    const res = await inner(request);
+    // An unknown model or profile, or a key the provider refused: maybe another device just changed it.
+    const stale = res.status === 404 || (res.status >= 400 && keyRejected);
+    if (!stale || !signedIn || now() - lastOnDemand < ON_DEMAND_EVERY_MS) return res;
+    lastOnDemand = now();
+    return (await refresh()) ? inner(again) : res;
+  };
   return { handler, adminToken, port, saveHealth, reload, close: () => mcp.close() };
 }

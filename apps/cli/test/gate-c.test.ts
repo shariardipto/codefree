@@ -7,11 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Script, scriptedModel } from '@codefree/agent/testing';
-import { importVaultKey } from '@codefree/crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { openWorkspace } from '../src/agent/workspace.js';
 import { ExitCode } from '../src/index.js';
-import { createWorld, PASSPHRASE } from './harness.js';
+import { createWorld } from './harness.js';
 
 const world = createWorld();
 const GATE_C = fileURLToPath(new URL('../../../e2e/gate-c/', import.meta.url));
@@ -28,15 +27,10 @@ const testsPass = async () =>
 describe('Gate C', () => {
   it("C1.1 terminal: `codefree run --json` makes the sample repo's failing test pass with synced keys and a pinned profile", async () => {
     const webToken = await world.seedAccount('u-gate-c', 'gate-c@example.com');
-    const vault = await world.createAccountVault('u-gate-c', webToken);
-    await world.addFromWeb(webToken, {
-      key: await importVaultKey(vault.vaultKey),
-      userId: 'u-gate-c',
-      keyVersion: 1,
-    });
+    await world.addFromWeb(webToken);
     const model = scriptedModel(script);
-    const ci = world.device({ webToken, interactive: false, stdin: `${PASSPHRASE}\n`, model: model.fetch });
-    expect(await ci.run('login', '--name', 'ci', '--passphrase-stdin', '--json')).toBe(ExitCode.ok);
+    const ci = world.device({ webToken, interactive: false, model: model.fetch });
+    expect(await ci.run('login', '--name', 'ci', '--json')).toBe(ExitCode.ok);
     expect(await ci.run('sync', '--json')).toBe(ExitCode.ok);
     expect(await ci.run('profiles', 'list', '--json')).toBe(ExitCode.ok);
     expect(ci.io.json()).toEqual([expect.objectContaining({ name: 'coding', mode: 'pinned' })]);

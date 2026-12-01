@@ -35,7 +35,7 @@ async function machine(webToken: string, name: string): Promise<Device> {
   for (const [key, value] of Object.entries(process.env)) if (!/^CODEFREE_/i.test(key)) env[key] = value;
   env.ECHO_MCP_SCRIPT = SCRIPT;
   env.ECHO_MCP_LOG = join(logs, `${name}.log`);
-  expect(await device.run('login', '--name', name, '--passphrase-stdin', '--json')).toBe(ExitCode.ok);
+  expect(await device.run('login', '--name', name, '--json')).toBe(ExitCode.ok);
   return device;
 }
 
@@ -79,7 +79,6 @@ describe('MCP', () => {
 
   beforeAll(async () => {
     const webToken = await world.seedAccount('u-mcp', 'mcp@example.com');
-    await world.createAccountVault('u-mcp', webToken);
     a = await machine(webToken, 'a');
     b = await machine(webToken, 'b');
     for (const [device, set] of [

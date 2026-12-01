@@ -688,7 +688,7 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
   - one row per user per month (an upload writes each month it touches once; a 90-day read is four rows at most); the daily cron drops months older than about 90 days
 - **Done:** API tests cover an upload, a repeat upload of the same day (no double count), the 90-day cut, and the rows written.
 
-### P5-06 [ ] CLI on the settings document
+### P5-06 [x] CLI on the settings document
 
 - **Read:** 07-clients (CLI); 04-gateway (routing); 14-decisions (ADR-042).
 - **Make:**

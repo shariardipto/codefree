@@ -5,33 +5,29 @@ import { clientSchema } from '@codefree/db/client';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createLocalGateway } from '../src/gateway-runtime.js';
 import { ExitCode } from '../src/index.js';
-import { createWorld, GROQ_KEY, PASSPHRASE } from './harness.js';
+import { createWorld, GROQ_KEY } from './harness.js';
 
 const world = createWorld();
 afterAll(() => world.close());
 
 describe('codefree CLI', () => {
-  it('two machines: sign in, unlock, add a key, chat, and the second machine uses the synced key', async () => {
+  it('two machines: sign in, add a key, pick a model, chat, and the second machine uses the same key', async () => {
     const webToken = await world.seedAccount('u1', 'ada@example.com');
-    await world.createAccountVault('u1', webToken);
 
-    // Machine A: interactive.
-    const a = world.device({ webToken, answers: [PASSPHRASE] });
+    // Machine A: sign in (no passphrase, no unlock: ADR-041).
+    const a = world.device({ webToken });
     expect(await a.run('whoami')).toBe(ExitCode.authRequired);
     expect(await a.run('login', '--name', 'laptop', '--json')).toBe(ExitCode.ok);
-    expect(a.io.json()).toEqual({
-      signed_in: true,
-      email: 'ada@example.com',
-      server: 'http://api.test',
-      vault: 'unlocked',
-    });
+    expect(a.io.json()).toEqual({ signed_in: true, email: 'ada@example.com', server: 'http://api.test' });
 
     a.io.stdin = `${GROQ_KEY}\n`;
     expect(await a.run('providers', 'add', 'groq', '--key-stdin', '--json')).toBe(ExitCode.ok);
     expect(a.io.json()).toMatchObject({ provider: 'groq', models: 2 });
     expect(world.providerCalls).toContain('GET /openai/v1/models');
 
-    expect(await a.run('profiles', 'add', 'coding', '--model', 'qwen-coder', '--json')).toBe(ExitCode.ok);
+    // Pick the model: it becomes the default profile's model.
+    expect(await a.run('models', 'use', 'qwen-coder', '--json')).toBe(ExitCode.ok);
+    expect(a.io.json()).toMatchObject({ model: 'qwen-coder', profile: 'coding' });
     expect(await a.run('profiles', 'list', '--json')).toBe(ExitCode.ok);
     expect(a.io.json()).toEqual([{ name: 'coding', mode: 'pinned', strategy: null, models: ['qwen-coder'] }]);
 
@@ -47,29 +43,26 @@ describe('codefree CLI', () => {
     });
 
     expect(await a.run('whoami', '--json')).toBe(ExitCode.ok);
-    expect(a.io.json()).toMatchObject({
-      email: 'ada@example.com',
-      vault: 'unlocked',
-      device: { name: 'laptop', kind: 'cli' },
-    });
+    expect(a.io.json()).toMatchObject({ email: 'ada@example.com', device: { name: 'laptop', kind: 'cli' } });
 
-    // Machine B: a CI runner, no prompts, passphrase on stdin.
-    const b = world.device({ webToken, interactive: false, stdin: `${PASSPHRASE}\n` });
-    expect(await b.run('login', '--passphrase-stdin', '--json')).toBe(ExitCode.ok);
-    expect(b.io.json()).toMatchObject({ vault: 'unlocked' });
+    // Machine B: a CI runner, no prompts. Signing in is all it takes.
+    const b = world.device({ webToken, interactive: false });
+    expect(await b.run('login', '--json')).toBe(ExitCode.ok);
     expect(await b.run('sync', '--json')).toBe(ExitCode.ok);
-    expect(b.io.json()).toMatchObject({ pending: 0, unreadable: 0 });
     expect(await b.run('providers', 'list', '--json')).toBe(ExitCode.ok);
-    expect(b.io.json()).toEqual([expect.objectContaining({ provider: 'groq', models: 2, keys: ['…mnop'] })]);
+    expect(b.io.json()).toEqual([
+      expect.objectContaining({ provider: 'groq', model: 'qwen-coder', enabled: true, keys: ['…mnop'] }),
+    ]);
     expect(await b.run('chat', 'from', 'b', '--json')).toBe(ExitCode.ok);
     expect(b.io.json()).toMatchObject({ model: 'codefree/coding', text: 'echo: from b' });
 
-    // The server only ever saw ciphertext.
-    const stored = JSON.stringify(
-      await world.deps.db.select().from((await import('@codefree/db')).serverSchema.syncItem),
-    );
-    expect(stored).not.toContain(GROQ_KEY);
-    expect(stored).not.toContain('qwen-coder');
+    // The server keeps the key sealed (ADR-041), and the settings hold no key.
+    const { serverSchema } = await import('@codefree/db');
+    const keys = JSON.stringify(await world.deps.db.select().from(serverSchema.providerKey));
+    expect(keys).not.toContain(GROQ_KEY);
+    const settings = JSON.stringify(await world.deps.db.select().from(serverSchema.userSettings));
+    expect(settings).toContain('qwen-coder');
+    expect(settings).not.toContain(GROQ_KEY);
   });
 
   it('marks embedding models, and the gateway sends /v1/embeddings to them only', async () => {
@@ -115,17 +108,14 @@ describe('codefree CLI', () => {
     });
   });
 
-  it('refuses to work locked, and maps failures to exit codes and --json errors', async () => {
+  it('has no unlock step any more, and maps failures to exit codes and --json errors', async () => {
     const webToken = await world.seedAccount('u2', 'bo@example.com');
-    await world.createAccountVault('u2', webToken);
-    const c = world.device({ webToken, answers: ['wrong passphrase!!'] });
-    expect(await c.run('login', '--json')).toBe(ExitCode.error);
-    expect(c.io.json()).toEqual({ error: { code: 'wrong_secret', message: 'Wrong passphrase.' } });
-    c.io.stdin = PASSPHRASE;
-    expect(await c.run('unlock', '--passphrase-stdin', '--json')).toBe(ExitCode.ok);
-    expect(await c.run('lock')).toBe(ExitCode.ok);
-    expect(await c.run('profiles', 'add', 'x', '--model', 'm', '--json')).toBe(ExitCode.authRequired);
-    expect(c.io.json()).toMatchObject({ error: { code: 'locked' } });
+    const c = world.device({ webToken });
+    expect(await c.run('login', '--json')).toBe(ExitCode.ok);
+    expect(await c.run('unlock')).toBe(ExitCode.usage);
+    expect(await c.run('lock')).toBe(ExitCode.usage);
+    expect(await c.run('profiles', 'add', 'Bad Name', '--model', 'm', '--json')).toBe(ExitCode.usage);
+    expect(await c.run('models', 'use', 'nothing-offers-this', '--json')).toBe(ExitCode.usage);
     expect(await c.run('frobnicate')).toBe(ExitCode.usage);
     expect(await c.run('providers', 'add', 'not-a-provider')).toBe(ExitCode.usage);
     expect(await c.run('logout', '--json')).toBe(ExitCode.ok);
@@ -145,10 +135,9 @@ describe('codefree CLI', () => {
       'session',
       'catalog',
       'providers',
-      'vault',
+      'settings',
       'secrets',
       'manifests',
-      'local data',
     ]);
     expect(report.checks.find((c) => c.check === 'server')?.ok).toBe(true);
     expect(await d.run('help')).toBe(ExitCode.ok);

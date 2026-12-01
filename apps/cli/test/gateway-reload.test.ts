@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { createLocalGateway, gatewayAdminToken, type LocalGateway } from '../src/gateway-runtime.js';
 import { ExitCode } from '../src/index.js';
 import { readLines } from '../src/io.js';
-import { createWorld, GROQ_KEY, PASSPHRASE } from './harness.js';
+import { createWorld, GROQ_KEY } from './harness.js';
 
 const world = createWorld();
 afterAll(() => world.close());
@@ -51,10 +51,9 @@ describe('a running gateway and changes made on this machine', () => {
     expect(await status()).toMatchObject({ connections: 1, profiles: 1 });
   });
 
-  it('pulls what the desktop app pushed through the bridge, and the gateway reloads', async () => {
+  it('reads the settings after the desktop app changes them through the bridge, and the gateway reloads', async () => {
     const webToken = await world.seedAccount('u-reload', 'reload@example.com');
-    await world.createAccountVault('u-reload', webToken);
-    const { d, sent } = await withGateway({ webToken, answers: [PASSPHRASE] });
+    const { d, sent } = await withGateway({ webToken, answers: [] });
     expect(await d.run('login', '--json')).toBe(ExitCode.ok);
 
     const toBridge = new PassThrough();
@@ -63,22 +62,17 @@ describe('a running gateway and changes made on this machine', () => {
     const done = d.run('bridge', '--stdio').finally(() => fromBridge.end());
     const answers = readLines(fromBridge)[Symbol.asyncIterator]();
     sent.length = 0;
-    const tombstone = {
-      item_id: crypto.randomUUID(),
-      updated_at: Date.now(),
-      deleted: true,
-      ciphertext: null,
-    };
+    // The app saves a key (ADR-041), as its provider screen does.
     toBridge.write(
-      `${JSON.stringify({ id: 1, kind: 'api', method: 'POST', path: '/api/v1/sync/push', body: JSON.stringify({ items: [tombstone] }) })}\n`,
+      `${JSON.stringify({ id: 1, kind: 'api', method: 'PUT', path: '/api/v1/keys/c-groq', body: JSON.stringify({ key: GROQ_KEY }) })}\n`,
     );
     const { value } = await answers.next();
     expect(JSON.parse(value as string)).toMatchObject({ id: 1, status: 200 });
     toBridge.end();
     expect(await done).toBe(ExitCode.ok);
 
-    const push = sent.findIndex((s) => s.endsWith('/api/v1/sync/push'));
-    const pull = sent.findIndex((s, i) => i > push && s.includes('/api/v1/sync/pull'));
+    const push = sent.findIndex((s) => s.endsWith('/api/v1/keys/c-groq'));
+    const pull = sent.findIndex((s, i) => i > push && s.includes('/api/v1/settings'));
     const reload = sent.findIndex((s, i) => i > pull && s === 'POST http://127.0.0.1:4141/local/reload');
     expect(
       [push, pull, reload].every((i) => i >= 0),

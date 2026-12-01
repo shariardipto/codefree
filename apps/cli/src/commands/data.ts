@@ -1,29 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
-// providers, models, profiles, tokens, usage and sync: the local data commands.
+// providers, models, profiles, tokens, usage and sync: the local data commands. Changes go to the settings document
+// (settings-sync.ts): the account's when signed in, this machine's in local mode.
 import { listModels, type ProviderEndpoint } from '@codefree/adapters';
 import { catalogProvider } from '@codefree/catalog';
 import { clientSchema as c } from '@codefree/db/client';
 import { assertUrlAllowed, UrlBlockedError } from '@codefree/gateway-core/server';
 import { PROVIDERS } from '@codefree/registry';
+import { type Connection, keyHint, type ModelEntry, type Profile, type SettingsChange } from '@codefree/sync';
 import { desc, eq, gte, like } from 'drizzle-orm';
 import { flag, flagAll, has } from '../args.js';
 import { cachedCatalog, loadCliCatalog, modelEntry } from '../catalog.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
+import { reloadGateway } from '../gateway-reload.js';
 import { ask } from '../io.js';
-import {
-  type ConnectionData,
-  credentialSecret,
-  deleteItem,
-  keyHint,
-  type ModelEntry,
-  type ProfileData,
-  writeItem,
-} from '../items.js';
-import { localDeviceId } from '../local.js';
+import { getMeta } from '../local.js';
 import { isLocalProvider, localProviders } from '../manifests.js';
 import { endpointFor, providerInfo } from '../resolver-data.js';
-import { requireItemKeys } from '../vault.js';
-import { type Ctx, emit, runSync, sessionToken, syncIfSignedIn } from './common.js';
+import {
+  cachedSettings,
+  changeSettings,
+  keyValue,
+  pullSettings,
+  rebuildFromSettings,
+  rememberModels,
+} from '../settings-sync.js';
+import { type Ctx, emit, sessionToken } from './common.js';
 
 async function readKey(ctx: Ctx, providerName: string): Promise<string> {
   const key = has(ctx.args, 'key-stdin')
@@ -58,7 +59,6 @@ async function providersAdd(ctx: Ctx, providerId: string | undefined): Promise<v
   if (!info && providerId !== 'custom')
     throw usageError(`Unknown provider '${providerId}'. Use \`custom --base-url <url>\` for others.`);
   if (!info && !baseUrl) throw usageError('A custom provider needs --base-url.');
-  const keys = await requireItemKeys(ctx.services); // after the input checks, so typos get a usage error
   const local = info?.local === true || has(ctx.args, 'local');
   const endpoint = endpointFor(providerId, baseUrl ?? null, added);
   if (!endpoint) throw usageError('Missing --base-url.');
@@ -79,33 +79,37 @@ async function providersAdd(ctx: Ctx, providerId: string | undefined): Promise<v
   const modelIds = [...new Set([...(requested.length > 0 ? requested : discovered), ...embeddings])];
   if (modelIds.length === 0) throw usageError('No models found. Name them with --model <id>.');
   const db = await ctx.services.db();
-  const deviceId = await localDeviceId(db);
-  const now = ctx.services.clock.now();
   const { catalog } =
     info && !fromManifest ? await loadCliCatalog(ctx.services, ctx.args) : { catalog: null };
-  const data: ConnectionData = {
+  // The catalog lists a known provider's models on every device; anything else names its models in the document.
+  const inCatalog = catalogProvider(catalog, providerId) !== undefined;
+  const connection: Connection = {
+    id: crypto.randomUUID(),
     provider: info ? providerId : 'custom',
     label: flag(ctx.args, 'label') ?? name,
     // A manifest added here isn't on the user's other devices: there the URL makes it a custom endpoint.
     ...(baseUrl || fromManifest ? { base_url: endpoint.baseUrl } : {}),
-    models: modelIds.map((id) => modelEntry(catalog, providerId, id, { embedding: embeddings.includes(id) })),
     ...(local ? { local: true } : {}),
+    enabled: true,
+    ...(requested[0] ? { model: requested[0] } : {}),
+    ...(requested.length > 0 || !inCatalog ? { models: modelIds.slice(0, 100) } : {}),
+    ...(secret ? { key_hint: keyHint(secret) } : {}),
   };
-  const connectionId = await writeItem(db, keys, deviceId, 'connection', data, { now });
-  if (secret)
-    await writeItem(
-      db,
-      keys,
-      deviceId,
-      'credential',
-      { connection_id: connectionId, secret, hint: keyHint(secret) },
-      { now },
-    );
-  await syncIfSignedIn(ctx);
+  // This machine keeps the facts it learned (context windows, tools), so it routes exactly as before.
+  await rememberModels(
+    db,
+    connection.id,
+    modelIds.map((id) => modelEntry(catalog, providerId, id, { embedding: embeddings.includes(id) })),
+  );
+  await changeSettings(
+    ctx,
+    [{ op: 'connect', connection }],
+    secret ? { set: [{ ref: connection.id, value: secret }] } : {},
+  );
   emit(
     ctx,
-    { id: connectionId, provider: data.provider, models: modelIds.length },
-    () => `Added ${data.label} with ${modelIds.length} models (${connectionId}).`,
+    { id: connection.id, provider: connection.provider, models: modelIds.length },
+    () => `Added ${connection.label} with ${modelIds.length} models (${connection.id}).`,
   );
 }
 
@@ -133,10 +137,13 @@ export async function providers(
     const catalog = await cachedCatalog(ctx.services);
     const list = rows.map((r) => {
       const probe = catalogProvider(catalog, r.providerId ?? '')?.probe;
+      const facts = (r.discovery ?? {}) as { enabled?: boolean; model?: string | null };
       return {
         id: r.id,
         provider: r.providerId,
         label: r.label,
+        enabled: facts.enabled !== false,
+        model: facts.model ?? null,
         models: r.enabledModels.length,
         keys: creds.filter((k) => k.connectionId === r.id).map((k) => k.hint),
         disabled:
@@ -150,8 +157,8 @@ export async function providers(
             .map(
               (p) =>
                 `${p.id.slice(0, 8)}  ${p.label}  ${p.models} models  ${p.keys.join(', ') || 'no key'}${
-                  p.disabled ? `  (disabled by the nightly probe since ${p.disabled.since})` : ''
-                }`,
+                  p.enabled ? '' : '  (turned off)'
+                }${p.disabled ? `  (disabled by the nightly probe since ${p.disabled.since})` : ''}`,
             )
             .join('\n'),
     );
@@ -161,10 +168,7 @@ export async function providers(
     const conn = await connectionOrThrow(ctx, target);
     const endpoint = endpointFor(conn.providerId ?? 'custom', conn.baseUrl, await localProviders(db));
     if (!endpoint) throw new CliError('This connection has no endpoint.', ExitCode.error);
-    const [cred] = await db.select().from(c.credential).where(eq(c.credential.connectionId, conn.id));
-    const secret = cred
-      ? await credentialSecret(await requireItemKeys(ctx.services), cred.id, cred.secretEnc)
-      : undefined;
+    const secret = await keyValue(ctx.services, conn.id);
     const models = await discover(ctx, endpoint, secret);
     emit(
       ctx,
@@ -175,21 +179,64 @@ export async function providers(
   }
   if (action === 'remove') {
     const conn = await connectionOrThrow(ctx, target);
-    const deviceId = await localDeviceId(db);
-    const now = ctx.services.clock.now();
-    const local = !(await sessionToken(ctx.services));
-    for (const cred of await db.select().from(c.credential).where(eq(c.credential.connectionId, conn.id))) {
-      await deleteItem(db, deviceId, cred.id, now, local);
-    }
-    await deleteItem(db, deviceId, conn.id, now, local);
-    await syncIfSignedIn(ctx);
+    await changeSettings(ctx, [{ op: 'disconnect', id: conn.id }], { remove: [conn.id] });
     emit(ctx, { removed: conn.id }, () => `Removed ${conn.label}.`);
     return;
   }
-  throw usageError('Usage: codefree providers add|list|test|remove');
+  if (action === 'enable' || action === 'disable') {
+    const conn = await connectionOrThrow(ctx, target);
+    const enabled = action === 'enable';
+    await changeSettings(ctx, [{ op: 'enable', id: conn.id, enabled }]);
+    emit(ctx, { id: conn.id, enabled }, () => `${enabled ? 'Turned on' : 'Turned off'} ${conn.label}.`);
+    return;
+  }
+  throw usageError('Usage: codefree providers add|list|test|enable|disable|remove');
 }
 
-export async function models(ctx: Ctx): Promise<void> {
+/**
+ * `models use <model>`: the model to use. It becomes the connection's chosen model and the default profile's only
+ * model, so `chat`, `setup` and the tools use it (the simple flow: sign in, provider, key, model, use).
+ */
+async function useModel(ctx: Ctx, model: string | undefined): Promise<void> {
+  if (!model) throw usageError('Usage: codefree models use <model> [--connection <id>] [--profile <name>]');
+  const db = await ctx.services.db();
+  const rows = await db.select().from(c.connection);
+  const named = flag(ctx.args, 'connection');
+  const conn = named
+    ? rows.find((r) => r.id.startsWith(named))
+    : (rows.find((r) => r.enabledModels.includes(model)) ?? (rows.length === 1 ? rows[0] : undefined));
+  if (!conn)
+    throw new CliError(
+      named ? `No connection ${named}.` : `No connection offers ${model}. See \`codefree models\`.`,
+      ExitCode.usage,
+      'not_found',
+    );
+  const { settings } = await cachedSettings(db);
+  const preferred = settings.preferences.default_profile;
+  const name =
+    flag(ctx.args, 'profile') ??
+    (typeof preferred === 'string' ? preferred : undefined) ??
+    settings.profiles[0]?.name ??
+    'coding';
+  const profile: Profile = { name, mode: 'pinned', models: [{ model, connection_id: conn.id }] };
+  const changes: SettingsChange[] = [
+    { op: 'pick_model', id: conn.id, model },
+    { op: 'put_profile', profile },
+    { op: 'set_preference', name: 'default_profile', value: name },
+  ];
+  await changeSettings(ctx, changes);
+  emit(
+    ctx,
+    { model, connection: conn.id, profile: name },
+    () =>
+      `Using ${model} from ${conn.label}, as codefree/${name}. Tools you set up with \`codefree setup\` use it.`,
+  );
+}
+
+export async function models(ctx: Ctx, action?: string, target?: string): Promise<void> {
+  if (action === 'use') return useModel(ctx, target);
+  if (action !== undefined && action !== 'list')
+    throw usageError('Usage: codefree models [list] | models use <model>');
   const db = await ctx.services.db();
   const rows = await db.select().from(c.connection);
   const list = rows.flatMap((r) => {
@@ -226,30 +273,23 @@ export async function catalogCommand(ctx: Ctx): Promise<void> {
   const loaded = await loadCliCatalog(ctx.services, ctx.args, { force: refresh });
   let updated = 0;
   if (refresh && loaded.catalog) {
-    const keys = await requireItemKeys(ctx.services);
+    // The models discovered here learn the catalog's facts; nothing synced changes.
     const db = await ctx.services.db();
-    const deviceId = await localDeviceId(db);
-    const now = ctx.services.clock.now();
     for (const row of await db.select().from(c.connection)) {
-      const facts = (row.discovery as { models?: ModelEntry[]; local?: boolean } | null) ?? {};
-      const models = facts.models ?? [];
+      const models = (await getMeta<ModelEntry[]>(db, `models:${row.id}`)) ?? [];
       if (!row.providerId || !models.some((m) => m.assumed)) continue;
       const next = models.map((m) =>
         m.assumed ? modelEntry(loaded.catalog, row.providerId as string, m.id) : m,
       );
       const learned = next.filter((m, i) => models[i]?.assumed && !m.assumed).length;
       if (learned === 0) continue;
-      const data: ConnectionData = {
-        provider: row.providerId,
-        label: row.label,
-        ...(row.baseUrl ? { base_url: row.baseUrl } : {}),
-        models: next,
-        ...(facts.local ? { local: true } : {}),
-      };
-      await writeItem(db, keys, deviceId, 'connection', data, { itemId: row.id, now });
+      await rememberModels(db, row.id, next);
       updated += learned;
     }
-    if (updated > 0) await syncIfSignedIn(ctx);
+    if (updated > 0) {
+      await rebuildFromSettings(ctx.services);
+      await reloadGateway(ctx.services);
+    }
   }
   const { catalog } = loaded;
   emit(
@@ -304,9 +344,6 @@ export async function profiles(
     return;
   }
   if (!name) throw usageError(`Usage: codefree profiles ${action} <name>`);
-  const keys = await requireItemKeys(ctx.services);
-  const deviceId = await localDeviceId(db);
-  const now = ctx.services.clock.now();
   const [existing] = await db.select().from(c.profile).where(eq(c.profile.name, name));
   if (action === 'add') {
     const mode = flag(ctx.args, 'mode') ?? 'pinned';
@@ -315,25 +352,20 @@ export async function profiles(
     if (mode === 'pinned' && modelList.length === 0)
       throw usageError('A pinned profile needs at least one --model.');
     const strategy = flag(ctx.args, 'strategy');
-    const data: ProfileData = {
+    const profile: Profile = {
       name,
       mode,
       ...(strategy ? { strategy } : {}),
       ...(has(ctx.args, 'private') ? { filters: { privateOnly: true } } : {}),
       models: modelList.map((model) => ({ model })),
     };
-    await writeItem(db, keys, deviceId, 'profile', data, {
-      now,
-      ...(existing ? { itemId: existing.id } : {}),
-    });
-    await syncIfSignedIn(ctx);
+    await changeSettings(ctx, [{ op: 'put_profile', profile }]);
     emit(ctx, { profile: name, mode }, () => `Saved profile codefree/${name}.`);
     return;
   }
   if (action === 'remove') {
     if (!existing) throw new CliError(`No profile ${name}.`, ExitCode.error, 'not_found');
-    await deleteItem(db, deviceId, existing.id, now, keys.source === 'local');
-    await syncIfSignedIn(ctx);
+    await changeSettings(ctx, [{ op: 'remove_profile', name }]);
     emit(ctx, { removed: name }, () => `Removed profile ${name}.`);
     return;
   }
@@ -442,20 +474,19 @@ export async function usage(ctx: Ctx): Promise<void> {
   );
 }
 
+/** `sync`: reads the account's settings now, whatever the last read's age (ADR-042). */
 export async function sync(ctx: Ctx): Promise<void> {
-  const outcome = await runSync(ctx);
-  if (outcome.status.state !== 'idle') {
-    const reason = 'reason' in outcome.status ? outcome.status.reason : outcome.status.state;
+  if (!(await sessionToken(ctx.services)))
     throw new CliError(
-      `Sync paused (${reason}). ${outcome.pending} changes wait.`,
-      ExitCode.quotaOrPaused,
-      'sync_paused',
+      'Not signed in: local mode has nothing to sync. Run `codefree login`.',
+      ExitCode.authRequired,
+      'sign_in',
     );
-  }
-  emit(
-    ctx,
-    { ...outcome },
-    () =>
-      `In sync at revision ${outcome.rev}.${outcome.unreadable ? ` ${outcome.unreadable} items need the current vault key.` : ''}`,
+  const result = await pullSettings(ctx, { force: true });
+  const { version } = await cachedSettings(await ctx.services.db());
+  emit(ctx, { result, version }, () =>
+    result === 'pulled'
+      ? `Updated your settings (version ${version}).`
+      : `Your settings are up to date (version ${version}).`,
   );
 }

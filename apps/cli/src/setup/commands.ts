@@ -7,15 +7,14 @@ import { dirname, join, posix } from 'node:path';
 import { clientSchema as c } from '@codefree/db/client';
 import { generateToolToken, hashToken } from '@codefree/gateway-core/server';
 import type { ToolInfo } from '@codefree/registry';
+import type { SettingsChange } from '@codefree/sync';
 import { and, eq, isNull } from 'drizzle-orm';
 import { flag, has } from '../args.js';
-import { type Ctx, emit, syncIfSignedIn } from '../commands/common.js';
+import { type Ctx, emit } from '../commands/common.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
 import { DEFAULT_GATEWAY_PORT, gatewayAdminToken } from '../gateway-runtime.js';
-import { writeItem } from '../items.js';
-import { localDeviceId } from '../local.js';
 import { approveLocalTool, knownTools } from '../manifests.js';
-import { loadItemKeys } from '../vault.js';
+import { changeSettings } from '../settings-sync.js';
 import { applyJson, applyToml, applyYaml, fill, lineDiff } from './writers.js';
 
 export const LAUNCH_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
@@ -68,35 +67,20 @@ async function mintToken(ctx: Ctx, tool: string, profile: string, expiresAt?: nu
   return token;
 }
 
-/** Claude-style model names the tool sends, aliased to the profile (synced, so it needs the vault). */
+/** Claude-style model names the tool sends, aliased to the profile (in the settings, so every device has them). */
 async function ensureAliases(ctx: Ctx, tool: ToolInfo, profile: string): Promise<void> {
   if (!tool.aliases?.length) return;
-  const keys = await loadItemKeys(ctx.services);
-  if (!keys) {
-    ctx.services.io.err(
-      'Unlock the vault (`codefree unlock`) and run setup again to add model aliases for this tool.',
-    );
-    return;
-  }
   const db = await ctx.services.db();
   const existing = new Set(
     (await db.select({ name: c.modelAlias.name }).from(c.modelAlias)).map((a) => a.name),
   );
-  const deviceId = await localDeviceId(db);
-  let added = 0;
-  for (const pattern of tool.aliases) {
-    if (existing.has(pattern)) continue;
-    await writeItem(
-      db,
-      keys,
-      deviceId,
-      'alias',
-      { name: pattern, target_kind: 'profile', target: profile },
-      { now: ctx.services.clock.now() },
-    );
-    added++;
-  }
-  if (added > 0) await syncIfSignedIn(ctx);
+  const changes: SettingsChange[] = tool.aliases
+    .filter((pattern) => !existing.has(pattern))
+    .map((pattern) => ({
+      op: 'put_alias',
+      alias: { name: pattern, target_kind: 'profile', target: profile },
+    }));
+  if (changes.length > 0) await changeSettings(ctx, changes);
 }
 
 function render(

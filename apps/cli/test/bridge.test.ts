@@ -47,7 +47,6 @@ describe('codefree bridge --stdio', () => {
 
   it("makes the account's calls with the CLI's session, and never shows the token", async () => {
     const webToken = await world.seedAccount('u-bridge', 'grace@example.com');
-    await world.createAccountVault('u-bridge', webToken);
     const d = world.device({ webToken, answers: [PASSPHRASE] });
     expect(await d.run('login', '--json')).toBe(0);
     const token = await d.services.secrets.get('session');

@@ -239,6 +239,10 @@ Never depend on a third-party catalog feed.
 - **Running:** a server starts on first use, over stdio, in the home folder, with this machine's environment minus `CODEFREE_*` plus the config's env. It restarts if it exits, and stops with the gateway or when its config changes or goes away. On Windows a `.cmd` launcher (npx) runs through cmd.exe, so arguments with cmd.exe syntax are refused.
 - **Errors:** a tool that fails returns `isError` with the reason, so the model sees it. An unknown tool is a protocol error.
 
+## Settings on demand (Phase 5; ADR-042; `apps/cli/src/gateway-runtime.ts`)
+
+The gateway reads the account's settings when a request needs them, never while idle: when a model request gets a 404 (a model or profile it doesn't know) or a provider rejects the key (at most every 5 minutes), it reads them and, if they changed, retries the request once; and every 6 hours while it's in use, in the background. It also reads them when it starts. A change made on this machine reloads it directly (`/local/reload`).
+
 ## Plugins: manifests added on a device (ADR-038; `apps/cli/src/manifests.ts`)
 
 Plugins are data: a provider, tool or MCP server manifest that the user adds on one device with `codefree registry add <file>` (YAML or JSON, up to 256 KB). Codefree runs no code from one without the user's approval on that device.

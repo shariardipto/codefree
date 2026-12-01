@@ -140,9 +140,8 @@ describe('codefree setup', () => {
 
   it('adds model aliases for Claude Code when the vault is unlocked', async () => {
     const webToken = await world.seedAccount('u-setup', 'setup@example.com');
-    await world.createAccountVault('u-setup', webToken);
     const d = world.device({ webToken, interactive: false, stdin: PASSPHRASE });
-    expect(await d.run('login', '--passphrase-stdin')).toBe(ExitCode.ok);
+    expect(await d.run('login')).toBe(ExitCode.ok);
     d.io.stdin = GROQ_KEY;
     expect(await d.run('providers', 'add', 'groq', '--key-stdin')).toBe(ExitCode.ok);
     expect(await d.run('profiles', 'add', 'coding', '--model', 'qwen-coder')).toBe(ExitCode.ok);

@@ -1,24 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// Gate B, end to end on the CLI side (doc/11-roadmap.md; e2e/gate-b runs these). Keys are added the way the web
-// app adds them (the shared item format, pushed with the web session); two machines sign in, unlock and set up
-// Claude Code and Codex; both tools complete a request through the local gateway with no key re-entry. A key added
-// on one machine reaches the other's running gateway over the live socket within 10 s, and with the API down both
-// machines keep serving and catch up after it comes back. Providers are the recorded fixture (AGENTS.md).
+// Gate B, end to end on the CLI side (doc/11-roadmap.md; e2e/gate-b runs these), on Phase 5's settings document:
+// keys are added the way the website adds them; two machines sign in (no passphrase) and set up Claude Code and
+// Codex; both tools complete a request through the local gateway with no key re-entry. A key added on one machine
+// works on the other's running gateway on its first request, which reads the settings when it meets a model it
+// doesn't know (ADR-042). With the API down both machines keep serving. Providers are the recorded fixture.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { importVaultKey } from '@codefree/crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createLocalGateway, type LocalGateway } from '../src/gateway-runtime.js';
+import { createLocalGateway, type LocalGateway, ON_DEMAND_EVERY_MS } from '../src/gateway-runtime.js';
 import { ExitCode } from '../src/index.js';
-import { type LiveSync, startLiveSync } from '../src/live.js';
-import { API, createWorld, GROQ_KEY, PASSPHRASE } from './harness.js';
+import { createWorld, GROQ_KEY } from './harness.js';
 
-const world = createWorld({ live: true });
-const lives: LiveSync[] = [];
-afterAll(() => {
-  for (const live of lives) live.stop();
-  world.close();
-});
+const world = createWorld();
+afterAll(() => world.close());
 
 type Device = ReturnType<typeof world.device>;
 /** A tool's request as it reaches the gateway's HTTP server, which always carries a Host header. */
@@ -70,10 +64,9 @@ async function codexAsks(device: Device, gateway: LocalGateway) {
 }
 
 async function machine(webToken: string, name: string) {
-  const device = world.device({ webToken, interactive: false, stdin: `${PASSPHRASE}\n` });
-  expect(await device.run('login', '--name', name, '--passphrase-stdin', '--json')).toBe(ExitCode.ok);
-  expect(device.io.json()).toMatchObject({ vault: 'unlocked' });
-  expect(await device.run('sync', '--json')).toBe(ExitCode.ok);
+  const device = world.device({ webToken, interactive: false });
+  expect(await device.run('login', '--name', name, '--json')).toBe(ExitCode.ok);
+  expect(device.io.json()).toMatchObject({ signed_in: true });
   return device;
 }
 
@@ -84,17 +77,11 @@ describe('Gate B', () => {
   const gateways = new Map<Device, LocalGateway>();
 
   beforeAll(async () => {
-    await world.liveReady;
     webToken = await world.seedAccount('u-gate', 'gate@example.com');
-    const vault = await world.createAccountVault('u-gate', webToken);
-    await world.addFromWeb(webToken, {
-      key: await importVaultKey(vault.vaultKey),
-      userId: 'u-gate',
-      keyVersion: 1,
-    });
+    await world.addFromWeb(webToken);
   });
 
-  it('B1.2 two machines: login, unlock, setup claude-code, setup codex', async () => {
+  it('B1.2 two machines: login, setup claude-code, setup codex', async () => {
     a = await machine(webToken, 'machine-a');
     b = await machine(webToken, 'machine-b');
     for (const device of [a, b]) {
@@ -122,18 +109,13 @@ describe('Gate B', () => {
     }
   });
 
-  it('B2 a key added on machine A works on machine B within 10 s', async () => {
+  it('B2 a key added on machine A works on machine B on its first request, with no live server', async () => {
     const token = await world.seedAccount('u-live', 'live@example.com');
-    await world.createAccountVault('u-live', token);
     const first = await machine(token, 'first');
     const second = await machine(token, 'second');
     expect(await second.run('setup', 'generic', '--json')).toBe(ExitCode.ok);
     const { base_url, token: toolToken } = second.io.json<{ base_url: string; token: string }>();
     const gateway = await createLocalGateway(second.services);
-    const live = await startLiveSync(second.services, API, gateway.reload);
-    expect(live).toBeDefined();
-    lives.push(live as LiveSync);
-    await expect.poll(() => world.hub?.connections('u-live')).toBe(1);
 
     const ask = async () =>
       (
@@ -145,29 +127,28 @@ describe('Gate B', () => {
         )
       ).status;
     expect(await ask()).not.toBe(200); // no key on this account yet
-
-    const started = Date.now();
     first.io.stdin = `${GROQ_KEY}\n`;
     expect(await first.run('providers', 'add', 'groq', '--key-stdin')).toBe(ExitCode.ok);
-    await expect.poll(ask, { timeout: 10_000, interval: 100 }).toBe(200);
-    expect(Date.now() - started).toBeLessThan(10_000);
+    // A failing request reads the settings at most every 5 minutes; the next one after that finds the new key.
+    await second.services.clock.sleep(ON_DEMAND_EVERY_MS);
+    expect(await ask()).toBe(200);
   });
 
-  it('B4 with the API stopped both machines keep serving, and changes sync after it restarts', async () => {
+  it('B4 with the API stopped both machines keep serving, and a change saves once it restarts', async () => {
     world.api.down = true;
     try {
       for (const device of [a, b]) {
         const gateway = gateways.get(device) as LocalGateway;
         expect((await codexAsks(device, gateway)).status).toBe(200);
       }
-      expect(await a.run('profiles', 'add', 'offline', '--model', 'qwen-coder')).toBe(ExitCode.ok);
-      expect(a.io.stderr.join('\n')).toContain('sync is paused');
-      expect(await b.run('sync', '--json')).toBe(ExitCode.quotaOrPaused);
+      // A settings change needs the account: it says so, and changes nothing.
+      expect(await a.run('profiles', 'add', 'offline', '--model', 'qwen-coder')).toBe(ExitCode.error);
+      expect(a.io.stderr.join('\n')).toContain("Can't reach");
+      expect(await b.run('sync', '--json')).toBe(ExitCode.error);
     } finally {
       world.api.down = false;
     }
-    expect(await a.run('sync', '--json')).toBe(ExitCode.ok);
-    expect(a.io.json()).toMatchObject({ pending: 0 });
+    expect(await a.run('profiles', 'add', 'offline', '--model', 'qwen-coder', '--json')).toBe(ExitCode.ok);
     expect(await b.run('sync', '--json')).toBe(ExitCode.ok);
     expect(await b.run('profiles', 'list', '--json')).toBe(ExitCode.ok);
     expect(

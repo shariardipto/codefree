@@ -9,7 +9,7 @@ import { loadCliCatalog } from '../catalog.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
 import { createLocalGateway, DEFAULT_GATEWAY_PORT, gatewayAdminToken } from '../gateway-runtime.js';
 import { KIND_NAMES, localManifests, manifestProblem } from '../manifests.js';
-import { loadItemKeys } from '../vault.js';
+import { cachedSettings } from '../settings-sync.js';
 import { type Ctx, emit, sessionToken } from './common.js';
 
 const portOf = (ctx: Ctx) => {
@@ -269,11 +269,16 @@ export async function doctor(ctx: Ctx): Promise<void> {
       ? `disabled by the nightly probe: ${disabled.join('; ')}`
       : `${connections.length} connection${connections.length === 1 ? '' : 's'}, none disabled`,
   });
-  const keys = await loadItemKeys(services);
+  // The settings document (ADR-042): the account's copy and when it was read, or this machine's in local mode.
+  const settings = await cachedSettings(await services.db());
   checks.push({
-    check: 'vault',
+    check: 'settings',
     ok: true,
-    detail: keys?.source === 'local' ? 'local mode (no account)' : keys ? 'unlocked' : 'locked',
+    detail: token
+      ? settings.pulledAt
+        ? `version ${settings.version}, read ${new Date(settings.pulledAt).toISOString()}`
+        : 'not read yet: run `codefree sync`'
+      : 'local mode (no account)',
   });
   checks.push({
     check: 'secrets',
@@ -300,8 +305,6 @@ export async function doctor(ctx: Ctx): Promise<void> {
       ? `added on this device but no longer valid, so not used: ${broken.join('; ')}`
       : `${added.length} added on this device`,
   });
-  const pending = (await db.select().from(c.outbox)).length;
-  checks.push({ check: 'local data', ok: true, detail: `${pending} changes waiting to sync` });
   if (serverDate && Number.isFinite(serverDate)) {
     const skew = Math.abs(services.clock.now() - serverDate);
     checks.push({

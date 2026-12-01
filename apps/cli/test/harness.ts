@@ -16,14 +16,12 @@ import {
   serializeCatalog,
   signCatalog,
 } from '@codefree/catalog';
-import { createVault } from '@codefree/crypto';
 import { serverSchema as s } from '@codefree/db';
 import { clientSchema } from '@codefree/db/client';
 import { clientMigrationsDir } from '@codefree/db/node';
 import { NodeLiveHub } from '@codefree/platform/node';
 import { PROVIDERS } from '@codefree/registry';
 import { DISCOVERY_URL } from '@codefree/shared';
-import { encryptItemData, type ItemKeys, keyHint } from '@codefree/sync';
 import { serve } from '@hono/node-server';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
@@ -86,6 +84,8 @@ export function createWorld(options: { live?: boolean } = {}) {
     baseURL: API,
     github: { clientId: 'gh', clientSecret: 'gh-secret' },
     liveHub: hub,
+    // A test-only key-encryption key (ADR-041).
+    keyEncryptionKey: 'k1:Ae6s1Q0V9mHq3xT2bY7cW4nR8pK5jL0dF1gS6hU2vZw',
   });
   const app = createApp(() => deps);
   /** Set to stop the API: every call to it fails as if the server were down. */
@@ -173,20 +173,6 @@ export function createWorld(options: { live?: boolean } = {}) {
     return token;
   }
 
-  /** The web app's vault setup: a passphrase-wrapped vault key on the server. */
-  async function createAccountVault(userId: string, webToken: string) {
-    const vault = await createVault(userId, PASSPHRASE);
-    const res = await app.request(
-      new Request(`${API}/api/v1/vault`, {
-        method: 'PUT',
-        headers: { authorization: `Bearer ${webToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ ...vault.record, previous_key_version: null }),
-      }),
-    );
-    if (!res.ok) throw new Error(`vault setup failed: ${await res.text()}`);
-    return vault;
-  }
-
   /** Approves the CLI's pending device code from the web session, like a person in the browser would. */
   async function approve(io: MemoryIo, webToken: string, ip: string) {
     const code = /confirm the code (\S+)\./.exec(io.stderr.join('\n'))?.[1];
@@ -203,50 +189,50 @@ export function createWorld(options: { live?: boolean } = {}) {
     );
   }
 
-  /** What the web app does after vault setup (Groq, its key and a pinned `coding` profile): items in the shared format, encrypted here, pushed with its session. */
-  async function addFromWeb(webToken: string, keys: ItemKeys) {
+  /**
+   * What the website does when someone connects Groq and picks a model (Phase 5): the key goes to the key store, then
+   * the settings document gets the connection and a pinned `coding` profile.
+   */
+  async function addFromWeb(webToken: string) {
     const connectionId = crypto.randomUUID();
-    const credentialId = crypto.randomUUID();
-    const profileId = crypto.randomUUID();
-    const now = Date.now();
-    const items = [
-      {
-        item_id: connectionId,
-        updated_at: now,
-        deleted: false,
-        ciphertext: await encryptItemData(keys, connectionId, 'connection', {
+    const call = async (path: string, init: RequestInit) => {
+      const res = await worldFetch(`${API}${path}`, {
+        ...init,
+        headers: { authorization: `Bearer ${webToken}`, 'content-type': 'application/json', ...init.headers },
+      });
+      if (!res.ok) throw new Error(`${path} failed: ${res.status} ${await res.text()}`);
+      return res.json() as Promise<Record<string, unknown>>;
+    };
+    const { version } = await call(`/api/v1/keys/${connectionId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ key: GROQ_KEY }),
+    });
+    const settings = {
+      format: 1,
+      connections: [
+        {
+          id: connectionId,
           provider: 'groq',
           label: 'Groq',
-          models: [{ id: 'qwen-coder', context_window: 131_072, tools: true }],
-        }),
-      },
-      {
-        item_id: credentialId,
-        updated_at: now,
-        deleted: false,
-        ciphertext: await encryptItemData(keys, credentialId, 'credential', {
-          connection_id: connectionId,
-          secret: GROQ_KEY,
-          hint: keyHint(GROQ_KEY),
-        }),
-      },
-      {
-        item_id: profileId,
-        updated_at: now,
-        deleted: false,
-        ciphertext: await encryptItemData(keys, profileId, 'profile', {
-          name: 'coding',
-          mode: 'pinned',
-          models: [{ model: 'qwen-coder', connection_id: connectionId }],
-        }),
-      },
-    ];
-    const res = await worldFetch(`${API}/api/v1/sync/push`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${webToken}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ items }),
+          enabled: true,
+          model: 'qwen-coder',
+          models: ['qwen-coder'],
+          key_hint: GROQ_KEY.slice(-4),
+        },
+      ],
+      profiles: [
+        { name: 'coding', mode: 'pinned', models: [{ model: 'qwen-coder', connection_id: connectionId }] },
+      ],
+      aliases: [],
+      mcp_servers: [],
+      preferences: {},
+    };
+    await call('/api/v1/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ settings }),
+      headers: { 'if-match': `"${version}"` },
     });
-    if (res.status !== 200) throw new Error(`push failed: ${res.status} ${await res.text()}`);
+    return connectionId;
   }
 
   let browsers = 0;
@@ -334,7 +320,6 @@ export function createWorld(options: { live?: boolean } = {}) {
     fetch: worldFetch,
     providerCalls,
     seedAccount,
-    createAccountVault,
     addFromWeb,
     device,
     close: () => {

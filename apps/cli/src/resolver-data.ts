@@ -83,7 +83,8 @@ export async function loadResolverData(
     const endpoint = endpointFor(conn.providerId ?? 'custom', conn.baseUrl, added);
     if (!endpoint) continue;
     const info = providerInfo(conn.providerId ?? '', added);
-    const discovery = (conn.discovery ?? {}) as { models?: ModelEntry[]; local?: boolean };
+    const discovery = (conn.discovery ?? {}) as { models?: ModelEntry[]; local?: boolean; enabled?: boolean };
+    if (discovery.enabled === false) continue; // turned off in the settings
     const local = discovery.local === true || info?.local === true;
     const mine = credentials.filter((cr) => cr.connectionId === conn.id);
     const keyless = endpoint.auth.type === 'none';

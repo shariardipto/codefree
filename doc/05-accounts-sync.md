@@ -105,21 +105,14 @@ Phase 5 replaces item sync (below) with one JSON document per user. It holds no 
 
 **Local mode** (no account, R4):
 
-- Items use the usual format under the local master key (06-crypto.md), bound to the user id `local`. Nothing syncs, and the CLI and gateway work as usual.
-- Signing out returns an install to local mode. The account's records stay on the machine, encrypted and hidden, until the next sign-in.
+- The same settings document and keys, kept on the machine only (`apps/cli/src/settings-sync.ts`); keys sealed under the local master key (06-crypto.md). The CLI and gateway work as usual.
+- Signing out takes the account's settings and keys off the machine; it starts over in local mode, empty.
 
-**Signing in after using local mode:**
+**Signing in after using local mode** (Phase 5; ADR-041, ADR-042):
 
-1. Before the browser step, the CLI checks it can unlock the vault. Outside a terminal it also needs `--merge`.
-2. After sign-in, it unlocks the vault and syncs the account. Records under the local key are never pushed, and a server reset doesn't remove them.
-3. It compares the local items with the account's items:
-   - A connection with the same provider, URL and key (or no key on either side) is already there. It is left out, and local profiles point at the account's copy.
-   - A profile or alias with a name the account already uses is a conflict if its contents differ. The user picks a winner: `l` or `s` at the prompt, or `--prefer local|server`. Server is the default. A local winner replaces the account's item under the account's item id.
-   - Everything else is new.
-4. It offers the upload ("Upload 1 connection and 2 profiles from this machine to …? [Y/n]"). `--merge` skips the question.
-5. It re-encrypts the chosen items with the vault key, drops the local records, and pushes.
-
-If the user declines, the account has no vault, the passphrase is wrong, or the sync fails, the CLI signs out again. The local setup is left as it was. A sign-in that stopped half way blocks `sync` (`merge_pending`) until `codefree login` runs again.
+1. The browser step, then the account's settings and keys come down. No passphrase, no question.
+2. What the account lacks is added, with its keys: a connection unless the account has one with the same provider, URL and label; a profile, alias or MCP server unless the account has one by that name. A same-named one stays as the account has it, unless `--prefer local` (checked before the browser step).
+3. `login --json` reports `merged: {connections, profiles, aliases, mcp_servers, already}`.
 
 ## Quotas (hosted; configurable)
 

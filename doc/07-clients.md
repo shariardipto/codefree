@@ -78,8 +78,8 @@ One binary per OS, for x64 and arm64.
 
 | Command | Phase |
 | --- | --- |
-| `login`, `logout`, `whoami`, `unlock`, `lock` | 1 |
-| `providers add\|list\|test\|remove`, `models`, `profiles` | 1 |
+| `login`, `logout`, `whoami` (`unlock` and `lock` went with the vault in Phase 5) | 1 |
+| `providers add\|list\|test\|enable\|disable\|remove`, `models [list]\|use <model>`, `profiles` | 1, 5 |
 | `chat` (one-shot or interactive) | 1 |
 | `setup <tool>`, `launch <tool>` | 1 |
 | `gateway start\|stop\|status` | 1 |
@@ -95,6 +95,7 @@ One binary per OS, for x64 and arm64.
 
 - `--json` on every command.
 - Exit codes: 0 ok, 1 error, 2 usage, 3 auth required, 4 quota or sync paused.
+- **Settings (Phase 5; ADR-042):** `login` is the browser step only; the account's settings document and keys come down at once (`apps/cli/src/settings-sync.ts`). `providers`, `models`, `profiles`, `mcp`, `setup`, `launch` and `chat` read the settings first if the last read is over 10 minutes old (offline, they use the copy here); agent commands don't. Changes write the document with the version read and re-apply on a conflict; keys go to `/api/v1/keys` first. Signed in, a change needs the account: with the API down it says it couldn't reach it and changes nothing. `sync` reads now. `models use <model>` picks the model: the connection's chosen model and the default profile's only model, so `chat`, `setup` and the tools use it. The models a provider offers come from the catalog; the ones discovered on this machine are kept here (`models:<connection>`), and a custom endpoint names its models in the document.
 - No prompts when `CI=true`.
 - `--server <url>` points at a self-hosted API.
 - The API address comes from discovery (09-hosting.md): `--server`, then `CODEFREE_SERVER`, then the server this install signed in to, then `ops/endpoints.json` (cached for a day), then the built-in default.

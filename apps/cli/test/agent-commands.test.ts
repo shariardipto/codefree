@@ -193,7 +193,6 @@ it('serve --stdio needs --stdio', async () => {
 describe('codefree acp', () => {
   it('makes no call to the API, even signed in: only the model, through the local gateway', async () => {
     const webToken = await world.seedAccount('u-acp', 'acp@example.com');
-    await world.createAccountVault('u-acp', webToken);
     const model = scriptedModel({ task: '', model: 'qwen-coder', turns: script.turns });
     const device = world.device({
       model: model.fetch,

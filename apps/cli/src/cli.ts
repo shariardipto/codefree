@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The `codefree` command (doc/07-clients.md, CLI): parse, dispatch, map errors to exit codes.
 import { has, parseArgs } from './args.js';
-import { lock, login, logout, unlock, whoami } from './commands/account.js';
+import { login, logout, whoami } from './commands/account.js';
 import { acp, code, run, serve } from './commands/agent.js';
 import { bridge } from './commands/bridge.js';
 import type { Ctx } from './commands/common.js';
@@ -11,16 +11,18 @@ import { registry } from './commands/registry.js';
 import { chat, doctor, gateway } from './commands/run.js';
 import { CliError, ExitCode } from './errors.js';
 import type { Services } from './services.js';
+import { pullSettings } from './settings-sync.js';
 import { autostart, launch, setup } from './setup/commands.js';
 
 export const HELP = `codefree: your AI keys, connected once, usable everywhere.
 
   login [--name <device>]        sign in (opens the browser)       logout
-                                 after local mode: [--merge] [--prefer local|server] uploads this machine's setup
-  whoami                         who is signed in                  unlock [--recovery-key] / lock
+                                 after local mode, this machine's setup joins the account ([--prefer local|server])
+  whoami                         who is signed in
   providers add <id> [--key-stdin] [--base-url <url>] [--model <id>] [--embedding <id>] [--local]
-  providers list | test <id> | remove <id>
-  models                         profiles list | add <name> --model <id> [--mode auto] | remove <name>
+  providers list | test <id> | enable <id> | disable <id> | remove <id>
+  models [list] | use <model> [--connection <id>] [--profile <name>]
+  profiles list | add <name> --model <id> [--mode auto] | remove <name>
   chat "<message>" [--model <name>]
   gateway start [--background] | stop | status | autostart [--off]   [--port 4141]
   gateway pair [--code <code> [--origin <origin>]]   let a web page (the Playground) use the gateway; it shows the code
@@ -37,10 +39,12 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   registry add <file> | list | remove <id>   provider, tool and MCP server manifests added on this device
                                  agent flags: [--cwd <dir>] [--model <name>] [--mode ask|auto|plan]
 
-Without an account, keys stay on this machine (local mode). Every command takes --json and --server <url>. Exit codes: 0 ok, 1 error, 2 usage, 3 sign-in or unlock needed,
+Without an account, keys stay on this machine (local mode). Every command takes --json and --server <url>. Exit codes: 0 ok, 1 error, 2 usage, 3 sign-in needed,
 4 quota or sync paused. Set CI=true to never prompt.`;
 
 /** Returns the process exit code: an ExitCode, or the launched tool's own code for `launch`. */
+const READS_SETTINGS = new Set(['providers', 'models', 'profiles', 'mcp', 'setup', 'launch', 'chat']);
+
 export async function runCli(argv: readonly string[], services: Services): Promise<number> {
   let ctx: Ctx | undefined;
   try {
@@ -51,6 +55,9 @@ export async function runCli(argv: readonly string[], services: Services): Promi
       services.io.out(HELP);
       return ExitCode.ok;
     }
+    // Commands that show or use the settings read them first, at most every 10 minutes (ADR-042); offline, they
+    // use what this machine has. Agents and the gateway's own commands don't: the gateway reads on demand.
+    if (READS_SETTINGS.has(command)) await pullSettings(ctx).catch(() => undefined);
     switch (command) {
       case 'login':
         await login(ctx);
@@ -61,17 +68,11 @@ export async function runCli(argv: readonly string[], services: Services): Promi
       case 'whoami':
         await whoami(ctx);
         break;
-      case 'unlock':
-        await unlock(ctx);
-        break;
-      case 'lock':
-        await lock(ctx);
-        break;
       case 'providers':
         await providers(ctx, action, target);
         break;
       case 'models':
-        await models(ctx);
+        await models(ctx, action, target);
         break;
       case 'catalog':
         await catalogCommand(ctx);

@@ -7,18 +7,16 @@
 //   token    a tool token with only the `mcp` scope, for an MCP client
 import { clientSchema as c } from '@codefree/db/client';
 import { generateToolToken, hashToken, MCP_SCOPE } from '@codefree/gateway-core/server';
-import type { McpServerData } from '@codefree/sync';
+import type { McpServer, McpServerData } from '@codefree/sync';
 import { and, eq, isNull } from 'drizzle-orm';
 import { flag, flagAll, has } from '../args.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
 import { DEFAULT_GATEWAY_PORT } from '../gateway-runtime.js';
 import { ask } from '../io.js';
-import { deleteItem, writeItem } from '../items.js';
-import { localDeviceId } from '../local.js';
 import { knownMcpServers } from '../manifests.js';
 import { checkServer, commandLine, fingerprint } from '../mcp/config.js';
-import { requireItemKeys } from '../vault.js';
-import { type Ctx, emit, sessionToken, syncIfSignedIn } from './common.js';
+import { changeSettings } from '../settings-sync.js';
+import { type Ctx, emit } from './common.js';
 
 const USAGE = `Usage:
   codefree mcp list
@@ -133,14 +131,22 @@ export async function mcp(ctx: Ctx, action: string | undefined, words: string[])
       const data: McpServerData = { name, command, args, ...(Object.keys(env).length ? { env } : {}) };
       const problem = checkServer(data);
       if (problem) throw usageError(problem);
-      const keys = await requireItemKeys(services);
+      for (const [key, value] of Object.entries(env))
+        if (!value) throw usageError(`--env ${key} needs a value.`);
       const existing = (await servers(ctx)).find((s) => s.data.name === name);
-      const itemId = await writeItem(db, keys, await localDeviceId(db), 'mcp_server', data, {
-        now: services.clock.now(),
-        ...(existing ? { itemId: existing.id } : {}),
+      // The document names the env values; the values, often keys, go to the key store (ADR-041).
+      const server: McpServer = {
+        name,
+        command,
+        args,
+        ...(Object.keys(env).length ? { env: Object.keys(env) } : {}),
+      };
+      const dropped = Object.keys(existing?.data.env ?? {}).filter((key) => !(key in env));
+      await changeSettings(ctx, [{ op: 'put_mcp_server', server }], {
+        set: Object.entries(env).map(([key, value]) => ({ ref: `mcp:${name}:${key}`, value })),
+        remove: dropped.map((key) => `mcp:${name}:${key}`),
       });
-      await approve(ctx, itemId, data); // typed on this machine: it may run here
-      await syncIfSignedIn(ctx);
+      await approve(ctx, `mcp:${name}`, data); // typed on this machine: it may run here
       emit(
         ctx,
         { name, command: commandLine(data), state: 'approved' },
@@ -169,10 +175,10 @@ export async function mcp(ctx: Ctx, action: string | undefined, words: string[])
     }
     case 'remove': {
       const server = await byName(ctx, words[0]);
-      const local = !(await sessionToken(services));
-      await deleteItem(db, await localDeviceId(db), server.id, services.clock.now(), local);
+      await changeSettings(ctx, [{ op: 'remove_mcp_server', name: server.data.name }], {
+        remove: Object.keys(server.data.env ?? {}).map((key) => `mcp:${server.data.name}:${key}`),
+      });
       await db.delete(c.mcpApproval).where(eq(c.mcpApproval.serverId, server.id));
-      await syncIfSignedIn(ctx);
       emit(ctx, { removed: server.data.name }, () => `Removed ${server.data.name}.`);
       return;
     }

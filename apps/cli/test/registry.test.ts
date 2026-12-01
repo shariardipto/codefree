@@ -209,7 +209,6 @@ describe('codefree registry', () => {
 
   it('makes no call to the API, even signed in: manifests stay on this device (Gate E4)', async () => {
     const webToken = await world.seedAccount('u-manifests', 'manifests@example.com');
-    await world.createAccountVault('u-manifests', webToken);
     const d = world.device({ webToken, answers: [PASSPHRASE] });
     expect(await d.run('login', '--json')).toBe(ExitCode.ok);
     const hosted: string[] = [];

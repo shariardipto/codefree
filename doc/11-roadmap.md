@@ -49,11 +49,11 @@ There are no dates. Phase N+1 starts once gate N passes. A gate is an automated 
 
 1. End-to-end run:
    1. Sign in on the web, set a passphrase, and add Groq and Gemini keys.
-   2. On two CI machines, run `login`, `unlock`, `setup claude-code` and `setup codex`.
+   2. On two CI machines, run `login`, `unlock`, `setup claude-code` and `setup codex` (since Phase 5, no passphrase or `unlock`: ADR-041).
    3. Both tools complete a request through the local gateway with no key re-entry.
-2. A key added on machine A works on machine B within 10 s.
+2. A key added on machine A works on machine B within 10 s. Since Phase 5 (ADR-042): on B's first request that needs it, with no live server.
 3. The Playground streams answers from 3 browser-enabled providers.
-4. With the API stopped, both machines keep serving, and changes sync after it restarts.
+4. With the API stopped, both machines keep serving, and changes sync after it restarts. Since Phase 5: a settings change made while it's stopped says so and saves once it's back.
 5. The budget test passes.
 6. The maintainer reviews crypto, auth, the sync handlers, the gateway auth and the CSP.
 

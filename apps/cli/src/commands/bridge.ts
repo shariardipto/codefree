@@ -3,8 +3,7 @@
 // desktop; doc/05-accounts-sync.md: ACP and the desktop reuse the CLI session). REVIEW REQUIRED (session code).
 // The token never leaves this process: the app sends a request and gets the answer. Only the account API
 // (/api/v1/*) is reachable, on this CLI's server. Signed out, the answer is 401 without asking the server.
-// After the app pushes a change, the CLI pulls it and a gateway running here reloads: the app and this CLI are one
-// device, so the sync hub's live ping never comes (one pull per push, as a ping would cost).
+// After the app changes the settings, the CLI reads them and a gateway running here reloads (ADR-042).
 // One JSON object per line each way:
 //   {"id":1,"kind":"session"}                                   → {"id":1,"signedIn":true,"server":"https://…"}
 //   {"id":2,"kind":"api","method":"GET","path":"/api/v1/bootstrap?since=0"}
@@ -12,7 +11,8 @@
 import { resolveServer } from '../api.js';
 import { has } from '../args.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
-import { type Ctx, runSync, sessionToken } from './common.js';
+import { pullSettings } from '../settings-sync.js';
+import { type Ctx, sessionToken } from './common.js';
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const API_PATH = /^\/api\/v1\/[A-Za-z0-9/_.~-]*(\?[^#\s]*)?$/;
@@ -50,7 +50,7 @@ export async function bridge(ctx: Ctx): Promise<void> {
     running.add(task);
     void task.finally(() => running.delete(task));
   };
-  // Pulls after a push, one at a time: pushes that land meanwhile get one more pull.
+  // Reads the settings after the app changes them, one read at a time: changes that land meanwhile get one more.
   let following = false;
   let again = false;
   const followUp = () => {
@@ -63,7 +63,7 @@ export async function bridge(ctx: Ctx): Promise<void> {
       (async () => {
         do {
           again = false;
-          await runSync(ctx).catch(() => {});
+          await pullSettings(ctx, { force: true }).catch(() => undefined);
         } while (again);
         following = false;
       })(),
@@ -108,7 +108,13 @@ export async function bridge(ctx: Ctx): Promise<void> {
     } catch {
       return refuse(id, 502, 'network', `Can't reach ${server}.`);
     }
-    if (method === 'POST' && url.pathname === '/api/v1/sync/push' && res.ok) followUp();
+    // The app changed the settings or a key (or, before Phase 5's desktop work, pushed an item): read them here.
+    const changed =
+      (method === 'PUT' &&
+        (url.pathname === '/api/v1/settings' || url.pathname.startsWith('/api/v1/keys/'))) ||
+      (method === 'DELETE' && url.pathname.startsWith('/api/v1/keys/')) ||
+      (method === 'POST' && url.pathname === '/api/v1/sync/push');
+    if (changed && res.ok) followUp();
     const headers: Record<string, string> = {};
     for (const name of PASSED) {
       const value = res.headers.get(name);

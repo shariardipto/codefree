@@ -4,7 +4,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { createLocalGateway, type LocalGateway } from '../src/gateway-runtime.js';
 import { ExitCode } from '../src/index.js';
-import { API, createWorld, PASSPHRASE } from './harness.js';
+import { API, createWorld } from './harness.js';
 
 const world = createWorld();
 afterAll(() => world.close());
@@ -94,9 +94,7 @@ describe('codefree gateway pair', () => {
 
   it('makes no call to the API, even signed in', async () => {
     const webToken = await world.seedAccount('u-pair', 'pair@example.com');
-    await world.createAccountVault('u-pair', webToken);
     const { d, answers, page, ask, poll } = await setup({ webToken });
-    answers.push(PASSPHRASE);
     expect(await d.run('login', '--json')).toBe(ExitCode.ok);
     const hosted: string[] = [];
     const fetchFn = d.services.fetch;
