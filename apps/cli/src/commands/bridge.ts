@@ -8,9 +8,17 @@
 //   {"id":1,"kind":"session"}                                   → {"id":1,"signedIn":true,"server":"https://…"}
 //   {"id":2,"kind":"api","method":"GET","path":"/api/v1/bootstrap?since=0"}
 //                                                               → {"id":2,"status":200,"headers":{…},"body":"…"}
+//   {"id":3,"kind":"gateway"}                                   → {"id":3,"url":"http://127.0.0.1:4141/v1","token":"cfk_…"}
+// The gateway token is for the desktop app's main process, which forwards its chat to the local gateway (ADR-040):
+// tool `desktop`, the gateway scope only, and a new one replaces the last.
+import { clientSchema as c } from '@codefree/db/client';
+import { generateToolToken, hashToken } from '@codefree/gateway-core/server';
+import { and, eq, isNull } from 'drizzle-orm';
 import { resolveServer } from '../api.js';
 import { has } from '../args.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
+import { DEFAULT_GATEWAY_PORT } from '../gateway-runtime.js';
+import type { Services } from '../services.js';
 import { pullSettings } from '../settings-sync.js';
 import { type Ctx, sessionToken } from './common.js';
 
@@ -28,6 +36,27 @@ export interface BridgeAnswer {
   status: number;
   headers: Record<string, string>;
   body: string;
+}
+
+/** A gateway token for the desktop app's chat: one at a time, the gateway scope only (doc/07-clients.md, desktop). */
+async function desktopGatewayToken(services: Services): Promise<{ url: string; token: string }> {
+  const db = await services.db();
+  const now = services.clock.now();
+  await db
+    .update(c.localToken)
+    .set({ revokedAt: now })
+    .where(and(eq(c.localToken.tool, 'desktop'), isNull(c.localToken.revokedAt)));
+  const token = generateToolToken();
+  await db.insert(c.localToken).values({
+    hash: await hashToken(token),
+    tool: 'desktop',
+    profile: null,
+    scopes: ['gateway'],
+    createdAt: now,
+    expiresAt: null,
+  });
+  const port = Number(services.env.CODEFREE_GATEWAY_PORT ?? DEFAULT_GATEWAY_PORT);
+  return { url: `http://127.0.0.1:${port}/v1`, token };
 }
 
 const refuse = (id: Id, status: number, code: string, message: string): BridgeAnswer => ({
@@ -79,6 +108,7 @@ export async function bridge(ctx: Ctx): Promise<void> {
     }
     const id = typeof request.id === 'string' || typeof request.id === 'number' ? request.id : null;
     if (request.kind === 'session') return { id, signedIn: Boolean(await sessionToken(services)), server };
+    if (request.kind === 'gateway') return { id, ...(await desktopGatewayToken(services)) };
     const { method, path, body } = request;
     if (
       request.kind !== 'api' ||

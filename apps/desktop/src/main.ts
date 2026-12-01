@@ -95,7 +95,41 @@ async function start(): Promise<void> {
       { status: 404 },
     );
   };
-  protocol.handle(APP_SCHEME, appHandler(webDir, await securityHeaders(webDir), api));
+  // The chat's requests to the local gateway (ADR-040): only listing models and sending a chat, with a token this
+  // process got from the CLI. The page never holds it, and needs no access to this computer's network.
+  const CHAT_PATHS = new Map([
+    ['models', 'GET'],
+    ['chat/completions', 'POST'],
+  ]);
+  let chatTarget: Promise<{ url: string; token: string } | undefined> | undefined;
+  const unavailable = (message: string) =>
+    Response.json({ error: { code: 'gateway_unavailable', message } }, { status: 503 });
+  const gateway = async (request: Request): Promise<Response> => {
+    const path = new URL(request.url).pathname.slice('/gateway/'.length);
+    if (CHAT_PATHS.get(path) !== request.method)
+      return Response.json({ error: { code: 'not_found', message: 'Not found' } }, { status: 404 });
+    chatTarget ??= bridge.gateway().catch(() => undefined);
+    const target = await chatTarget;
+    if (!target) {
+      chatTarget = undefined;
+      return unavailable('The codefree CLI did not answer. Check that it is installed.');
+    }
+    try {
+      const res = await fetch(`${target.url}/${path}`, {
+        method: request.method,
+        headers: { authorization: `Bearer ${target.token}`, 'content-type': 'application/json' },
+        ...(request.method === 'POST' ? { body: await request.text() } : {}),
+      });
+      if (res.status === 401) chatTarget = undefined; // revoked: the next request gets a new one
+      return new Response(res.body, {
+        status: res.status,
+        headers: { 'content-type': res.headers.get('content-type') ?? 'application/json' },
+      });
+    } catch {
+      return unavailable("The gateway isn't running. Start it from the tray.");
+    }
+  };
+  protocol.handle(APP_SCHEME, appHandler(webDir, await securityHeaders(webDir), api, gateway));
 
   const allowed = (contents: WebContents | null, permission: string) =>
     Boolean(contents && isAppUrl(contents.getURL())) && ALLOWED_PERMISSIONS.has(permission);
@@ -137,18 +171,6 @@ async function start(): Promise<void> {
     signingIn = undefined;
     return started;
   });
-  // The Playground pairs with the gateway like a web page, and the app approves it: only a request from the app's
-  // own origin, with the code its page shows (doc/04-gateway.md, Pairing).
-  ipcMain.handle('codefree:approve-pairing', async (event, code: unknown) => {
-    if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
-    if (typeof code !== 'string' || !/^[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(code))
-      return { error: 'Not a pairing code.' };
-    const result = await runCli(cli, ['gateway', 'pair', '--code', code, '--origin', APP_ORIGIN, '--json']);
-    if (result.code === 0) return { paired: true };
-    const message = (JSON.parse(result.stdout || '{}') as { error?: { message?: string } }).error?.message;
-    return { error: message ?? 'The gateway did not pair this page.' };
-  });
-
   let window: BrowserWindow | null = null;
   const showWindow = async (path?: string) => {
     if (!window || window.isDestroyed()) {
@@ -195,10 +217,10 @@ async function start(): Promise<void> {
     start: () => void change(['gateway', 'start', '--background', '--json'], true),
     stop: () => void change(['gateway', 'stop', '--json'], false),
     open: () => void showWindow(),
-    playground: () =>
+    chat: () =>
       void (async () => {
         if (!state.running) await change(['gateway', 'start', '--background', '--json'], true);
-        await showWindow('/playground');
+        await showWindow('/chat');
       })(),
     quit: () => app.quit(),
   };

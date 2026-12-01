@@ -68,7 +68,7 @@ describe('the website, built', () => {
     expect(APP_ROUTES).not.toContain('playground');
     // The app registers its chat only inside the desktop app.
     const router = readFileSync(new URL('../src/app/router.tsx', import.meta.url), 'utf8');
-    expect(router).toMatch(/desktopBridge\(\) \? \[playgroundRoute\] : \[\]/);
+    expect(router).toMatch(/desktopBridge\(\) \? \[chatRoute\] : \[\]/);
   });
 });
 

@@ -36,7 +36,6 @@ declare global {
     codefreeDesktop?: {
       status(): Promise<unknown>;
       signIn(): Promise<unknown>;
-      approvePairing(code: string): Promise<unknown>;
     };
   }
 }
@@ -94,10 +93,10 @@ describe.skipIf(noDisplay)('the desktop app', () => {
         typeof (globalThis as { process?: unknown }).process,
         Object.keys(window.codefreeDesktop ?? {}),
       ]),
-    ).toEqual(['undefined', 'undefined', ['status', 'signIn', 'approvePairing']]);
+    ).toEqual(['undefined', 'undefined', ['status', 'signIn']]);
   });
 
-  it('puts the gateway in the tray, and refuses pairing approvals that are not codes', async () => {
+  it('puts the gateway in the tray, and the chat reaches it only through the app (no page access, no pairing)', async () => {
     const labels = await app.evaluate(() =>
       (globalThis as { codefreeTrayMenu?: () => Electron.Menu | undefined })
         .codefreeTrayMenu?.()
@@ -108,13 +107,15 @@ describe.skipIf(noDisplay)('the desktop app', () => {
       'Start the gateway',
       '',
       'Open Codefree',
-      'Open the Playground',
+      'Open the chat',
       '',
       'Quit Codefree',
     ]);
-    expect(await page.evaluate(() => window.codefreeDesktop?.approvePairing('not a code'))).toEqual({
-      error: 'Not a pairing code.',
-    });
+    // The chat's proxy answers only the two calls the chat makes, on the app's own origin.
+    expect(await page.evaluate(async () => (await fetch('/gateway/local/status')).status)).toBe(404);
+    expect(
+      await page.evaluate(async () => (await fetch('/gateway/chat/completions', { method: 'GET' })).status),
+    ).toBe(404);
   });
 
   it('runs the window isolated and sandboxed, with no Node', async () => {

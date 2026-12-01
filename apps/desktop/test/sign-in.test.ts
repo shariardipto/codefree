@@ -142,7 +142,7 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     expect(JSON.parse(await runCli('whoami', '--json'))).toMatchObject({ email: 'ada@example.com' });
   });
 
-  it('drives the gateway from the tray, and opens the Playground through it', async () => {
+  it('drives the gateway from the tray, and opens the chat through it', async () => {
     const page = (await app?.firstWindow()) as Page;
     const electronApp = app as ElectronApplication;
     await page.getByLabel('Passphrase').fill(PASSPHRASE);
@@ -165,20 +165,18 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     await click('Start the gateway');
     await expect.poll(labels, { timeout: 60_000 }).toContain(`Gateway: running on port ${gatewayPort}`);
 
-    // The Playground pairs with the gateway, and the app approves its own page: no terminal needed.
-    await click('Open the Playground');
-    await page.waitForURL('app://codefree/playground');
-    await page.getByRole('button', { name: 'Pair with the gateway' }).click();
-    await page.getByText(`Paired with the gateway on port ${gatewayPort}`).waitFor({ timeout: 30_000 });
-    await page
-      .getByLabel('Connection')
-      .getByRole('option', { name: 'Local gateway (every connection)' })
-      .waitFor({ state: 'attached' });
+    // The chat reaches the gateway through the app: the CLI gave the app a token, which the page never sees.
+    await click('Open the chat');
+    await page.waitForURL('app://codefree/chat');
+    await page.getByRole('heading', { name: 'Chat' }).waitFor();
+    await page.getByText('No models yet').waitFor({ timeout: 30_000 });
     const tokens = JSON.parse(await runCli('tokens', 'list', '--json')) as Array<{
       tool: string;
-      origin: string;
+      origin: string | null;
+      revoked: boolean;
     }>;
-    expect(tokens).toContainEqual(expect.objectContaining({ tool: 'web', origin: 'app://codefree' }));
+    expect(tokens).toContainEqual(expect.objectContaining({ tool: 'desktop', origin: null, revoked: false }));
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('cfk_');
 
     await click('Stop the gateway');
     await expect.poll(labels, { timeout: 60_000 }).toContain('Gateway: stopped');

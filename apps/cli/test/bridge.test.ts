@@ -27,6 +27,35 @@ function open(device: ReturnType<typeof world.device>) {
 }
 
 describe('codefree bridge --stdio', () => {
+  it('gives the desktop app one gateway token at a time, for the gateway only, with no server call', async () => {
+    const d = world.device({ interactive: false });
+    const sent: string[] = [];
+    const fetchFn = d.services.fetch;
+    d.services.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      sent.push(String(input instanceof Request ? input.url : input));
+      return fetchFn(input, init);
+    }) as typeof fetch;
+    const bridge = open(d);
+    const first = await bridge.ask({ id: 1, kind: 'gateway' });
+    expect(first).toMatchObject({
+      id: 1,
+      url: 'http://127.0.0.1:4141/v1',
+      token: expect.stringMatching(/^cfk_/),
+    });
+    const second = await bridge.ask({ id: 2, kind: 'gateway' });
+    expect(second.token).not.toBe(first.token);
+    bridge.close();
+    expect(await bridge.done).toBe(0);
+    // The newer one replaced the older one; both are tool tokens with the gateway scope and no origin.
+    expect(await d.run('tokens', 'list', '--json')).toBe(0);
+    const tokens = d.io.json<Array<{ tool: string; revoked: boolean; origin: string | null }>>();
+    expect(tokens.filter((t) => t.tool === 'desktop').map((t) => [t.revoked, t.origin])).toEqual([
+      [true, null],
+      [false, null],
+    ]);
+    expect(sent).toEqual([]);
+  });
+
   it('answers signed out without asking the server', async () => {
     const d = world.device({ interactive: false });
     const sent: string[] = [];

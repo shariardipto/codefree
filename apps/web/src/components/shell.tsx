@@ -20,7 +20,7 @@ const NAV = [
 
 /** The desktop app adds its chat (ADR-040); the website runs no AI. */
 const navFor = () =>
-  desktopBridge() ? [...NAV.slice(0, 3), ['/playground', 'Chat'] as const, ...NAV.slice(3)] : NAV;
+  desktopBridge() ? [...NAV.slice(0, 3), ['/chat', 'Chat'] as const, ...NAV.slice(3)] : NAV;
 
 function SyncBanner() {
   const { sync, online, syncNow } = useApp();

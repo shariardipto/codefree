@@ -12,6 +12,8 @@ interface Answer {
   headers?: Record<string, string>;
   body?: string;
   signedIn?: boolean;
+  url?: string;
+  token?: string;
 }
 
 const TIMEOUT_MS = 60_000;
@@ -99,6 +101,12 @@ export class CliBridge {
       status,
       headers: answer.headers ?? {},
     });
+  }
+
+  /** A gateway token for the chat, minted by the CLI (one at a time); this process keeps it, the page never sees it. */
+  async gateway(): Promise<{ url: string; token: string } | undefined> {
+    const answer = await this.call({ kind: 'gateway' });
+    return answer.url && answer.token ? { url: answer.url, token: answer.token } : undefined;
   }
 
   close(): void {

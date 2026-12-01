@@ -2,7 +2,7 @@
 // app://codefree: the built web UI, served by the main process from the app's own files (doc/07-clients.md,
 // desktop). REVIEW REQUIRED (Electron security, CSP). Every response carries the web app's security headers, as
 // the build wrote them to `_headers`, so the desktop sends the same CSP as the web. Paths can't leave the web
-// folder. `/api/*` goes to the main process's API handler.
+// folder. `/api/*` goes to the main process's API handler, and `/gateway/*` to its chat proxy (main.ts).
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { parseHeadersFile, webSecurityHeaders } from '@codefree/shared';
@@ -55,12 +55,14 @@ export function appHandler(
   webDir: string,
   headers: Readonly<Record<string, string>>,
   api: (request: Request) => Promise<Response>,
+  gateway: (request: Request) => Promise<Response> = async () => notFound(),
 ): (request: Request) => Promise<Response> {
   const root = resolve(webDir);
   return async (request) => {
     const url = new URL(request.url);
     if (url.host !== APP_HOST) return notFound();
     if (url.pathname.startsWith('/api/')) return api(request);
+    if (url.pathname.startsWith('/gateway/')) return gateway(request);
     if (request.method !== 'GET' && request.method !== 'HEAD')
       return new Response('Method not allowed', { status: 405 });
     let path: string;

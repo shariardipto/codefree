@@ -9,13 +9,10 @@ export const APP_HOST = 'codefree';
 export const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
 
 /**
- * What a page may ask for: copying text (the Playground's "Copy as code"), and reaching the local gateway on this
- * computer (Chromium's Local Network Access; the CSP allows only http://127.0.0.1:*). Everything else is denied.
+ * What a page may ask for: copying text. Everything else is denied. The chat reaches the local gateway through the
+ * main process (`/gateway/*`, main.ts), so the page needs no access to this computer's network.
  */
-export const ALLOWED_PERMISSIONS: ReadonlySet<string> = new Set([
-  'clipboard-sanitized-write',
-  'local-network-access',
-]);
+export const ALLOWED_PERMISSIONS: ReadonlySet<string> = new Set(['clipboard-sanitized-write']);
 
 /** The renderer's settings. Each one is the safe choice; a test checks them on the running window. */
 export function webPreferences(preload: string) {

@@ -26,7 +26,7 @@ export function Palette() {
       { label: 'Keys', hint: 'Page', run: go('/keys') },
       { label: 'Profiles', hint: 'Page', run: go('/profiles') },
       // The chat is the desktop app's alone (ADR-040).
-      ...(desktopBridge() ? [{ label: 'Chat', hint: 'Page', run: go('/playground') }] : []),
+      ...(desktopBridge() ? [{ label: 'Chat', hint: 'Page', run: go('/chat') }] : []),
       { label: 'Tools', hint: 'Page', run: go('/tools') },
       { label: 'Devices', hint: 'Page', run: go('/devices') },
       { label: 'Settings', hint: 'Page', run: go('/settings') },

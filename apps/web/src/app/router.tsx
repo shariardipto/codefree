@@ -14,11 +14,11 @@ import {
 import { Shell } from '../components/shell.js';
 import { Button, Card, Notice } from '../components/ui.js';
 import { desktopBridge } from '../lib/desktop.js';
+import { ChatPage } from '../pages/chat.js';
 import { ConnectEditorPage, DeviceApprovePage, DevicesPage } from '../pages/devices.js';
 import { HomePage } from '../pages/home.js';
 import { KeysPage } from '../pages/keys.js';
 import { PrivacyPage, TermsPage } from '../pages/legal.js';
-import { PlaygroundPage } from '../pages/playground.js';
 import { ProfilesPage } from '../pages/profiles.js';
 import { ProvidersPage } from '../pages/providers.js';
 import { SettingsPage } from '../pages/settings.js';
@@ -85,11 +85,7 @@ const providersRoute = createRoute({
   path: '/providers',
   component: ProvidersPage,
 });
-const playgroundRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/playground',
-  component: PlaygroundPage,
-});
+const chatRoute = createRoute({ getParentRoute: () => rootRoute, path: '/chat', component: ChatPage });
 const keysRoute = createRoute({ getParentRoute: () => rootRoute, path: '/keys', component: KeysPage });
 const profilesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -132,7 +128,7 @@ export const router = createRouter({
     providersRoute,
     keysRoute,
     // The website runs no AI (ADR-040): the chat is the desktop app's alone.
-    ...(desktopBridge() ? [playgroundRoute] : []),
+    ...(desktopBridge() ? [chatRoute] : []),
     profilesRoute,
     setupRoute,
     devicesRoute,

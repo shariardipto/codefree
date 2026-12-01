@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The desktop app's tray (doc/07-clients.md, desktop): the gateway's status, start and stop (through the CLI), the
-// window, the Playground through the local gateway, and quit. Whether the gateway runs is checked on this computer
+// window, the chat through the local gateway, and quit. Whether the gateway runs is checked on this computer
 // only: it answers on its port, or it doesn't.
 import type { MenuItemConstructorOptions } from 'electron';
 
@@ -17,7 +17,7 @@ export interface TrayActions {
   start(): void;
   stop(): void;
   open(): void;
-  playground(): void;
+  chat(): void;
   quit(): void;
 }
 
@@ -56,7 +56,7 @@ export function trayMenu(state: GatewayState, actions: TrayActions): MenuItemCon
       : { label: 'Start the gateway', click: actions.start, enabled: !state.busy },
     { type: 'separator' },
     { label: 'Open Codefree', click: actions.open },
-    { label: 'Open the Playground', click: actions.playground },
+    { label: 'Open the chat', click: actions.chat },
     { type: 'separator' },
     { label: 'Quit Codefree', click: actions.quit },
   ];

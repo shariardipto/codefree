@@ -102,7 +102,7 @@ describe('security settings', () => {
       allowRunningInsecureContent: false,
       webviewTag: false,
     });
-    expect([...ALLOWED_PERMISSIONS]).toEqual(['clipboard-sanitized-write', 'local-network-access']);
+    expect([...ALLOWED_PERMISSIONS]).toEqual(['clipboard-sanitized-write']);
   });
 
   it('knows its own pages, and opens only https links outside', () => {
@@ -158,7 +158,7 @@ describe('the CLI sidecar', () => {
 });
 
 describe('the tray', () => {
-  const noop = { start() {}, stop() {}, open() {}, playground() {}, quit() {} };
+  const noop = { start() {}, stop() {}, open() {}, chat() {}, quit() {} };
   const labels = (state: Parameters<typeof trayMenu>[0]) =>
     trayMenu(state, noop).map((item) => item.label ?? item.type);
 
@@ -168,7 +168,7 @@ describe('the tray', () => {
       'Start the gateway',
       'separator',
       'Open Codefree',
-      'Open the Playground',
+      'Open the chat',
       'separator',
       'Quit Codefree',
     ]);
