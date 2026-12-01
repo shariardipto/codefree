@@ -3,6 +3,7 @@
 // persisted in router_state, one usage row per attempt. `codefree gateway start` binds it; `chat` calls it in-process.
 // It reads the account's settings on demand, never while idle (ADR-042): when a request names a model or profile it
 // doesn't know, or a provider rejects a key (at most every 5 minutes), and every 6 hours while it's in use.
+import { type Catalog, catalogProvider } from '@codefree/catalog';
 import { toBase64Url } from '@codefree/crypto';
 import { clientSchema as c } from '@codefree/db/client';
 import {
@@ -16,6 +17,7 @@ import { eq, like } from 'drizzle-orm';
 import { parseArgs } from './args.js';
 import { loadCliCatalog } from './catalog.js';
 import { sessionToken } from './commands/common.js';
+import { addMark, watchingFetch } from './free-marks.js';
 import { loadLocalKeys } from './local-key.js';
 import { CliMcpHub } from './mcp/hub.js';
 import { loadResolverData } from './resolver-data.js';
@@ -69,11 +71,28 @@ export async function createLocalGateway(
 
   // The catalog says which models are free (ADR-045), so the gateway loads it: the copy kept here, refreshed at most
   // daily, or the last good one when the server can't be reached.
-  const catalog = async () => (await loadCliCatalog(services, { positionals: [], flags: new Map() })).catalog;
+  let lastCatalog: Catalog | null = null;
+  const catalog = async () =>
+    (lastCatalog = (await loadCliCatalog(services, { positionals: [], flags: new Map() })).catalog);
   let data: ResolverData = await loadResolverData(db, await loadLocalKeys(services), await catalog());
   const reload = async () => {
     data = await loadResolverData(db, await loadLocalKeys(services), await catalog());
   };
+  // Provider answers that leave free-list marks (free-marks.ts): a paid-plan answer hides that model at once.
+  const providerFetch = watchingFetch(
+    services.fetch,
+    (url) => {
+      const conn = data.connections.find((x) => url.startsWith(x.endpoint.baseUrl));
+      if (!conn) return undefined;
+      const rule = catalogProvider(lastCatalog, conn.provider)?.free;
+      return { connectionId: conn.id, ...(rule ? { rule } : {}) };
+    },
+    // Saved before the gateway sees the answer, so the next request already skips a model that needs a paid plan.
+    async (mark) => {
+      if ((await addMark(db, mark)) && mark.op === 'mark_paid_model') await reload();
+    },
+    () => new Date(now()).toISOString().slice(0, 10),
+  );
 
   const health = new MemoryHealthStore();
   const [saved] = await db.select().from(c.routerState).where(eq(c.routerState.id, HEALTH_ROW));
@@ -145,7 +164,7 @@ export async function createLocalGateway(
     health,
     local,
     now,
-    fetch: services.fetch,
+    fetch: providerFetch,
     usage: {
       record: async (entry) => {
         if (entry.errorKind === 'auth') keyRejected = true;

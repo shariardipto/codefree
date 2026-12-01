@@ -13,6 +13,8 @@ export type MetaKey =
   /** The settings document and its version (settings-sync.ts), and the keys sealed under the local master key. */
   | 'settings'
   | 'settings_keys'
+  /** Free-list marks a provider's answers left here, sent with the next settings write (free-marks.ts). */
+  | 'pending_marks'
   /** The models discovered for a connection on this machine. */
   | `models:${string}`
   /** The UTC day this machine last uploaded its usage (usage-upload.ts). */

@@ -32,6 +32,10 @@ export const ConnectionSchema = z.object({
   models: z.array(modelId).max(100).optional(),
   /** The key's last four characters, to tell keys apart; the key itself is in the key store. */
   key_hint: z.string().max(8).optional(),
+  /** Models this account's provider answered "needs a paid plan" for: hidden on every client (ADR-045). */
+  paid_models: z.array(modelId).max(100).optional(),
+  /** The key's reported limits are above the free plan's, so it may be billed: every client warns (ADR-046). */
+  paid_plan: z.object({ since: z.string().max(10), detail: z.string().max(200) }).optional(),
 });
 
 export const ProfileSchema = z.object({
@@ -134,6 +138,8 @@ export type SettingsChange =
   | { op: 'pick_model'; id: string; model: string | null }
   | { op: 'set_models'; id: string; models: string[] | null }
   | { op: 'set_key_hint'; id: string; hint: string | null }
+  | { op: 'mark_paid_model'; id: string; model: string }
+  | { op: 'mark_paid_plan'; id: string; since: string; detail: string }
   | { op: 'put_profile'; profile: Profile }
   | { op: 'remove_profile'; name: string }
   | { op: 'put_alias'; alias: Alias }
@@ -196,6 +202,19 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       next = withConnection(settings, change.id, ({ key_hint: _, ...c }) =>
         change.hint === null ? c : { ...c, key_hint: change.hint },
       );
+      break;
+    case 'mark_paid_model':
+      next = withConnection(settings, change.id, (c) =>
+        c.paid_models?.includes(change.model)
+          ? c
+          : { ...c, paid_models: [...(c.paid_models ?? []), change.model].slice(-100) },
+      );
+      break;
+    case 'mark_paid_plan':
+      next = withConnection(settings, change.id, (c) => ({
+        ...c,
+        paid_plan: { since: change.since, detail: change.detail.slice(0, 200) },
+      }));
       break;
     case 'put_profile':
       next = {

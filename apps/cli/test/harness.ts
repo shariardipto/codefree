@@ -45,7 +45,7 @@ export async function signedCatalog(
   /** More manifest fields for groq, such as a free tier. */
   groqExtra: Record<string, unknown> = {},
   /** Free-list tests: groq's free models by name, and a catalog provider without a free rule. */
-  free: { groqIds?: string[]; withPaidProvider?: boolean } = {},
+  free: { groqIds?: string[]; withPaidProvider?: boolean; groqRule?: Record<string, unknown> } = {},
 ) {
   const groq = PROVIDERS.find((p) => p.id === 'groq');
   const body = serializeCatalog(
@@ -86,6 +86,7 @@ export async function signedCatalog(
           kind: 'plan',
           ...(free.groqIds ? { rule: 'named' as const, ids: free.groqIds } : { rule: 'all' as const }),
           billing_note: 'Keep billing off.',
+          ...free.groqRule,
           source: ['https://example.com/groq'],
           checked: '2026-11-29',
         },
@@ -109,6 +110,8 @@ export function createWorld() {
   /** Set to stop the API: every call to it fails as if the server were down. */
   const api = { down: false };
   const providerCalls: string[] = [];
+  /** Scripted groq answers by model: a test returns its own Response (given the usual answer's body). */
+  const groqAnswers = new Map<string, (usual: unknown) => Response>();
   /** What the Worker serves as static assets at /catalog/v1/; tests swap or tamper with it. */
   const catalog: { body: string; sig: string } = { body: '', sig: '' };
   const catalogReady = signedCatalog().then((signed) => Object.assign(catalog, signed));
@@ -145,7 +148,9 @@ export function createWorld() {
           usage: { prompt_tokens: 2, total_tokens: 2 },
         });
       }
-      const body = (await req.json()) as { messages: Array<{ content: string }> };
+      const body = (await req.json()) as { model: string; messages: Array<{ content: string }> };
+      const scripted = groqAnswers.get(body.model)?.(completion(`echo: ${body.messages.at(-1)?.content}`));
+      if (scripted) return scripted;
       return Response.json(completion(`echo: ${body.messages.at(-1)?.content}`));
     }
     throw new TypeError(`fetch failed: ${req.url}`);
@@ -316,6 +321,7 @@ export function createWorld() {
     catalog,
     fetch: worldFetch,
     providerCalls,
+    groqAnswers,
     seedAccount,
     addFromWeb,
     device,

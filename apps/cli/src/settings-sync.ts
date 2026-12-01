@@ -28,6 +28,7 @@ import { parseArgs } from './args.js';
 import { cachedCatalog, loadCliCatalog, modelEntry } from './catalog.js';
 import { authedApi, type Ctx, sessionToken } from './commands/common.js';
 import { CliError, ExitCode } from './errors.js';
+import { clearMarks, pendingMarks } from './free-marks.js';
 import { reloadGateway } from './gateway-reload.js';
 import { getMeta, setMeta } from './local.js';
 import { loadLocalKeys } from './local-key.js';
@@ -145,12 +146,17 @@ export async function pullSettings(
  */
 export async function changeSettings(
   ctx: Ctx,
-  changes: readonly SettingsChange[],
+  requested: readonly SettingsChange[],
   keys: { set?: ReadonlyArray<{ ref: string; value: string }>; remove?: readonly string[] } = {},
 ): Promise<Settings> {
   const { services } = ctx;
   const db = await services.db();
   let cached = await cachedSettings(db);
+  // Marks a provider's answers left on this device ride along with this write (free-marks.ts; no extra request).
+  const marks = (await pendingMarks(db)).filter((m) =>
+    cached.settings.connections.some((c) => c.id === m.id),
+  );
+  const changes = [...marks, ...requested];
   try {
     // A change that can't apply fails here, before anything is sent.
     changes.reduce(applyChange, cached.settings);
@@ -163,6 +169,7 @@ export async function changeSettings(
     for (const ref of keys.remove ?? []) delete cache[ref];
     await setMeta(db, 'settings_keys', cache);
     cached = { ...cached, settings: changes.reduce(applyChange, cached.settings) };
+    if (marks.length > 0) await clearMarks(db);
   } else {
     const api = await authedApi(ctx);
     // A key write bumps the account's version. If ours was current, the bumped one still matches our document;
@@ -212,6 +219,7 @@ export async function changeSettings(
       try {
         const written = await updateSettings(store, changes);
         cached = { ...cached, settings: written.settings, version: written.version };
+        if (marks.length > 0) await clearMarks(db);
       } catch (error) {
         throw asCliError(error);
       }
@@ -276,7 +284,14 @@ export async function rebuildFromSettings(services: Services): Promise<void> {
       baseUrl: conn.base_url ?? null,
       label: conn.label,
       enabledModels: models.map((m) => m.id),
-      discovery: { models, local: conn.local ?? false, enabled: conn.enabled, model: conn.model ?? null },
+      discovery: {
+        models,
+        local: conn.local ?? false,
+        enabled: conn.enabled,
+        model: conn.model ?? null,
+        paid_models: conn.paid_models ?? [],
+        paid_plan: conn.paid_plan ?? null,
+      },
       health: null,
       updatedAt: now,
     });

@@ -14,6 +14,7 @@ import { type ClientDb, clientSchema as c } from '@codefree/db/client';
 import type { Connection, ModelFacts, ResolverData } from '@codefree/gateway-core';
 import { PROVIDERS, type ProviderInfo } from '@codefree/registry';
 import { asc } from 'drizzle-orm';
+import { pendingMarks } from './free-marks.js';
 import { credentialSecret, type ModelEntry } from './items.js';
 import type { ItemKeys } from './local-key.js';
 import { isLocalProvider, localProviders } from './manifests.js';
@@ -100,13 +101,24 @@ export async function loadResolverData(
   const profileModels = await db.select().from(c.profileModel).orderBy(asc(c.profileModel.position));
   const aliases = await db.select().from(c.modelAlias);
   const added = await localProviders(db);
+  // Models a provider answered "needs a paid plan" for: from the settings, and marked here since (free-marks.ts).
+  const marked = (await pendingMarks(db)).flatMap((m) =>
+    m.op === 'mark_paid_model' ? [`${m.id} ${m.model}`] : [],
+  );
 
   const resolved: Connection[] = [];
   for (const conn of connections) {
     const endpoint = endpointFor(conn.providerId ?? 'custom', conn.baseUrl, added);
     if (!endpoint) continue;
     const info = providerInfo(conn.providerId ?? '', added);
-    const discovery = (conn.discovery ?? {}) as { models?: ModelEntry[]; local?: boolean; enabled?: boolean };
+    const discovery = (conn.discovery ?? {}) as {
+      models?: ModelEntry[];
+      local?: boolean;
+      enabled?: boolean;
+      paid_models?: string[];
+    };
+    const paidHere = (id: string) =>
+      discovery.paid_models?.includes(id) === true || marked.includes(`${conn.id} ${id}`);
     if (discovery.enabled === false) continue; // turned off in the settings
     const local = discovery.local === true || info?.local === true;
     const mine = credentials.filter((cr) => cr.connectionId === conn.id);
@@ -134,7 +146,7 @@ export async function loadResolverData(
       ...(own ? { custom: { allowPrivate: local } } : {}),
       models: (discovery.models ?? []).map((m) =>
         markPaid(
-          own || isFreeModel(listed, m.id),
+          !paidHere(m.id) && (own || isFreeModel(listed, m.id)),
           withMedia(
             info?.mediaModels,
             withFim(
