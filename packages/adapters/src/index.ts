@@ -29,6 +29,7 @@ export {
 } from './embeddings.js';
 export {
   classifyFailure,
+  needsPaidPlan,
   ProviderError,
   parseDuration,
   providerErrorFromResponse,

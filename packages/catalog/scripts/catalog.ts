@@ -2,10 +2,14 @@
 // The catalog pipeline's commands (doc/04-gateway.md, catalog; .github/workflows/catalog.yml). Runs on Bun:
 //   build  [--models-dev <file|url>] [--previous <catalog.json>] [--probe]
 //          --probe runs the provider probe (a provider that fails is disabled tonight)
-//          [--tool-probes <results.json>] --out <dir>
+//          [--tool-probes <results.json>] [--free-checks <results.json>] --out <dir>
+//          the free list comes from registry/free/<provider>.yaml
 //   probe-tools --catalog <catalog.json> --out <results.json> [--per-provider 5]
 //          the weekly tool-calling probe (ADR-028): keys from CODEFREE_PROBE_KEY_<PROVIDER> (GROQ, GOOGLE_GEMINI…);
 //          providers without a key are skipped; the models checked longest ago go first
+//   probe-free --catalog <catalog.json> --out <results.json> [--per-provider 10]
+//          the nightly free-model probe: one short request per free model, keys as for probe-tools; keyless
+//          providers need none; the models checked longest ago go first
 //   sign   --in <catalog.json>               key from CATALOG_SIGNING_KEY; writes <file>.sig
 //   verify --in <catalog.json>               checks <file>.sig against the built-in keys
 //   fetch  --url <catalog url> --out <dir>   downloads and verifies the served catalog (for deploys)
@@ -15,12 +19,22 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AuthSpec, Protocol } from '@codefree/adapters';
 import { parse } from 'yaml';
-import type { Catalog, Liveness, ProviderManifest, ToolCalling } from '../src/index.js';
+import type {
+  Catalog,
+  CatalogProvider,
+  FreeCheck,
+  FreeRule,
+  Liveness,
+  ProviderManifest,
+  ToolCalling,
+} from '../src/index.js';
 import {
   buildCatalog,
   CATALOG_PUBLIC_KEYS,
+  FreeRuleSchema,
   generateSigningKey,
   parseCatalog,
+  probeFree,
   probeLiveness,
   probeToolCalling,
   serializeCatalog,
@@ -30,6 +44,7 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const providersDir = join(here, '../../../registry/providers');
+const freeDir = join(here, '../../../registry/free');
 const keysFile = join(here, '../src/keys.ts');
 
 const args = process.argv.slice(2);
@@ -62,6 +77,45 @@ function manifestFiles(): string[] {
   return readdirSync(providersDir)
     .filter((f) => f.endsWith('.yaml'))
     .sort();
+}
+
+/** The free list: registry/free/<provider id>.yaml, each checked against the schema. */
+function freeRules(): Record<string, FreeRule> {
+  const rules: Record<string, FreeRule> = {};
+  for (const file of readdirSync(freeDir).filter((f) => f.endsWith('.yaml'))) {
+    const result = FreeRuleSchema.safeParse(parse(readFileSync(join(freeDir, file), 'utf8')));
+    if (!result.success)
+      fail(`registry/free/${file}: ${result.error.issues.map((i) => i.message).join('; ')}`);
+    rules[file.replace(/\.yaml$/, '')] = result.data;
+  }
+  return rules;
+}
+
+const readJson = <T>(file: string | undefined, what: string): T | undefined => {
+  if (!file) return undefined;
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as T;
+  } catch {
+    console.error(`catalog: no ${what} at ${file}; keeping the previous ones`);
+    return undefined;
+  }
+};
+
+/** The endpoint and key the probes use, or null for a provider they skip. */
+function probeTarget(provider: CatalogProvider) {
+  const key = process.env[`CODEFREE_PROBE_KEY_${provider.id.toUpperCase().replace(/-/g, '_')}`];
+  const auth = provider.auth;
+  if (provider.local || provider.base_url_params?.length) return null;
+  if (!['bearer', 'header', 'query', 'none'].includes(auth.type)) return null;
+  if (auth.type !== 'none' && !key && !provider.free?.keyless) return null;
+  const endpoint = {
+    protocol: provider.protocol as Protocol,
+    baseUrl: provider.base_url,
+    auth: (auth.type === 'header' || auth.type === 'query'
+      ? { type: auth.type, name: auth.name ?? '' }
+      : { type: auth.type }) as AuthSpec,
+  };
+  return { endpoint, key };
 }
 
 async function build(): Promise<void> {
@@ -109,15 +163,14 @@ async function build(): Promise<void> {
     for (const [id, r] of failing) console.error(`  disabled ${id}: ${r.detail}`);
   }
 
-  let toolProbes: Record<string, Record<string, ToolCalling>> | undefined;
-  const toolProbesFile = option('tool-probes');
-  if (toolProbesFile) {
-    try {
-      toolProbes = JSON.parse(readFileSync(toolProbesFile, 'utf8'));
-    } catch {
-      console.error(`catalog: no tool-calling results at ${toolProbesFile}; keeping the previous ones`);
-    }
-  }
+  const toolProbes = readJson<Record<string, Record<string, ToolCalling>>>(
+    option('tool-probes'),
+    'tool-calling results',
+  );
+  const freeChecks = readJson<Record<string, Record<string, FreeCheck>>>(
+    option('free-checks'),
+    'free-model checks',
+  );
 
   const catalog = buildCatalog({
     manifests,
@@ -125,6 +178,8 @@ async function build(): Promise<void> {
     previous,
     liveness,
     ...(toolProbes ? { toolProbes } : {}),
+    freeRules: freeRules(),
+    ...(freeChecks ? { freeChecks } : {}),
     generatedAt: new Date().toISOString(),
   });
   mkdirSync(out, { recursive: true });
@@ -201,18 +256,9 @@ async function probeTools(): Promise<void> {
   const today = new Date().toISOString().slice(0, 10);
   const results: Record<string, Record<string, ToolCalling>> = {};
   for (const provider of catalog.providers) {
-    const key = process.env[`CODEFREE_PROBE_KEY_${provider.id.toUpperCase().replace(/-/g, '_')}`];
-    const auth = provider.auth;
-    if (provider.local || provider.base_url_params?.length) continue;
-    if (!['bearer', 'header', 'query', 'none'].includes(auth.type) || (auth.type !== 'none' && !key))
-      continue;
-    const endpoint = {
-      protocol: provider.protocol as Protocol,
-      baseUrl: provider.base_url,
-      auth: (auth.type === 'header' || auth.type === 'query'
-        ? { type: auth.type, name: auth.name ?? '' }
-        : { type: auth.type }) as AuthSpec,
-    };
+    const target = probeTarget(provider);
+    if (!target || (provider.auth.type !== 'none' && !target.key)) continue;
+    const { endpoint, key } = target;
     const models = provider.models
       .filter((m) => m.tools && !m.embedding)
       .sort((a, b) => (a.tool_calling?.checked ?? '').localeCompare(b.tool_calling?.checked ?? ''))
@@ -232,6 +278,36 @@ async function probeTools(): Promise<void> {
   console.error(`catalog: ${count} tool-calling results → ${out}`);
 }
 
+/** The nightly free-model probe: a "needs a paid plan" answer hides a model until a later probe says ok. */
+async function probeFreeModels(): Promise<void> {
+  const catalog = parseCatalog(readFileSync(required('catalog'), 'utf8'));
+  if (!catalog) fail('--catalog is not a valid catalog');
+  const out = required('out');
+  const perProvider = Number(option('per-provider') ?? 10);
+  const today = new Date().toISOString().slice(0, 10);
+  const results: Record<string, Record<string, FreeCheck>> = {};
+  for (const provider of catalog.providers) {
+    const target = provider.free ? probeTarget(provider) : null;
+    if (!target) continue;
+    const models = provider.models
+      .filter((m) => (m.free || m.free_check?.status === 'paid') && !m.embedding && !m.media)
+      .sort((a, b) => (a.free_check?.checked ?? '').localeCompare(b.free_check?.checked ?? ''))
+      .slice(0, perProvider);
+    for (const model of models) {
+      const { result, detail } = await probeFree(target.endpoint, model.id, {
+        ...(target.key ? { apiKey: target.key } : {}),
+        today,
+      });
+      console.error(`free probe ${provider.id}/${model.id}: ${result?.status ?? 'no result'} (${detail})`);
+      if (result) results[provider.id] = { ...results[provider.id], [model.id]: result };
+      await new Promise((resolve) => setTimeout(resolve, 3_000)); // well inside free-plan rate limits
+    }
+  }
+  writeFileSync(out, `${JSON.stringify(results, null, 2)}\n`);
+  const count = Object.values(results).reduce((n, r) => n + Object.keys(r).length, 0);
+  console.error(`catalog: ${count} free-model checks → ${out}`);
+}
+
 const commands: Record<string, () => Promise<void>> = {
   build,
   sign,
@@ -239,8 +315,11 @@ const commands: Record<string, () => Promise<void>> = {
   fetch: fetchServed,
   keygen,
   'probe-tools': probeTools,
+  'probe-free': probeFreeModels,
 };
 const run = command ? commands[command] : undefined;
 if (!run)
-  fail('usage: catalog build|sign|verify|fetch|keygen|probe-tools (see the header of scripts/catalog.ts)');
+  fail(
+    'usage: catalog build|sign|verify|fetch|keygen|probe-tools|probe-free (see the header of scripts/catalog.ts)',
+  );
 await run();

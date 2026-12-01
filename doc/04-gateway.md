@@ -127,6 +127,32 @@ The build keeps only facts from models.dev: context size, output limit, tools, v
 
 Never depend on a third-party catalog feed.
 
+**The free list** (ADR-045, ADR-046): `registry/free/<provider>.yaml`, checked against `FreeRuleSchema` in `packages/catalog`. Each file holds one rule per provider, written from the provider's own pages, with those pages (`source`) and the date (`checked`). Its fields:
+
+- `kind`: `model` (a separate free model or a zero price, never billed) or `plan` (billed once billing is on, so it needs a `billing_note`).
+- `rule`: `all`; `zero-price` (input and output priced 0 in the provider's own list); or `named` (`ids`, where `*` matches anything and case doesn't count). Ids in `exclude` are never free.
+- `sizes` (frontier, large, medium, small) by id. Without one, the size comes from the parameter count in the id: frontier from 300B, large from 70B, medium from 20B, small below. Without a count, medium.
+- `limits` and `model_limits`.
+- `limit_headers`: the response headers that report the key's limits, for the paid-plan warning.
+- `keyless` and `note`.
+
+The build copies the rule to the provider's `free` and marks each free model `free: model|plan` with its `size`. Named ids that no list has yet are added. A model without `free` is paid or unknown: it stays in the data, hidden. A free model priced above zero is never free.
+
+**The nightly free-model probe** (`probe-free`, run by catalog.yml) sends one short request per free model with the maintainer's free keys (`PROBE_KEY_<PROVIDER>`). It checks at most 10 models per provider a night, those checked longest ago first.
+
+- A "needs a paid plan" answer records `free_check: {status: paid}`, which hides the model until a later probe gets an answer. Such an answer is a 402, or a refusal that asks for payment, billing or an upgrade (`needsPaidPlan` in `packages/adapters`).
+- Rate limits, bad keys and server errors record nothing.
+
+The first list, checked on 2026-12-02, covers Google Gemini, Groq, OpenRouter, Cloudflare Workers AI, Cohere (trial keys), Z.ai, Zhipu and SiliconFlow (China). These were left out after reading their pages:
+
+- GitHub Models: retired on 2026-07-30.
+- Mistral: its free mode includes no API use.
+- Cerebras: a 30-day trial credit, given only after adding a payment method.
+- NVIDIA: no published free limits.
+- OVHcloud: anonymous use only, with no published model ids.
+- Pollinations: what's free is unclear.
+- ModelScope: its pages couldn't be read.
+
 **Tool-calling probes** (P2, ADR-028): once a week, each model gets one tool-calling request with the maintainer's free-tier keys (Actions secrets). The catalog records `verified`, `broken` or `recovered`.
 
 ## Profiles

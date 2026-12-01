@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: named
+ids: [openai/gpt-oss-120b, openai/gpt-oss-20b, qwen/qwen3.8-27b, whisper-large-v3, whisper-large-v3-turbo]
+model_limits:
+  openai/gpt-oss-120b: { rpm: 30, rpd: 1000, tpm: 8000, tpd: 200000 }
+  openai/gpt-oss-20b: { rpm: 30, rpd: 1000, tpm: 8000, tpd: 200000 }
+  qwen/qwen3.8-27b: { rpm: 30, rpd: 1000, tpm: 8000, tpd: 200000 }
+  whisper-large-v3: { rpm: 20, rpd: 2000 }
+  whisper-large-v3-turbo: { rpm: 20, rpd: 2000 }
+limit_headers: { rpd: x-ratelimit-limit-requests, tpm: x-ratelimit-limit-tokens }
+billing_note: Free on the Free plan. After an upgrade to the Developer tier, the same models are billed per token.
+note: Limits apply to the whole organization.
+source:
+  - https://console.groq.com/docs/rate-limits
+  - https://console.groq.com/docs/billing-faqs
+checked: 2026-12-02

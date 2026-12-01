@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: named
+ids:
+  - gemini-4-hydrogen
+  - gemini-3.8-flash
+  - gemini-3.6-flash
+  - gemini-3.5-flash-lite
+  - gemini-3.1-flash-lite
+  - gemini-3-flash-preview
+  - gemini-2.5-flash-lite
+  - gemini-embedding-2
+  - gemini-embedding-001
+  - gemma-4-*
+sizes:
+  large: [gemini-4-hydrogen, gemini-3.8-flash, gemini-3.6-flash, gemini-3-flash-preview]
+  medium: ["*flash-lite*", "gemma-4-*"]
+billing_note: >-
+  Free only while the project has no billing account: once billing is on, the same models are billed. On the free
+  tier Google may use prompts and answers to improve its products, and people may read them, so send nothing sensitive.
+note: Limits are set per project and shown in Google AI Studio. Daily requests reset at midnight Pacific time.
+source:
+  - https://aistudio.google.com/docs/pricing
+  - https://aistudio.google.com/docs/rate-limits
+  - https://aistudio.google.com/docs/terms
+checked: 2026-12-02

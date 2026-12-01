@@ -3,10 +3,13 @@
 //  1. the manifests in registry/providers;
 //  2. models.dev, for each model's limits, capabilities and prices;
 //  3. the weekly tool-calling probe, for each model's `tool_calling` (a model keeps its last result until the next);
-//  4. the nightly provider probe, for `probe`: a provider that fails is disabled until it passes again.
+//  4. the nightly provider probe, for `probe`: a provider that fails is disabled until it passes again;
+//  5. the free list (registry/free), for each provider's `free` rule and each model's `free` and `size`, with the
+//     nightly free-model probe's `free_check`: a model whose last check says `paid` isn't free.
 // A manifest's embedding_models are added to its models (replacing a model of the same id), marked as embeddings.
 // When models.dev is unreachable, the last good catalog's model lists stand in, so a build never depends on it.
 
+import { type FreeCheck, freeStatus, matchesId } from './free.js';
 import { type Liveness, nextLiveness } from './liveness.js';
 import { modelsFromModelsDev } from './models-dev.js';
 import {
@@ -15,6 +18,7 @@ import {
   type CatalogModel,
   type CatalogProvider,
   CatalogSchema,
+  type FreeRule,
 } from './schema.js';
 import type { ToolCalling } from './tool-probe.js';
 
@@ -54,6 +58,10 @@ export interface BuildInput {
   liveness?: Readonly<Record<string, Liveness>>;
   /** Tool-calling probe results by provider id, then model id. */
   toolProbes?: Readonly<Record<string, Readonly<Record<string, ToolCalling>>>>;
+  /** The free list: one rule per provider id. */
+  freeRules?: Readonly<Record<string, FreeRule>>;
+  /** Free-model probe results by provider id, then model id. */
+  freeChecks?: Readonly<Record<string, Readonly<Record<string, FreeCheck>>>>;
   generatedAt: string;
 }
 
@@ -61,7 +69,30 @@ function compact<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 }
 
+/** Applies a provider's free rule: named ids the lists don't have yet are added, and every model is marked. */
+function markFree(
+  models: CatalogModel[],
+  rule: FreeRule | undefined,
+  checks: Readonly<Record<string, FreeCheck>>,
+  previous: readonly CatalogModel[],
+): CatalogModel[] {
+  const lastCheck = new Map(previous.map((model) => [model.id, model.free_check]));
+  const named =
+    rule?.rule === 'named'
+      ? (rule.ids ?? [])
+          .filter((id) => !id.includes('*') && !models.some((model) => matchesId(id, model.id)))
+          .map((id): CatalogModel => ({ id }))
+      : [];
+  return [...models, ...named].map(({ free: _free, size: _size, free_check: _check, ...model }) => {
+    const check = checks[model.id] ?? lastCheck.get(model.id);
+    const status = check?.status === 'paid' ? null : freeStatus(rule, model);
+    return compact({ ...model, free: status?.kind, size: status?.size, free_check: check });
+  });
+}
+
 export function buildCatalog(input: BuildInput): Catalog {
+  for (const id of Object.keys(input.freeRules ?? {}))
+    if (!input.manifests.some((m) => m.id === id)) throw new Error(`free list: no provider ${id}`);
   const providers = [...input.manifests]
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map((m): CatalogProvider => {
@@ -81,7 +112,13 @@ export function buildCatalog(input: BuildInput): Catalog {
       const ids = new Set(extras.map((e) => e.id));
       const probed = input.toolProbes?.[m.id] ?? {};
       const lastRun = new Map(previous.map((model) => [model.id, model.tool_calling]));
-      const merged: CatalogModel[] = [...listed.filter((model) => !ids.has(model.id)), ...extras];
+      const rule = input.freeRules?.[m.id];
+      const merged = markFree(
+        [...listed.filter((model) => !ids.has(model.id)), ...extras],
+        rule,
+        input.freeChecks?.[m.id] ?? {},
+        previous,
+      );
       const models = merged
         .map((model) => {
           if (model.embedding || model.media) return model;
@@ -99,6 +136,7 @@ export function buildCatalog(input: BuildInput): Catalog {
         auth: compact({ type: m.auth.type, name: m.auth.name, key_url: m.auth.key_url }),
         discovery: { type: m.discovery.type },
         free_tier: m.free_tier,
+        free: rule,
         data_policy: m.data_policy,
         terms_url: m.terms_url,
         fim: m.fim,

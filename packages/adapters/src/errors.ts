@@ -203,6 +203,19 @@ const OUT_OF_ALLOWANCE =
   /quota|per day|daily|credit|billing|insufficient (?:funds|balance|credits)|exceeded your current|payment required/;
 const BUSY = /overloaded|capacity|temporarily unavailable|too busy/;
 
+const PAID_PLAN =
+  /(?:requires?|needs?) (?:a |an )?(?:paid|billing|payment|upgraded)|paid (?:plan|tier|account|subscription|model)|upgrade (?:your|to a) (?:plan|account|tier)|not available (?:on|in|for) (?:the |your )?free|payment (?:required|method)|add (?:a )?payment|insufficient (?:funds|balance|credits)|credit balance|billing/;
+
+/**
+ * Whether a provider's answer says the request needs a paid plan (ADR-045): a 402, or a refusal whose message asks
+ * for payment, billing or an upgrade. A rate limit or a server error never does: that means wait.
+ */
+export function needsPaidPlan(status: number | undefined, message: string): boolean {
+  if (status === 402) return true;
+  if (status === undefined || status === 429 || status >= 500) return false;
+  return status >= 400 && PAID_PLAN.test(message.toLowerCase());
+}
+
 /** Maps an HTTP status and the provider's message to a FailureKind. */
 export function classifyFailure(status: number | undefined, message: string): FailureKind {
   const text = message.toLowerCase();

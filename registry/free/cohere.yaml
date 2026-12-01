@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: CC0-1.0
+# The free list (doc/04-gateway.md, free list; ADR-045, ADR-046), written from the provider's own pages.
+kind: plan
+rule: named
+ids:
+  - command-a-plus-05-2026
+  - command-a-reasoning-08-2025
+  - command-a-translate-08-2025
+  - command-a-vision-07-2025
+  - command-a-03-2025
+  - command-r-plus-08-2024
+  - command-r-08-2024
+  - command-r7b-12-2024
+sizes:
+  large: ["command-a*", "command-r-plus*"]
+limits: { rpm: 20, requests_per_month: 1000 }
+billing_note: Free with a trial key only. A production key is billed per call.
+note: Trial keys allow 1,000 calls a month and aren't for production or commercial use.
+source:
+  - https://docs.cohere.com/docs/rate-limits
+  - https://cohere.com/pricing
+checked: 2026-12-02

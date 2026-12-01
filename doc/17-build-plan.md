@@ -775,7 +775,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
 - **Make:** `e2e/gate-g` with one `it.todo` per Gate G check, each naming its task, and `pnpm gate:g`.
 - **Done:** `pnpm gate:g` runs, and every check is still a todo.
 
-### P6-02 [ ] The free list
+### P6-02 [x] The free list
 
 - **Read:** 04-gateway (catalog); 14-decisions (ADR-045, ADR-046, ADR-028).
 - **Make:**

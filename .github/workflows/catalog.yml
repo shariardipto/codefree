@@ -42,6 +42,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download catalog-latest --pattern tool-probes.json --dir "$RUNNER_TEMP/previous" || echo "No probe results yet."
 
+      # The nightly free-model probe (ADR-045): one short request per free model with the maintainer's free keys.
+      # A "needs a paid plan" answer hides the model until a later probe passes; providers without a key are skipped.
+      - name: Free-model probe
+        env:
+          CODEFREE_PROBE_KEY_GROQ: ${{ secrets.PROBE_KEY_GROQ }}
+          CODEFREE_PROBE_KEY_GOOGLE_GEMINI: ${{ secrets.PROBE_KEY_GOOGLE_GEMINI }}
+          CODEFREE_PROBE_KEY_OPENROUTER: ${{ secrets.PROBE_KEY_OPENROUTER }}
+          CODEFREE_PROBE_KEY_COHERE: ${{ secrets.PROBE_KEY_COHERE }}
+          CODEFREE_PROBE_KEY_ZAI: ${{ secrets.PROBE_KEY_ZAI }}
+          CODEFREE_PROBE_KEY_ZHIPU: ${{ secrets.PROBE_KEY_ZHIPU }}
+          CODEFREE_PROBE_KEY_SILICONFLOW_CN: ${{ secrets.PROBE_KEY_SILICONFLOW_CN }}
+        run: |
+          if [ -f "$RUNNER_TEMP/previous/catalog.json" ]; then
+            pnpm --filter @codefree/catalog run catalog probe-free               --catalog "$RUNNER_TEMP/previous/catalog.json" --out "$RUNNER_TEMP/free-checks.json"
+          fi
+
       - name: Build and probe
         run: >
           pnpm --filter @codefree/catalog run catalog build
@@ -49,6 +65,7 @@ jobs:
           --previous "$RUNNER_TEMP/previous/catalog.json"
           --probe
           --tool-probes "$RUNNER_TEMP/previous/tool-probes.json"
+          --free-checks "$RUNNER_TEMP/free-checks.json"
           --out "$RUNNER_TEMP/catalog"
 
       - name: Sign
