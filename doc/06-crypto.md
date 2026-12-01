@@ -2,6 +2,16 @@
 
 All synced data is encrypted on the device. The server stores only ciphertext and wraps. Every change in this area needs maintainer review. Use only WebCrypto and hash-wasm, and never write custom primitives.
 
+Phase 5 replaces the vault below with keys encrypted on the server (ADR-041). The vault sections go in P5-12.
+
+## Server keys (Phase 5; ADR-041; `packages/crypto/src/keyring.ts`)
+
+- **Master keys:** the Worker secret `KEY_ENCRYPTION_KEY` (an env var for the Docker build): `<id>:<32 random bytes, base64url>`, comma-separated, the first one current. An id is 1 to 16 lowercase letters or digits. Older entries only open what they sealed, so a new key takes over with no re-encryption. A missing or malformed secret is an error that never echoes it.
+- **Sealing:** AES-256-GCM with a fresh 12-byte nonce (the `0x01 || nonce || ciphertext+tag` frame of Formats), and the associated data `codefree-key:v1:<user id>:<reference>`, where the reference is a connection id or `mcp:<server>`. A value copied to another user or reference fails to open.
+- **Stored** as `<key id>.<base64url frame>` in D1. Keys up to 4,096 characters.
+- **Who gets the plaintext:** only the user's signed-in devices (CLI, desktop app, VS Code), over TLS (P5-04). The website gets the hint: the last four characters.
+- **Kept apart:** D1, Time Travel and the nightly backups hold only ciphertext; the secret is never in a backup (16-operations).
+
 ## Keys
 
 | Key | What it is | Where it lives | Protects |

@@ -662,7 +662,7 @@ Sign in, pick a provider, paste a key, pick a model, use it (ADR-040 to ADR-044)
   - a size cap of 8 KB per account, with the reason when a change would pass it
 - **Done:** unit tests cover every change, a conflict re-applied on a newer document, and the cap.
 
-### P5-03 [ ] Keys encrypted on the server (review)
+### P5-03 [x] Keys encrypted on the server (review)
 
 - **Read:** 06-crypto; 10-security; 14-decisions (ADR-041).
 - **Make:**
