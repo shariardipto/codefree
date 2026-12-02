@@ -122,9 +122,14 @@ async function start(): Promise<void> {
         ...(request.method === 'POST' ? { body: await request.text() } : {}),
       });
       if (res.status === 401) chatTarget = undefined; // revoked: the next request gets a new one
+      // The route header says which model answered: the playground shows it on each reply.
+      const route = res.headers.get('x-codefree-route');
       return new Response(res.body, {
         status: res.status,
-        headers: { 'content-type': res.headers.get('content-type') ?? 'application/json' },
+        headers: {
+          'content-type': res.headers.get('content-type') ?? 'application/json',
+          ...(route ? { 'x-codefree-route': route } : {}),
+        },
       });
     } catch {
       return unavailable("The gateway isn't running. Start it from the tray.");

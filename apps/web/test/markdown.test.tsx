@@ -42,6 +42,17 @@ describe('Markdown', () => {
     expect(out).toContain('[bad](javascript:alert(1))');
   });
 
+  it('takes any fence info string, and never stalls on a line', () => {
+    const blocks = parseBlocks(
+      'echo: x\n\n```notes.md\n# Notes\nremember this\n```\n```c++ title\nint a;\n```',
+    );
+    expect(blocks).toEqual([
+      { kind: 'paragraph', lines: ['echo: x'] },
+      { kind: 'code', lang: 'notes.md', text: '# Notes\nremember this' },
+      { kind: 'code', lang: 'c++', text: 'int a;' },
+    ]);
+  });
+
   it('renders an unclosed fence, mid-stream, as code so far', () => {
     expect(parseBlocks('Look:\n```py\nprint(1)')).toEqual([
       { kind: 'paragraph', lines: ['Look:'] },

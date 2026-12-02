@@ -38,6 +38,7 @@ export async function chat(ctx: Ctx, words: string[]): Promise<void> {
         h === hash ? { tool: 'codefree-chat', profile: null, scopes: ['gateway'] } : undefined,
     },
   });
+  const started = Date.now();
   const res = await gateway.handler(
     new Request(`http://127.0.0.1:${gateway.port}/v1/chat/completions`, {
       method: 'POST',
@@ -46,14 +47,16 @@ export async function chat(ctx: Ctx, words: string[]): Promise<void> {
         authorization: `Bearer ${token}`,
         'content-type': 'application/json',
       },
-      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] }),
+      body: JSON.stringify(chatBody(ctx, model, prompt)),
     }),
   );
   await gateway.saveHealth();
   const body = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
     error?: { message?: string };
   };
+  const latency_ms = Date.now() - started;
   if (!res.ok)
     throw new CliError(
       body.error?.message ?? `HTTP ${res.status}`,
@@ -62,7 +65,30 @@ export async function chat(ctx: Ctx, words: string[]): Promise<void> {
     );
   const text = body.choices?.[0]?.message?.content ?? '';
   const route = res.headers.get('x-codefree-route') ?? '';
-  emit(ctx, { model, route, text }, () => text);
+  const tokens = body.usage
+    ? { input: body.usage.prompt_tokens ?? 0, output: body.usage.completion_tokens ?? 0 }
+    : undefined;
+  emit(ctx, { model, route, text, latency_ms, ...(tokens ? { tokens } : {}) }, () => text);
+}
+
+/** The request for `chat`: the prompt, and the playground's settings that were given (ADR-050). */
+function chatBody(ctx: Ctx, model: string, prompt: string): Record<string, unknown> {
+  const number = (name: string) => {
+    const value = flag(ctx.args, name);
+    if (value === undefined) return undefined;
+    const n = Number(value);
+    if (!Number.isFinite(n)) throw usageError(`--${name} takes a number.`);
+    return n;
+  };
+  const system = flag(ctx.args, 'system');
+  const temperature = number('temperature');
+  const maxTokens = number('max-tokens');
+  return {
+    model,
+    messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: prompt }],
+    ...(temperature !== undefined ? { temperature } : {}),
+    ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}),
+  };
 }
 
 export async function gateway(ctx: Ctx, action: string | undefined): Promise<void> {

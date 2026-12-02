@@ -89,7 +89,50 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
         body += chunk;
       });
       req.on('end', () => {
-        const { messages } = JSON.parse(body || '{}') as { messages?: Array<{ content: string }> };
+        const asked = JSON.parse(body || '{}') as Record<string, unknown> & {
+          messages?: Array<{ role: string; content: string | Array<{ type: string; text?: string }> }>;
+          stream?: boolean;
+        };
+        const { messages } = asked;
+        const last = messages?.at(-1)?.content;
+        const lastText = typeof last === 'string' ? last : (last?.find((p) => p.type === 'text')?.text ?? '');
+        if (asked.stream) {
+          // The playground streams: echo the text, then every setting the gateway passed on, then the usage.
+          const images =
+            typeof last === 'string' ? 0 : (last?.filter((p) => p.type === 'image_url').length ?? 0);
+          const system = messages?.find((m) => m.role === 'system')?.content;
+          const settings = [
+            `t=${asked.temperature}`,
+            `p=${asked.top_p}`,
+            `max=${asked.max_tokens ?? asked.max_completion_tokens}`,
+            `stop=${JSON.stringify(asked.stop)}`,
+            `seed=${asked.seed}`,
+            `json=${(asked.response_format as { type?: string } | undefined)?.type}`,
+            `tools=${Array.isArray(asked.tools) ? asked.tools.length : 0}`,
+            `system=${system}`,
+            `images=${images}`,
+          ].join(' ');
+          const chunk = (data: unknown) => `data: ${JSON.stringify(data)}\n\n`;
+          const base = { id: 'c1', object: 'chat.completion.chunk', created: 1, model: 'echo-model' };
+          res.writeHead(200, { 'content-type': 'text/event-stream' });
+          res.write(
+            chunk({
+              ...base,
+              choices: [{ index: 0, delta: { role: 'assistant', content: `echo: ${lastText}` } }],
+            }),
+          );
+          res.write(chunk({ ...base, choices: [{ index: 0, delta: { content: ` [${settings}]` } }] }));
+          res.write(chunk({ ...base, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }));
+          res.write(
+            chunk({
+              ...base,
+              choices: [],
+              usage: { prompt_tokens: 11, completion_tokens: 7, total_tokens: 18 },
+            }),
+          );
+          res.end('data: [DONE]\n\n');
+          return;
+        }
         res.writeHead(200, { 'content-type': 'application/json' }).end(
           JSON.stringify({
             id: 'c1',
@@ -99,7 +142,7 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
             choices: [
               {
                 index: 0,
-                message: { role: 'assistant', content: `echo: ${messages?.at(-1)?.content ?? ''}` },
+                message: { role: 'assistant', content: `echo: ${lastText}` },
                 finish_reason: 'stop',
               },
             ],
@@ -246,6 +289,59 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     await page.getByLabel('Message', { exact: true }).fill('hello from the desktop');
     await page.getByRole('button', { name: 'Send' }).click();
     await page.getByText('echo: hello from the desktop').waitFor({ timeout: 30_000 });
+
+    // The playground: every setting reaches the model, attachments go with the message, and the reply shows the
+    // model that answered, its time and its tokens (ADR-050).
+    await page.getByLabel('Temperature').fill('0.3');
+    await page.getByLabel('Top-p').fill('0.9');
+    await page.getByLabel('Max tokens').fill('50');
+    await page.getByLabel('Stop sequences').fill('END');
+    await page.getByLabel('Seed').fill('7');
+    await page.getByLabel('System prompt').fill('Be brief');
+    await page.getByRole('switch', { name: 'JSON mode' }).click();
+    await page.getByRole('switch', { name: 'Tools' }).click();
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    // An image goes with the message, downscaled; this model isn't known to read images, and the app says so.
+    await page
+      .getByLabel('Attach images or text files')
+      .setInputFiles([{ name: 'dot.png', mimeType: 'image/png', buffer: png }]);
+    await page.getByText('Attached: 1 image').waitFor();
+    await page.getByLabel('Message', { exact: true }).fill('look at this');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await page
+      .getByRole('alert')
+      .getByText('lacks image input', { exact: false })
+      .waitFor({ timeout: 30_000 });
+    // The refused message comes back to the draft, with its image; clear both to go on.
+    await expect
+      .poll(async () => page.getByLabel('Message', { exact: true }).inputValue())
+      .toBe('look at this');
+    await page.getByRole('button', { name: 'Remove attachments' }).click();
+
+    // A text file is inlined, and every setting reaches the model.
+    await page
+      .getByLabel('Attach images or text files')
+      .setInputFiles([
+        { name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from('# Notes\nremember this') },
+      ]);
+    await page.getByText('Attached: 0 images, notes.md').waitFor();
+    await page.getByLabel('Message', { exact: true }).fill('settings check');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await page
+      .getByText(
+        '[t=0.3 p=0.9 max=50 stop=["END"] seed=7 json=json_object tools=1 system=Be brief images=0]',
+        {
+          exact: false,
+        },
+      )
+      .waitFor({ timeout: 30_000 });
+    await page.getByText('remember this', { exact: false }).first().waitFor();
+    await expect
+      .poll(async () => page.getByTestId('reply-meta').last().textContent())
+      .toMatch(/echo-model.* ms · 11 in, 7 out/);
 
     await click('Stop the gateway');
     await expect.poll(labels, { timeout: 60_000 }).toContain('Gateway: stopped');

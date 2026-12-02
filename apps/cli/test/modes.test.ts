@@ -83,7 +83,23 @@ describe('models health, test and strategy, and renaming a chain (ADR-050)', () 
     expect(await d.run('models', 'strategy', '--weights', '0.5,0.1,0.3,0.1', '--json')).toBe(ExitCode.ok);
     expect(d.io.json()).toEqual({ strategy: { quality: 0.5, speed: 0.1, reliability: 0.3, headroom: 0.1 } });
     expect(await d.run('models', 'strategy', '--weights', '2,0,0,0')).toBe(ExitCode.usage);
-    expect(await d.run('chat', 'hi', '--model', 'codefree/coding', '--json')).toBe(ExitCode.ok);
+    expect(
+      await d.run(
+        'chat',
+        'hi',
+        '--model',
+        'codefree/coding',
+        '--system',
+        'Be brief',
+        '--temperature',
+        '0.2',
+        '--json',
+      ),
+    ).toBe(ExitCode.ok);
+    expect(d.io.json()).toMatchObject({
+      route: expect.stringContaining('groq/'), // Auto picks the largest free model: llama-3.3-70b here
+      latency_ms: expect.any(Number),
+    });
 
     expect(await d.run('profiles', 'add', 'fast', '--model', 'qwen-coder')).toBe(ExitCode.ok);
     expect(await d.run('profiles', 'rename', 'fast', 'quick', '--json')).toBe(ExitCode.ok);

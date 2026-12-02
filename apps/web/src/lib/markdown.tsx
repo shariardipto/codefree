@@ -120,13 +120,15 @@ export function parseBlocks(source: string): Block[] {
   let i = 0;
   while (i < lines.length) {
     const line = lines[i] as string;
-    const fence = /^\s*```\s*([\w+-]*)\s*$/.exec(line);
+    // A fence's info string may be anything (```ts, ```notes.md, ```c++ title): its first word names the language.
+    const fence = /^\s*```(.*)$/.exec(line);
     if (fence) {
       const body: string[] = [];
       i++;
       while (i < lines.length && !/^\s*```\s*$/.test(lines[i] as string)) body.push(lines[i++] as string);
       i++; // the closing fence, if any
-      blocks.push({ kind: 'code', lang: fence[1] ?? '', text: body.join('\n') });
+      const lang = (fence[1] ?? '').trim().split(/\s+/)[0] ?? '';
+      blocks.push({ kind: 'code', lang: /^[\w+.#-]*$/.test(lang) ? lang : '', text: body.join('\n') });
       continue;
     }
     const heading = /^(#{1,6})\s+(.*)$/.exec(line);
@@ -161,6 +163,8 @@ export function parseBlocks(source: string): Block[] {
       !/^\s*(?:[-*+]|\d+[.)])\s+/.test(lines[i] as string)
     )
       para.push(lines[i++] as string);
+    // Every pass consumes at least one line, so no input can stall the parser.
+    if (para.length === 0) para.push(lines[i++] as string);
     blocks.push({ kind: 'paragraph', lines: para });
   }
   return blocks;

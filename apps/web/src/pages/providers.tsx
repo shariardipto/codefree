@@ -526,9 +526,10 @@ export function ProvidersPage() {
           Paste env lines (GROQ_API_KEY=…) or JSON ({'{'}"groq": "…"{'}'}, or a file from `codefree keys
           export`). Each key is stored encrypted, and the server lists its free models.
         </p>
-        <label className="cf-field">
-          <span>Keys to import</span>
+        <div className="cf-field">
+          <label htmlFor="keys-to-import">Keys to import</label>
           <textarea
+            id="keys-to-import"
             className="cf-input"
             rows={4}
             value={pasted}
@@ -536,7 +537,7 @@ export function ProvidersPage() {
             autoComplete="off"
             spellCheck={false}
           />
-        </label>
+        </div>
         {imported && <Notice>{imported}</Notice>}
         <div>
           <Button variant="secondary" disabled={!pasted.trim()} onClick={() => void importKeys()}>

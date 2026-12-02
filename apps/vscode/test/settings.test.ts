@@ -12,6 +12,7 @@ import {
   type CliCommand,
   CliCommandError,
   connectProvider,
+  describeAnswer,
   describeUsage,
   listModels,
   usageSummary,
@@ -68,4 +69,18 @@ describe('providers, models and usage from the editor', () => {
       /Unknown provider/,
     );
   }, 120_000);
+});
+
+describe('the playground in the editor (ADR-050)', () => {
+  it('shows an answer with the model that answered, its time and its tokens', () => {
+    expect(
+      describeAnswer('hi', {
+        model: 'codefree/coding',
+        route: 'groq/qwen-coder',
+        text: 'Hello!',
+        latency_ms: 420,
+        tokens: { input: 5, output: 2 },
+      }),
+    ).toBe('**You:** hi\n\nHello!\n\n_groq/qwen-coder · 420 ms · 5 in, 2 out_\n');
+  });
 });

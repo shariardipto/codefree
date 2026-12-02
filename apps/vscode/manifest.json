@@ -73,6 +73,11 @@
         "command": "codefree.showUsage",
         "title": "Show usage",
         "category": "Codefree"
+      },
+      {
+        "command": "codefree.askModel",
+        "title": "Ask a model",
+        "category": "Codefree"
       }
     ],
     "viewsContainers": {

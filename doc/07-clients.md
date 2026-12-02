@@ -238,3 +238,15 @@ One key per connection. A second key for a provider is a second connection, and 
 - **Strategy:** Auto ranks within each size class by balanced, quality, speed or reliability, or by the user's own weights (`routing.strategy`; `codefree models strategy`).
 - **Fallback chains** are pinned profiles, which can be created, reordered and renamed (`codefree profiles rename`).
 - **The month's free-token budget** adds up published monthly quotas, and daily quotas times 30. A provider-wide quota counts once per key, and the page says how many models publish no quota.
+
+## Playground (ADR-050)
+
+- **Desktop app:** the Chat page is a playground.
+  - **Model picker:** `codefree/coding` (your mode), chains, or a single model.
+  - **Settings:** system prompt, temperature, top-p, max tokens, stop sequences, seed, JSON mode, and tools on or off (an example clock tool).
+  - **Attachments:** images are downscaled in the app to 1024 px; text files up to 200 KB are inlined in a fenced block.
+  - **Replies** stream, each showing the model that answered (the gateway's route header, which the app forwards), its time and its tokens.
+  - A request the gateway refuses (for example, an image for a model not known to read images) puts the message back in the draft.
+  - The settings and the history stay on the device.
+- **VS Code:** "Codefree: Ask a model" picks a model, sends one prompt through the CLI, and shows the answer with its route, time and tokens. `codefree chat --json` now reports the latency and tokens, and takes `--system`, `--temperature` and `--max-tokens`.
+- **Markdown:** a code fence's info string may be anything (` ```notes.md `), and the parser consumes at least one line on every pass, so no reply can hang the page.

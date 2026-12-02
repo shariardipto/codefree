@@ -916,7 +916,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - **On the website:** the parts that don't need a device (scores show "measured on your devices")
 - **Done:** browser and desktop tests cover the table, every availability and health state, Test, the picker, a chain and the budget.
 
-### P6-13 [ ] Playground
+### P6-13 [x] Playground
 
 - **Read:** 07-clients (desktop chat).
 - **Make:**

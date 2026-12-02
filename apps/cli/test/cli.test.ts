@@ -55,7 +55,7 @@ describe('codefree CLI', () => {
     expect(a.io.json()).toEqual([{ name: 'coding', mode: 'pinned', strategy: null, models: ['qwen-coder'] }]);
 
     expect(await a.run('chat', 'hello', 'there', '--model', 'codefree/coding', '--json')).toBe(ExitCode.ok);
-    expect(a.io.json()).toEqual({
+    expect(a.io.json()).toMatchObject({
       model: 'codefree/coding',
       route: 'groq/qwen-coder',
       text: 'echo: hello there',

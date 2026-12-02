@@ -142,3 +142,31 @@ export function describeUsage(summary: UsageSummary): string {
     ...left,
   ].join(' ');
 }
+
+export interface Answer {
+  model: string;
+  route: string;
+  text: string;
+  latency_ms: number;
+  tokens?: { input: number; output: number };
+}
+
+/** One prompt to a model through the CLI's gateway, as the playground sends it (`codefree chat --json`). */
+export const askModel = (
+  cli: CliCommand,
+  model: string,
+  prompt: string,
+  options: { system?: string; temperature?: number } = {},
+) =>
+  runJson<Answer>(cli, [
+    'chat',
+    prompt,
+    '--model',
+    model,
+    ...(options.system ? ['--system', options.system] : []),
+    ...(options.temperature !== undefined ? ['--temperature', String(options.temperature)] : []),
+  ]);
+
+/** The answer as Markdown, with the model that answered, its time and its tokens. */
+export const describeAnswer = (prompt: string, a: Answer) =>
+  `**You:** ${prompt}\n\n${a.text}\n\n_${a.route || a.model} · ${a.latency_ms} ms${a.tokens ? ` · ${a.tokens.input} in, ${a.tokens.output} out` : ''}_\n`;

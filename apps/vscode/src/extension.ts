@@ -21,7 +21,9 @@ import {
 import { askAboutPrompt, fixPrompt } from './prompts.js';
 import { resolveServer } from './server.js';
 import {
+  askModel,
   connectProvider,
+  describeAnswer,
   describeUsage,
   listModels,
   modelDescription,
@@ -459,6 +461,29 @@ export function activate(context: vscode.ExtensionContext): void {
     void vscode.window.showInformationMessage(`Using ${used.model}, as codefree/${used.profile}.`);
   }
 
+  /** The playground in the editor (ADR-050): a model, a prompt, and the answer with its route, time and tokens. */
+  async function askModelCommand() {
+    const cli = await ensureCli();
+    if (!cli) return;
+    const models = await listModels({ command: cli });
+    const pick = await vscode.window.showQuickPick(
+      [
+        { label: 'codefree/coding', description: 'your mode: Auto or Manual' },
+        ...models.map((m) => ({ label: m.model, description: modelDescription(m) })),
+      ],
+      { placeHolder: 'Ask which model?' },
+    );
+    if (!pick) return;
+    const prompt = await vscode.window.showInputBox({ prompt: `Ask ${pick.label}`, ignoreFocusOut: true });
+    if (!prompt) return;
+    const answer = await askModel({ command: cli }, pick.label, prompt);
+    const doc = await vscode.workspace.openTextDocument({
+      language: 'markdown',
+      content: describeAnswer(prompt, answer),
+    });
+    await vscode.window.showTextDocument(doc, { preview: true });
+  }
+
   async function showUsageCommand() {
     const cli = await ensureCli();
     if (!cli) return;
@@ -469,6 +494,7 @@ export function activate(context: vscode.ExtensionContext): void {
     'codefree.connectProvider': connectProviderCommand,
     'codefree.pickModel': pickModelCommand,
     'codefree.showUsage': showUsageCommand,
+    'codefree.askModel': askModelCommand,
     'codefree.signIn': signIn,
     'codefree.enterCode': enterCode,
     'codefree.signOut': signOut,

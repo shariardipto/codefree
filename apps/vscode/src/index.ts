@@ -36,9 +36,12 @@ export {
 export { askAboutPrompt, fixPrompt, SELECTION_LIMIT, SecretFileError } from './prompts.js';
 export { resolveServer } from './server.js';
 export {
+  type Answer,
+  askModel,
   type CliCommand,
   CliCommandError,
   connectProvider,
+  describeAnswer,
   describeUsage,
   listModels,
   type ModelChoice,
