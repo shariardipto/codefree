@@ -66,6 +66,8 @@ describe('the web shell', () => {
   });
 
   it('shows the offline banner while the browser is offline', async () => {
+    // The page's fonts load lazily: let them arrive before the network goes away.
+    await page.evaluate(() => document.fonts.ready);
     await context.setOffline(true);
     await page.getByTestId('offline-banner').getByText("You're offline.").waitFor();
     await context.setOffline(false);

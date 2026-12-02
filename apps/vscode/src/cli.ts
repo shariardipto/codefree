@@ -151,7 +151,8 @@ export function startServe(
     exited,
     async stop() {
       child.stdin?.end();
-      const timer = setTimeout(() => child.kill(), 5_000);
+      // A clean exit saves the engine's state; one that hangs is killed after 15 s.
+      const timer = setTimeout(() => child.kill(), 15_000);
       await exited;
       clearTimeout(timer);
     },
