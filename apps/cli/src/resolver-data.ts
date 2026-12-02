@@ -14,7 +14,7 @@ import { type ClientDb, clientSchema as c } from '@codefree/db/client';
 import type { Connection, ModelFacts, ResolverData } from '@codefree/gateway-core';
 import { PROVIDERS, type ProviderInfo } from '@codefree/registry';
 import type { Settings } from '@codefree/sync';
-import { asc } from 'drizzle-orm';
+import { asc, gte } from 'drizzle-orm';
 import { pendingMarks } from './free-marks.js';
 import { credentialSecret, type ModelEntry } from './items.js';
 import { getMeta } from './local.js';
@@ -110,6 +110,18 @@ export async function loadResolverData(
   const aliases = await db.select().from(c.modelAlias);
   const added = await localProviders(db);
   // Models a provider answered "needs a paid plan" for: from the settings, and marked here since (free-marks.ts).
+  // Monthly caps per key (ADR-046), counted on this device: this month's requests and tokens by key.
+  const doc = (await getMeta<{ settings: Settings }>(db, 'settings'))?.settings;
+  const monthStart = Date.parse(`${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`);
+  const used = new Map<string, { requests: number; tokens: number }>();
+  if (doc?.connections.some((x) => x.caps))
+    for (const row of await db.select().from(c.usageLog).where(gte(c.usageLog.at, monthStart))) {
+      if (!row.keyId) continue;
+      const u = used.get(row.keyId) ?? { requests: 0, tokens: 0 };
+      u.requests += 1;
+      u.tokens += (row.inputTokens ?? 0) + (row.outputTokens ?? 0);
+      used.set(row.keyId, u);
+    }
   const marked = (await pendingMarks(db)).flatMap((m) =>
     m.op === 'mark_paid_model' ? [`${m.id} ${m.model}`] : [],
   );
@@ -142,6 +154,15 @@ export async function loadResolverData(
       : keys
         ? mine.map((cr) => ({ id: cr.id, secret: () => credentialSecret(keys, cr.id, cr.secretEnc) }))
         : [];
+    const caps = doc?.connections.find((x) => x.id === conn.id)?.caps;
+    const underCaps = (keyId: string) => {
+      const u = used.get(keyId);
+      if (!caps || !u) return true;
+      return (
+        (caps.requests_per_month === undefined || u.requests < caps.requests_per_month) &&
+        (caps.tokens_per_month === undefined || u.tokens < caps.tokens_per_month)
+      );
+    };
     resolved.push({
       id: conn.id,
       provider: conn.providerId && info ? conn.providerId : conn.label,
@@ -165,12 +186,11 @@ export async function loadResolverData(
           sizeOf(listed, m.id),
         ),
       ),
-      keys: keySet,
+      keys: keySet.filter((k) => underCaps(k.id)),
     });
   }
 
   // The model mode and the default profile's name, from the settings document (ADR-048).
-  const doc = (await getMeta<{ settings: Settings }>(db, 'settings'))?.settings;
   const preferred = doc?.preferences.default_profile;
   return {
     ...(doc?.routing

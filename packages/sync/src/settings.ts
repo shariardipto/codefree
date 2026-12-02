@@ -15,6 +15,11 @@ const modelId = z.string().min(1).max(200);
 const MCP_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+export const CapsSchema = z.object({
+  requests_per_month: z.number().int().positive().max(1e9).optional(),
+  tokens_per_month: z.number().int().positive().max(1e12).optional(),
+});
+
 export const ConnectionSchema = z.object({
   /** Chosen by the client that connects it; profiles point at it. */
   id,
@@ -36,6 +41,8 @@ export const ConnectionSchema = z.object({
   paid_models: z.array(modelId).max(100).optional(),
   /** The key's reported limits are above the free plan's, so it may be billed: every client warns (ADR-046). */
   paid_plan: z.object({ since: z.string().max(10), detail: z.string().max(200) }).optional(),
+  /** Monthly caps on this key, counted on each device: past one, the key rests until the month ends (ADR-046). */
+  caps: CapsSchema.optional(),
 });
 
 export const ProfileSchema = z.object({
@@ -147,6 +154,7 @@ export type SettingsChange =
   | { op: 'set_models'; id: string; models: string[] | null }
   | { op: 'set_key_hint'; id: string; hint: string | null }
   | { op: 'mark_paid_model'; id: string; model: string }
+  | { op: 'set_caps'; id: string; caps: z.infer<typeof CapsSchema> | null }
   | { op: 'set_mode'; mode: Routing['mode'] }
   | { op: 'set_manual'; entries: Routing['manual'] }
   | { op: 'mark_paid_plan'; id: string; since: string; detail: string }
@@ -218,6 +226,11 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
         c.paid_models?.includes(change.model)
           ? c
           : { ...c, paid_models: [...(c.paid_models ?? []), change.model].slice(-100) },
+      );
+      break;
+    case 'set_caps':
+      next = withConnection(settings, change.id, ({ caps: _, ...c }) =>
+        change.caps && Object.keys(change.caps).length > 0 ? { ...c, caps: change.caps } : c,
       );
       break;
     case 'set_mode':

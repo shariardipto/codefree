@@ -6,6 +6,7 @@ import { acp, code, run, serve } from './commands/agent.js';
 import { bridge } from './commands/bridge.js';
 import { type Ctx, emit, sessionToken } from './commands/common.js';
 import { catalogCommand, models, profiles, providers, sync, tokens, usage } from './commands/data.js';
+import { keys } from './commands/keys.js';
 import { mcp } from './commands/mcp.js';
 import { registry } from './commands/registry.js';
 import { chat, doctor, gateway } from './commands/run.js';
@@ -29,7 +30,7 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   gateway start [--background] | stop | status | autostart [--off]   [--port 4141]
   setup <tool> [--profile <name>] [--dry-run] [--autostart]   launch <tool> [-- tool args]
                                  tools: claude-code, codex, continue, aider, cline, generic
-  tokens list | revoke <id>      apikey [--rotate]   sync     doctor     usage [--days 7]     catalog [--refresh]
+  keys add|list|test|import|export|cap   tokens list | revoke <id>      apikey [--rotate]   sync     doctor     usage [--days 7]     catalog [--refresh]
   code [task]                    the coding agent, in this folder: asks before edits, Undo all at the end
   run "<task>" [--allow-edits] [--allow-commands safe|all]   one task, no questions (--json: events as lines)
   serve --stdio                  the agent for VS Code (JSON-RPC)
@@ -50,7 +51,7 @@ Signed out, only login, help and version work. Every command takes --json and --
 const OPEN_COMMANDS = new Set(['login', 'version', 'bridge']);
 
 /** Returns the process exit code: an ExitCode, or the launched tool's own code for `launch`. */
-const READS_SETTINGS = new Set(['providers', 'models', 'profiles', 'mcp', 'setup', 'launch', 'chat']);
+const READS_SETTINGS = new Set(['providers', 'keys', 'models', 'profiles', 'mcp', 'setup', 'launch', 'chat']);
 
 export async function runCli(argv: readonly string[], services: Services): Promise<number> {
   let ctx: Ctx | undefined;
@@ -82,6 +83,9 @@ export async function runCli(argv: readonly string[], services: Services): Promi
         break;
       case 'providers':
         await providers(ctx, action, target);
+        break;
+      case 'keys':
+        await keys(ctx, action, target);
         break;
       case 'models':
         await models(ctx, action, target);

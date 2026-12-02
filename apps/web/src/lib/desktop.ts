@@ -16,6 +16,8 @@ export type DesktopSignIn = { url: string; code: string } | { signedIn: true } |
 export interface DesktopBridge {
   status(): Promise<DesktopStatus>;
   signIn(): Promise<DesktopSignIn>;
+  /** The local API key for apps (ADR-050), or null signed out; `rotate` replaces it. Desktop app only. */
+  apiKey?(rotate?: boolean): Promise<{ base_url: string; key: string } | null>;
 }
 
 /** The desktop app's bridge, or null in a browser. */

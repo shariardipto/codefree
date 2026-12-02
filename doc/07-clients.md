@@ -215,3 +215,14 @@ One look for the website, the desktop app, the VS Code panel and the terminal da
 
 - **The tray** shows today's numbers on this computer, refreshed every 10 seconds through the bundled CLI with no server request: requests and tokens, the success rate and the last model used. Signed in, it also offers "Copy the API key for apps" and "New API key for apps".
 - **The local API key for apps** is one gateway key kept sealed on the device, so it can be shown again (`codefree apikey`, or the tray's copy). `codefree apikey --rotate` or "New API key for apps" replaces it, and the old one stops working at once.
+
+## Keys (ADR-046, ADR-047, ADR-050)
+
+One key per connection. A second key for a provider is a second connection, and the gateway rotates between them.
+
+- **Health:** each key's last server model list, with its time, or the reason it failed. "Check all" lists every key again, one request per key, so it runs on request only. `codefree keys test` lists models from this computer, straight from the provider.
+- **Monthly caps** per key, in requests and tokens (`caps` on the connection). Each device counts its own requests, from its usage log. Past a cap, the gateway leaves that key out until the month ends.
+- **Import:** env lines (`GROQ_API_KEY=…`) or JSON, on the website (paste) and in the CLI (`codefree keys import <file>`). `parseKeyFile` in `packages/sync` reads them. Each key becomes a connection, and the settings write that adds it lists its free models on the server.
+- **Export:** `codefree keys export <file> --yes` writes every key in plain text, readable by the user only, to that file and nowhere else, after a warning. The website never receives keys, so it can't export them.
+- **The local API key for apps:** `codefree apikey` and the desktop app's "API key for apps" panel (show, copy, new key).
+- **CLI:** `codefree keys add|list|test|import|export|cap`.

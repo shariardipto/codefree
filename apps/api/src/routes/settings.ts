@@ -28,7 +28,7 @@ import {
   requireCaller,
   requireKeyring,
 } from '../http.js';
-import { listOnKeySave, listsOf, modelRoutes } from './models.js';
+import { listNewConnections, listOnKeySave, listsOf, modelRoutes } from './models.js';
 
 /** A connection id, or one env value of an MCP server. */
 const REF = /^(?:[A-Za-z0-9_-]{1,40}|mcp:[a-z0-9][a-z0-9-]{0,31}:[A-Za-z_][A-Za-z0-9_]*)$/;
@@ -126,6 +126,8 @@ export function settingsRoutes(app: Hono<AppEnv>): void {
         error.message,
       );
     }
+    // A connection this write adds gets its free models listed now, before the version moves (ADR-047).
+    await listNewConnections(c, userId, settings);
     const { db } = c.var.deps;
     const now = nowOf(c);
     const document = JSON.stringify(settings);

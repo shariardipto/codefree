@@ -85,6 +85,8 @@ export interface UsageEntry {
   tool: string;
   provider: string;
   model: string;
+  /** The key that served it: per-key monthly caps count by it (ADR-046). */
+  keyId?: string;
   inputTokens?: number;
   outputTokens?: number;
   latencyMs: number;
@@ -288,6 +290,7 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
         at: now(),
         tool: token.tool,
         provider: failed.route.provider,
+        keyId: failed.route.keyId,
         model: failed.route.model,
         latencyMs: failed.ms,
         ...(failed.kind ? { errorKind: failed.kind } : {}),
@@ -337,6 +340,7 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
       at: now(),
       tool: token.tool,
       provider: outcome.route.provider,
+      keyId: outcome.route.keyId,
       model: outcome.route.model,
       latencyMs: outcome.attempts.at(-1)?.ms ?? 0,
       inputTokens: outcome.value.usage.inputTokens,
@@ -396,6 +400,7 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
       at: now(),
       tool: token.tool,
       provider: outcome.route.provider,
+      keyId: outcome.route.keyId,
       model: outcome.route.model,
       latencyMs: outcome.attempts.at(-1)?.ms ?? 0,
       inputTokens: outcome.value.usage.inputTokens,
@@ -462,6 +467,7 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
       at: now(),
       tool: token.tool,
       provider: outcome.route.provider,
+      keyId: outcome.route.keyId,
       model: outcome.route.model,
       latencyMs: outcome.attempts.at(-1)?.ms ?? 0,
     });
@@ -534,6 +540,7 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
         at: now(),
         tool: token.tool,
         provider: outcome.route.provider,
+        keyId: outcome.route.keyId,
         model: outcome.route.model,
         latencyMs: winner?.ms ?? 0,
         ...(winner?.ttftMs !== undefined ? { ttftMs: winner.ttftMs } : {}),

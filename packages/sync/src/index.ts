@@ -14,6 +14,7 @@ export {
   type McpServerData,
   type ModelEntry,
 } from './items.js';
+export { parseKeyFile } from './key-file.js';
 export {
   type Alias,
   AliasSchema,

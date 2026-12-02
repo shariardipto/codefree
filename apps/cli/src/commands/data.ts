@@ -35,7 +35,11 @@ async function readKey(ctx: Ctx, providerName: string): Promise<string> {
   return key;
 }
 
-async function discover(ctx: Ctx, endpoint: ProviderEndpoint, apiKey: string | undefined): Promise<string[]> {
+export async function discover(
+  ctx: Ctx,
+  endpoint: ProviderEndpoint,
+  apiKey: string | undefined,
+): Promise<string[]> {
   try {
     const models = await listModels(endpoint, { ...(apiKey ? { apiKey } : {}), fetch: ctx.services.fetch });
     return models.map((m) => m.id);
@@ -48,7 +52,8 @@ async function discover(ctx: Ctx, endpoint: ProviderEndpoint, apiKey: string | u
   }
 }
 
-async function providersAdd(ctx: Ctx, providerId: string | undefined): Promise<void> {
+/** Connects a provider; `given` is a key from an import, else it's read from --key-stdin or asked for. */
+export async function providersAdd(ctx: Ctx, providerId: string | undefined, given?: string): Promise<void> {
   const added = await localProviders(await ctx.services.db());
   if (!providerId)
     throw usageError(
@@ -87,7 +92,7 @@ async function providersAdd(ctx: Ctx, providerId: string | undefined): Promise<v
       'not_free',
     );
   const keyless = endpoint.auth.type === 'none' || listed?.free?.keyless === true;
-  const secret = keyless ? undefined : await readKey(ctx, name);
+  const secret = keyless ? undefined : (given ?? (await readKey(ctx, name)));
   const requested = flagAll(ctx.args, 'model');
   // --embedding <id>: an embedding model, for /v1/embeddings (the catalog marks the ones it knows).
   const embeddings = flagAll(ctx.args, 'embedding');

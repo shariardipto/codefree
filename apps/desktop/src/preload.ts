@@ -9,5 +9,7 @@ contextBridge.exposeInMainWorld(
   Object.freeze({
     status: () => ipcRenderer.invoke('codefree:status'),
     signIn: () => ipcRenderer.invoke('codefree:sign-in'),
+    /** The local API key for apps (ADR-050): kept by the CLI; `rotate` replaces it. */
+    apiKey: (rotate?: boolean) => ipcRenderer.invoke('codefree:api-key', rotate === true),
   }),
 );

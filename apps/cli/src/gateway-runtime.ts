@@ -81,9 +81,13 @@ export async function createLocalGateway(
   const catalog = async () =>
     (lastCatalog = (await loadCliCatalog(services, { positionals: [], flags: new Map() })).catalog);
   let data: ResolverData = await loadResolverData(db, await loadLocalKeys(services), await catalog());
+  let hasCaps = false;
+  let capsReload = false;
   const reload = async () => {
     data = await loadResolverData(db, await loadLocalKeys(services), await catalog());
+    hasCaps = (await cachedSettings(db)).settings.connections.some((x) => x.caps);
   };
+  await reload();
   // Provider answers that leave free-list marks (free-marks.ts): a paid-plan answer hides that model at once.
   const providerFetch = watchingFetch(
     services.fetch,
@@ -174,10 +178,13 @@ export async function createLocalGateway(
     usage: {
       record: async (entry) => {
         if (entry.errorKind === 'auth') keyRejected = true;
+        // A key with a monthly cap may have reached it with this request: the routes are read again after it's logged.
+        capsReload = hasCaps;
         await db.insert(c.usageLog).values({
           at: entry.at,
           tool: entry.tool,
           provider: entry.provider,
+          keyId: entry.keyId ?? null,
           model: entry.model,
           inputTokens: entry.inputTokens ?? null,
           outputTokens: entry.outputTokens ?? null,
@@ -185,6 +192,10 @@ export async function createLocalGateway(
           ttftMs: entry.ttftMs ?? null,
           errorKind: entry.errorKind ?? null,
         });
+        if (capsReload) {
+          capsReload = false;
+          await reload();
+        }
       },
     },
   });

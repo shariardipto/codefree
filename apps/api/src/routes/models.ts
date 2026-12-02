@@ -202,3 +202,37 @@ export function modelRoutes(
     return c.json({ refreshed, ...(version !== undefined ? { version: String(version) } : {}) });
   });
 }
+
+/** Connections one settings write lists at most (each is one outbound request and some CPU). */
+const NEW_AT_MOST = 3;
+
+/**
+ * Lists the models of connections a settings write adds (ADR-047). Clients save a key before the connection that uses
+ * it, so the key save can't list a new connection: the write that adds it does, in the same request.
+ */
+export async function listNewConnections(c: AppContext, userId: string, settings: Settings): Promise<void> {
+  const list = await freeListOf(c);
+  if (!list) return;
+  const listed = await listsOf(c, userId);
+  const fresh = settings.connections
+    .filter((x) => !listed[x.id] && list.providers.some((p) => p.id === x.provider))
+    .slice(0, NEW_AT_MOST);
+  if (fresh.length === 0) return;
+  const keyring = await c.var.deps.keyring;
+  for (const connection of fresh) {
+    const entry = list.providers.find((p) => p.id === connection.provider) as FreeListProvider;
+    const [row] = await c.var.deps.db
+      .select()
+      .from(s.providerKey)
+      .where(and(eq(s.providerKey.userId, userId), eq(s.providerKey.ref, connection.id)));
+    if (!row && !entry.free.keyless && entry.auth.type !== 'none') continue;
+    const key =
+      row && keyring ? await openSecret(keyring, row.sealed, { userId, ref: connection.id }) : undefined;
+    await saveList(
+      c,
+      userId,
+      connection.id,
+      await listFreeModels(entry, connection.base_url, key, c.var.deps.fetch ?? fetch),
+    );
+  }
+}

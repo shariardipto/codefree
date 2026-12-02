@@ -165,6 +165,11 @@ async function start(): Promise<void> {
       gateway: { running, port },
     };
   });
+  // The local API key for apps, for the Keys page: the user's own key for their own apps (ADR-050).
+  ipcMain.handle('codefree:api-key', async (event, rotate: unknown) => {
+    if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
+    return (await bridge.apiKey(rotate === true)) ?? null;
+  });
   let signingIn: Promise<SignInStart> | undefined;
   ipcMain.handle('codefree:sign-in', async (event): Promise<SignInStart> => {
     if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');

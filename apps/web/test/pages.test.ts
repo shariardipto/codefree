@@ -5,6 +5,7 @@
 // website.
 import AxeBuilder from '@axe-core/playwright';
 import { pkceChallenge } from '@codefree/auth';
+import { freeListOf, parseCatalog } from '@codefree/catalog';
 import { serverSchema } from '@codefree/db';
 import type { BrowserContext, Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -138,6 +139,48 @@ describe('the dashboard', () => {
     await page.getByRole('button', { name: 'Turn on' }).click();
     await page.getByRole('button', { name: 'Turn off' }).waitFor();
     expect(answers.join('\n')).not.toContain(NEW_KEY);
+  });
+
+  it('checks every key, shows its health, sets monthly caps and imports more keys (ADR-046, ADR-047)', async () => {
+    // The server's free list and a provider that lists its models, as on a real deploy.
+    const served = parseCatalog(await (await fetch(`${world.origin}/catalog/v1/catalog.json`)).text());
+    if (!served) throw new Error('no catalog');
+    world.deps.freeList = async () => freeListOf(served);
+    world.deps.fetch = (async () =>
+      Response.json({ data: [{ id: 'qwen-coder' }, { id: 'llama-3.3-70b' }] })) as typeof fetch;
+    await nav('Providers');
+    await page.getByRole('button', { name: 'Check all' }).click();
+    await page.getByTestId('key-health').getByText('Healthy').first().waitFor();
+    await page.getByText('1 free models listed', { exact: false }).first().waitFor();
+
+    await page.getByRole('button', { name: 'Monthly caps' }).first().click();
+    await page.getByLabel('Requests a month for Groq').fill('500');
+    await page.getByRole('button', { name: 'Save caps' }).click();
+    await page.getByText('Caps: 500 requests', { exact: false }).waitFor();
+    await expectAccessible('providers, keys');
+
+    await page.getByLabel('Keys to import').fill('GROQ_API_KEY=gsk_imported_key_00000001');
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByText('Imported 1 key.').waitFor();
+    await expect
+      .poll(
+        async () =>
+          (JSON.parse((await settingsRow())?.document ?? '{}') as { connections: unknown[] }).connections
+            .length,
+      )
+      .toBe(2);
+    expect(answers.join(' ')).not.toContain('gsk_imported_key_00000001');
+    // Back to one Groq key for the steps after this one.
+    await page.getByRole('button', { name: 'Disconnect' }).last().click();
+    await expect
+      .poll(
+        async () =>
+          (JSON.parse((await settingsRow())?.document ?? '{}') as { connections: unknown[] }).connections
+            .length,
+      )
+      .toBe(1);
+    world.deps.freeList = undefined;
+    world.deps.fetch = undefined;
   });
 
   it('picks a model, which becomes the default profile', async () => {

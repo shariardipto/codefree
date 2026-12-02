@@ -878,7 +878,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - a tray window with live stats (requests and tokens today, success rate, the last model used) and the local API key
 - **Done:** the desktop tests and the packaged app's smoke test pass.
 
-### P6-11 [ ] Keys
+### P6-11 [x] Keys
 
 - **Read:** 06-crypto; 07-clients; 14-decisions (ADR-046, ADR-047).
 - **Make:**

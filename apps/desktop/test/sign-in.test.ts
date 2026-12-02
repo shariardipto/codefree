@@ -212,7 +212,7 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     await main.getByRole('link', { name: 'Providers', exact: true }).click();
     await page.getByRole('button', { name: 'Another address' }).click();
     await page.getByLabel('Address', { exact: true }).fill(`http://127.0.0.1:${modelPort}/v1`);
-    await page.getByLabel('API key').fill('sk-local-key');
+    await page.getByLabel('API key', { exact: true }).fill('sk-local-key');
     await page.getByLabel('Models').fill('echo-model');
     await page.getByLabel('On my computer or network (like Ollama or LM Studio)').check();
     await page.getByRole('button', { name: 'Connect', exact: true }).click();

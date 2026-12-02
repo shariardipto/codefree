@@ -3,8 +3,8 @@
 // characters, Turn off or on, Replace key and Disconnect; and the signed catalog, to connect one with your key. The
 // key goes to Codefree once, sealed there; the page never gets it back.
 import type { Connection } from '@codefree/sync';
-import { keyHint } from '@codefree/sync';
-import { useQuery } from '@tanstack/react-query';
+import { keyHint, parseKeyFile } from '@codefree/sync';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useMemo, useState } from 'react';
 import { useChange, useSettings } from '../app/state.js';
 import { Badge, Button, Field, Notice, Page, Panel } from '../components/ui.js';
@@ -12,10 +12,12 @@ import {
   type CatalogProvider,
   disabledNotice,
   fetchCatalog,
+  isFree,
   offeredProviders,
   visibleProviders,
 } from '../lib/catalog.js';
-import { problemText } from '../lib/settings.js';
+import { desktopBridge } from '../lib/desktop.js';
+import { problemText, refreshLists } from '../lib/settings.js';
 
 /**
  * The signed catalog. A good one stays for an hour (the loader itself refreshes it at most daily); a missing one is
@@ -35,10 +37,15 @@ function Connected({
   connection,
   hint,
   provider,
+  list,
+  onAddKey,
 }: {
   connection: Connection;
   hint?: string;
   provider?: CatalogProvider;
+  /** The server's last model list for this key (ADR-047): its health. */
+  list?: { models: string[]; error?: string; listed_at: number };
+  onAddKey?: () => void;
 }) {
   const change = useChange();
   const [replacing, setReplacing] = useState(false);
@@ -57,6 +64,20 @@ function Connected({
     }
   };
   const notice = disabledNotice(provider);
+  const [capsOpen, setCapsOpen] = useState(false);
+  const [requests, setRequests] = useState(String(connection.caps?.requests_per_month ?? ''));
+  const [tokens, setTokens] = useState(String(connection.caps?.tokens_per_month ?? ''));
+  const saveCaps = () => {
+    const whole = (v: string) => (/^\d+$/.test(v.trim()) && Number(v) > 0 ? Number(v) : undefined);
+    const r = whole(requests);
+    const k = whole(tokens);
+    const caps =
+      r || k ? { ...(r ? { requests_per_month: r } : {}), ...(k ? { tokens_per_month: k } : {}) } : null;
+    void run(async () => {
+      await change([{ op: 'set_caps', id: connection.id, caps }]);
+      setCapsOpen(false);
+    });
+  };
   return (
     <li className="flex flex-col gap-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
       <div className="flex flex-wrap items-center gap-2">
@@ -73,6 +94,25 @@ function Connected({
         {connection.model && <span className="text-sm">Model: {connection.model}</span>}
       </div>
       {notice && <Notice tone="warning">{notice}</Notice>}
+      <p className="cf-hint" data-testid="key-health">
+        {list ? (
+          list.error ? (
+            <>
+              <Badge tone="warn">Failing</Badge> {list.error} Checked{' '}
+              {new Date(list.listed_at).toLocaleString()}.
+            </>
+          ) : (
+            <>
+              <Badge tone="good">Healthy</Badge> {list.models.length} free models listed{' '}
+              {new Date(list.listed_at).toLocaleString()}.
+            </>
+          )
+        ) : (
+          'Not checked yet.'
+        )}
+        {connection.caps &&
+          ` Caps: ${connection.caps.requests_per_month ?? 'no limit on'} requests and ${connection.caps.tokens_per_month ?? 'no limit on'} tokens a month.`}
+      </p>
       {connection.paid_plan && (
         <Notice tone="warning">
           This key looks like a paid plan ({connection.paid_plan.detail}), so requests may be billed. Keep
@@ -92,6 +132,14 @@ function Connected({
         <Button variant="secondary" disabled={busy} onClick={() => setReplacing(!replacing)}>
           {hint ? 'Replace key' : 'Add key'}
         </Button>
+        {onAddKey && hint && (
+          <Button variant="secondary" disabled={busy} onClick={onAddKey}>
+            Add another key
+          </Button>
+        )}
+        <Button variant="secondary" disabled={busy} onClick={() => setCapsOpen(!capsOpen)}>
+          Monthly caps
+        </Button>
         <Button
           variant="danger"
           disabled={busy}
@@ -102,6 +150,32 @@ function Connected({
           Disconnect
         </Button>
       </div>
+      {capsOpen && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveCaps();
+          }}
+        >
+          <Field
+            label={`Requests a month for ${connection.label}`}
+            inputMode="numeric"
+            value={requests}
+            onChange={(e) => setRequests(e.target.value)}
+            hint="Empty for no cap. Counted on each of your devices."
+          />
+          <Field
+            label={`Tokens a month for ${connection.label}`}
+            inputMode="numeric"
+            value={tokens}
+            onChange={(e) => setTokens(e.target.value)}
+          />
+          <Button type="submit" disabled={busy}>
+            Save caps
+          </Button>
+        </form>
+      )}
       {replacing && (
         <form
           className="flex flex-wrap items-end gap-2"
@@ -276,6 +350,61 @@ function ConnectForm({ provider, onDone }: { provider?: CatalogProvider; onDone:
   );
 }
 
+/** The local API key for apps, in the desktop app (ADR-050): shown on request, copied, or replaced. */
+function ApiKeyPanel() {
+  const bridge = desktopBridge();
+  const [shown, setShown] = useState<{ base_url: string; key: string } | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  if (!bridge?.apiKey) return null;
+  const get = async (rotate = false) => {
+    const answer = await bridge.apiKey?.(rotate);
+    if (!answer) return setNote('Sign in with the CLI first.');
+    setShown(answer);
+    return answer;
+  };
+  return (
+    <Panel title="API key for apps">
+      <p className="cf-hint">
+        One key for apps you point at Codefree yourself, through the gateway on this computer. It stays on
+        this device.
+      </p>
+      {shown && (
+        <p>
+          Base URL <code>{shown.base_url}</code>, key <code>{shown.key}</code>
+        </p>
+      )}
+      {note && <Notice>{note}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => void get()}>
+          Show
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            void get().then(async (answer) => {
+              if (!answer) return;
+              await navigator.clipboard.writeText(answer.key);
+              setNote('Copied.');
+            })
+          }
+        >
+          Copy
+        </Button>
+        <Button
+          variant="danger"
+          onClick={() =>
+            void get(true).then(() =>
+              setNote('A new key. Apps using the old one stop working until you update them.'),
+            )
+          }
+        >
+          New key
+        </Button>
+      </div>
+    </Panel>
+  );
+}
+
 export function ProvidersPage() {
   const settings = useSettings();
   const catalog = useCatalog();
@@ -300,11 +429,78 @@ export function ProvidersPage() {
     connecting && connecting !== 'custom' ? providers.find((p) => p.id === connecting) : undefined;
   const connections = settings.data?.settings.connections ?? [];
   const hints = new Map(settings.data?.keys.map((k) => [k.ref, k.hint]));
+  const lists = settings.data?.lists ?? {};
+  const change = useChange();
+  const queryClient = useQueryClient();
+  const [checking, setChecking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [pasted, setPasted] = useState('');
+  const [imported, setImported] = useState<string | null>(null);
+  /** Lists every key's models again on the server: one request per key, so it's on request only (ADR-047). */
+  const checkAll = async () => {
+    setChecking(true);
+    setProblem(null);
+    try {
+      for (const c of connections) await refreshLists(c.id);
+      await queryClient.invalidateQueries({ queryKey: ['settings'] });
+    } catch (e) {
+      setProblem(problemText(e));
+    } finally {
+      setChecking(false);
+    }
+  };
+  /** Keys pasted as env lines or JSON: each joins as its own connection, and the server lists its models. */
+  const importKeys = async () => {
+    setProblem(null);
+    setImported(null);
+    let found: ReturnType<typeof parseKeyFile>;
+    try {
+      found = parseKeyFile(
+        pasted,
+        providers.map((p) => p.id),
+      ).filter((k) => providers.some((p) => p.id === k.provider && isFree(p)));
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e));
+      return;
+    }
+    if (found.length === 0) {
+      setProblem('No keys for providers with free models were found there.');
+      return;
+    }
+    const added = found.map((k) => ({
+      connection: {
+        id: crypto.randomUUID(),
+        provider: k.provider,
+        label: k.label ?? providers.find((p) => p.id === k.provider)?.name ?? k.provider,
+        enabled: true,
+        key_hint: keyHint(k.key),
+      } satisfies Connection,
+      key: k.key,
+    }));
+    try {
+      await change(
+        added.map((a) => ({ op: 'connect' as const, connection: a.connection })),
+        { set: added.map((a) => ({ ref: a.connection.id, value: a.key })) },
+      );
+      setPasted('');
+      setImported(`Imported ${added.length} key${added.length === 1 ? '' : 's'}.`);
+    } catch (e) {
+      setProblem(problemText(e));
+    }
+  };
 
   return (
     <Page title="Providers">
       {settings.isError && <Notice tone="error">{problemText(settings.error)}</Notice>}
       <Panel title="Your providers">
+        {problem && <Notice tone="error">{problem}</Notice>}
+        {connections.length > 0 && (
+          <div>
+            <Button variant="secondary" disabled={checking} onClick={() => void checkAll()}>
+              {checking ? 'Checking…' : 'Check all'}
+            </Button>
+          </div>
+        )}
         {connections.length === 0 ? (
           <p className="text-sm">None yet. Pick one below and paste your key.</p>
         ) : (
@@ -317,10 +513,36 @@ export function ProvidersPage() {
                 {...(providers.find((p) => p.id === c.provider)
                   ? { provider: providers.find((p) => p.id === c.provider) as CatalogProvider }
                   : {})}
+                {...(lists[c.id] ? { list: lists[c.id] } : {})}
+                {...(c.provider !== 'custom' ? { onAddKey: () => setConnecting(c.provider) } : {})}
               />
             ))}
           </ul>
         )}
+      </Panel>
+      <ApiKeyPanel />
+      <Panel title="Import keys">
+        <p className="cf-hint">
+          Paste env lines (GROQ_API_KEY=…) or JSON ({'{'}"groq": "…"{'}'}, or a file from `codefree keys
+          export`). Each key is stored encrypted, and the server lists its free models.
+        </p>
+        <label className="cf-field">
+          <span>Keys to import</span>
+          <textarea
+            className="cf-input"
+            rows={4}
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+        {imported && <Notice>{imported}</Notice>}
+        <div>
+          <Button variant="secondary" disabled={!pasted.trim()} onClick={() => void importKeys()}>
+            Import
+          </Button>
+        </div>
       </Panel>
       {connecting ? (
         <ConnectForm

@@ -127,6 +127,38 @@ describe('the server lists models with the key (ADR-047)', () => {
     expect((await lists()).c1?.error).toBe('The model list is larger than 2 MB.');
   });
 
+  it('lists a connection the settings add after its key was saved, in the same write', async () => {
+    const key = await app.request(
+      req('/api/v1/keys/c2', {
+        method: 'PUT',
+        body: JSON.stringify({ key: KEY }),
+        headers: { authorization: 'Bearer cli-token', 'content-type': 'application/json' },
+      }),
+    );
+    const { version } = (await key.json()) as { version: string };
+    expect((await lists()).c2).toBeUndefined(); // not in the settings yet: nothing to list
+    const settings = {
+      ...emptySettings(),
+      connections: [
+        { id: 'c1', provider: 'groq', label: 'Groq', enabled: true },
+        { id: 'c2', provider: 'groq', label: 'Groq 2', enabled: true },
+      ],
+    };
+    const res = await app.request(
+      req('/api/v1/settings', {
+        method: 'PUT',
+        body: JSON.stringify({ settings }),
+        headers: {
+          authorization: 'Bearer cli-token',
+          'content-type': 'application/json',
+          'if-match': `"${version}"`,
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await lists()).c2?.models).toEqual(['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']);
+  });
+
   it('refreshes one connection on request, and lists only those over a day old otherwise', async () => {
     await putKey();
     called = [];

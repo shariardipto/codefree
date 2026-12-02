@@ -1,0 +1,1 @@
+ALTER TABLE `usage_log` ADD `key_id` text;

@@ -160,6 +160,8 @@ export const usageLog = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     at: integer('at').notNull(),
     tool: text('tool'),
+    /** The key that served it (a credential id, or a connection's keyless slot): monthly caps count by it. */
+    keyId: text('key_id'),
     provider: text('provider').notNull(),
     model: text('model').notNull(),
     inputTokens: integer('input_tokens'),
