@@ -97,7 +97,18 @@ describe.skipIf(noDisplay)('the desktop app', () => {
     ).toEqual([
       'undefined',
       'undefined',
-      ['status', 'signIn', 'apiKey', 'health', 'agents', 'agent', 'testModel'],
+      [
+        'status',
+        'signIn',
+        'apiKey',
+        'health',
+        'agents',
+        'agent',
+        'analytics',
+        'logs',
+        'logPrompts',
+        'testModel',
+      ],
     ]);
   });
 

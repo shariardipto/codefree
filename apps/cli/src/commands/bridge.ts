@@ -16,10 +16,12 @@
 import { clientSchema as c } from '@codefree/db/client';
 import { generateToolToken, hashToken } from '@codefree/gateway-core/server';
 import { and, eq, isNull } from 'drizzle-orm';
+import { analytics, isRange, keepPrompts, type LogFilter, requestLog, setKeepPrompts } from '../analytics.js';
 import { resolveServer } from '../api.js';
 import { has } from '../args.js';
 import { signedCatalogCopy } from '../catalog.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
+import { reloadGateway } from '../gateway-reload.js';
 import { DEFAULT_GATEWAY_PORT } from '../gateway-runtime.js';
 import { knownTools } from '../manifests.js';
 import type { Services } from '../services.js';
@@ -131,15 +133,48 @@ export async function bridge(ctx: Ctx): Promise<void> {
     if (request.kind === 'gateway') return { id, ...(await desktopGatewayToken(services)) };
     // The tray's live numbers and the local API key for apps (stats.ts): signed in only (ADR-049).
     if (
-      ['stats', 'apiKey', 'health', 'testModel', 'agents', 'connectAgent', 'undoAgent'].includes(
-        String(request.kind),
-      ) &&
+      [
+        'stats',
+        'apiKey',
+        'health',
+        'testModel',
+        'agents',
+        'connectAgent',
+        'undoAgent',
+        'analytics',
+        'logs',
+        'logPrompts',
+      ].includes(String(request.kind)) &&
       !(await sessionToken(services))
     )
       return refuse(id, 401, 'unauthenticated', 'Sign in with the CLI.');
     if (request.kind === 'stats') return { id, ...(await todayStats(services)) };
     // Each free model's health, and one short test request from this computer (ADR-050).
     if (request.kind === 'health') return { id, ...(await modelHealth(services)) };
+    // This computer's analytics and request log, and whether it keeps prompts (analytics.ts; ADR-051).
+    if (request.kind === 'analytics')
+      return {
+        id,
+        ...(await analytics(services, isRange(request.range) ? request.range : '24h')),
+        prompts: await keepPrompts(services),
+      };
+    if (request.kind === 'logs') {
+      const f = (request.filter ?? {}) as Record<string, unknown>;
+      const text = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.length <= 200 ? v : undefined);
+      const filter: LogFilter = { range: isRange(f.range) ? f.range : '7d' };
+      for (const key of ['provider', 'model', 'tool'] as const) {
+        const v = text(f[key]);
+        if (v) filter[key] = v;
+      }
+      if (f.status === 'ok' || f.status === 'error') filter.status = f.status;
+      if (typeof f.limit === 'number') filter.limit = f.limit;
+      return { id, rows: await requestLog(services, filter) };
+    }
+    if (request.kind === 'logPrompts' && typeof request.on === 'boolean') {
+      await setKeepPrompts(services, request.on);
+      await reloadGateway(services).catch(() => false);
+      return { id, prompts: request.on };
+    }
     // The Agents page: each tool's status, and Connect and Undo (setup/commands.ts; ADR-050).
     if (request.kind === 'agents') return { id, tools: await toolStatus(ctx) };
     if (

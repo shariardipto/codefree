@@ -28,7 +28,7 @@ The signed-in part of the website, and the same screens in the desktop app. It m
 | Dashboard | The steps (provider, key, model, use) and what's done; providers connected, the model in use, the last week's tokens |
 | Providers | Your connections: the key's last four characters, Turn off or on, Replace key, Disconnect, the nightly check's notice. The signed catalog with search and a free-tier filter, Connect with a key ("Get a key" link), and any OpenAI-compatible address. Until a signed catalog is there (none published yet, or one that can't be checked), the registry's providers built into the app stand in, without model lists, and Connect asks for the model |
 | Models | The free models your enabled providers offer (the catalog's, or the ones named when connecting), each marked Free model or Free plan by the free list, with a free plan's billing note; paid models, and those a provider answered "needs a paid plan" for, stay hidden (ADR-045). Without the catalog no model shows, since none is known to be free. Use picks one: the connection's chosen model and the default profile's only model, as `codefree models use` does |
-| Usage | Totals for 7, 30 or 90 days, by model and by day, from the devices' daily uploads (ADR-043); what's left: balances providers report, and free-tier allowances from the catalog |
+| Usage | Totals for 7, 30 or 90 days, from the devices' daily uploads (ADR-043, ADR-051): requests and success rate, tokens, requests and tokens per day, by provider, model and tool with average latency and first token; what's left: balances providers report, and free-tier allowances from the catalog. In the desktop app, this computer's analytics and request log come first |
 | Profiles | Your profiles (`codefree/<name>`), pinned or auto; add or remove |
 | Tools (`/tools`) | The CLI's install command per OS, a `codefree setup <tool>` command per tool with a link to its page (`/tool?id=<id>`), and in the desktop app the Agents panel |
 | Devices | List with last-seen time, revoke. Approve CLI codes (`/device`) and IDE connect (`/connect/vscode`) |
@@ -264,3 +264,20 @@ One key per connection. A second key for a provider is a second connection, and 
   - `setup --status` lists each tool as installed (its config folder or a detect path exists), not found, or unknown, and as connected (set up and not undone).
 - **Desktop app:** the Tools page starts with "Agents on this computer": each tool with its status, Connect, and Undo once connected. These go through the bridge (`agents`, `connectAgent`, `undoAgent`), which needs a session.
 - **Website:** each tool has a page at `/tool?id=<id>`: the setup, dry-run and undo commands, and the file setup changes or the values it prints.
+
+## Analytics and request log (ADR-050, ADR-051)
+
+- **The log** is `usage_log` on each device (migration 0009), kept 90 days: the gateway removes older rows on its first request and then once a day.
+  - **Each row is one call to a provider:** time, tool, the model asked for, provider, model, tokens, latency, time to first token, and the failure kind with the provider's error (cleaned, 300 characters).
+  - **A request's last row** also holds the route taken (`provider/model; fallbacks=...`) and the status sent back. When every route fails, every attempt is logged, and the last one carries the error status.
+  - **Prompt text:** off by default. Turned on, on that device only, the last row keeps the last user message (2,000 characters). Turning it off removes the prompts kept so far. The setting is the local meta `log_prompts`, never synced.
+- **Analytics** come from that log, over 24 hours (by hour) or 7, 30 or 90 days (by day):
+  - calls, success rate, tokens in and out, latency p50 and p95, and time to first token p50 and p95;
+  - grouped by provider, model or tool;
+  - a request that fell back counts once for each provider it tried.
+- **CLI:**
+  - `codefree stats [--range 24h|7d|30d|90d] [--by provider|model|tool]`
+  - `codefree logs [--range] [--provider] [--model] [--tool] [--ok|--errors] [--limit]`
+  - `codefree logs prompts on|off`
+- **Desktop app:** the Usage page starts with "This computer" and "Request log", read through the bridge (`analytics`, `logs`, `logPrompts`). They have a range, a grouping, charts of calls and tokens, filters by provider, tool and result, and the switch that keeps prompts.
+- **Website:** the daily totals only, since nothing per request leaves a device. It shows success rate, requests and tokens per day, and a By provider table whose latency is averaged from its models weighted by requests. Percentiles exist only on the device.

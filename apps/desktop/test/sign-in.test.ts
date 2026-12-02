@@ -352,6 +352,33 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     await expect.poll(labels, { timeout: 60_000 }).toContain('Gateway: stopped');
   });
 
+  it("shows this computer's analytics and request log, and keeps prompts only when turned on", async () => {
+    const page = (await app?.firstWindow()) as Page;
+    const main = page.getByRole('navigation', { name: 'Main' });
+    await main.getByRole('link', { name: 'Usage', exact: true }).click();
+    // The chats above went through this computer's gateway.
+    await expect
+      .poll(async () => page.getByTestId('device-totals').textContent(), { timeout: 30_000 })
+      .toMatch(/[1-9]\d* calls, \d+% succeeded/);
+    await page.getByRole('img', { name: 'Calls per hour' }).waitFor();
+    const log = page.getByRole('table', { name: 'Requests from this computer, newest first' });
+    await log.getByText('echo-model', { exact: false }).first().waitFor();
+    // Failed calls only: the image the model couldn't read was refused before any call, so none.
+    await page.getByLabel('Result').selectOption('error');
+    await page.getByText('No requests match.').waitFor();
+    await page.getByLabel('Result').selectOption('');
+    const prompts = page.getByRole('switch', { name: 'Keep prompts on this computer' });
+    expect(await prompts.getAttribute('aria-checked')).toBe('false');
+    await prompts.click();
+    await expect.poll(async () => prompts.getAttribute('aria-checked')).toBe('true');
+    await page.reload();
+    await expect
+      .poll(async () =>
+        page.getByRole('switch', { name: 'Keep prompts on this computer' }).getAttribute('aria-checked'),
+      )
+      .toBe('true');
+  });
+
   it('connects a coding tool from the Agents page, and undoes it', async () => {
     const page = (await app?.firstWindow()) as Page;
     const main = page.getByRole('navigation', { name: 'Main' });

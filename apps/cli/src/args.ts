@@ -28,6 +28,8 @@ const BOOLEAN_FLAGS = new Set([
   'stdio',
   'undo',
   'status',
+  'ok',
+  'errors',
 ]);
 
 export function parseArgs(argv: readonly string[]): ParsedArgs {

@@ -21,6 +21,8 @@ export type MetaKey =
   | 'api_key'
   /** What `codefree setup` wrote, for undo (setup/commands.ts). */
   | 'setup_history'
+  /** True when the gateway keeps prompt text in this device's request log (analytics.ts). */
+  | 'log_prompts'
   /** The models discovered for a connection on this machine. */
   | `models:${string}`
   /** The UTC day this machine last uploaded its usage (usage-upload.ts). */

@@ -21,6 +21,9 @@ const STATUS: Readonly<Record<GatewayErrorType, number>> = {
   upstream: 502,
 };
 
+/** The HTTP status a client gets for an error of this type. */
+export const statusOf = (type: GatewayErrorType): number => STATUS[type];
+
 const OPENAI_TYPE: Readonly<Record<GatewayErrorType, string>> = {
   invalid_request: 'invalid_request_error',
   authentication: 'authentication_error',

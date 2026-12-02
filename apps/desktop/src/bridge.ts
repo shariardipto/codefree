@@ -148,6 +148,21 @@ export class CliBridge {
     return this.call({ kind: 'testModel', model, ...(connection ? { connection } : {}) });
   }
 
+  /** This computer's analytics over a range, and whether its log keeps prompts. */
+  async analytics(range: string): Promise<unknown> {
+    return this.call({ kind: 'analytics', range });
+  }
+
+  /** The request log, filtered. */
+  async logs(filter: Record<string, unknown>): Promise<unknown> {
+    return this.call({ kind: 'logs', filter });
+  }
+
+  /** Keeps prompts in the request log, or stops and removes them. */
+  async logPrompts(on: boolean): Promise<unknown> {
+    return this.call({ kind: 'logPrompts', on });
+  }
+
   /** Each coding tool: installed, connected (the Agents page). */
   async agents(): Promise<unknown> {
     return this.call({ kind: 'agents' });

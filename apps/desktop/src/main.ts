@@ -189,6 +189,28 @@ async function start(): Promise<void> {
       throw new Error('Not a tool.');
     return bridge.agent(action, tool);
   });
+  ipcMain.handle('codefree:analytics', async (event, range: unknown) => {
+    if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
+    if (typeof range !== 'string' || !/^(24h|7d|30d|90d)$/.test(range)) throw new Error('Not a range.');
+    return bridge.analytics(range);
+  });
+  ipcMain.handle('codefree:logs', async (event, filter: unknown) => {
+    if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
+    const f = typeof filter === 'object' && filter !== null ? (filter as Record<string, unknown>) : {};
+    const text = (v: unknown) => (typeof v === 'string' && v.length <= 200 ? v : undefined);
+    return bridge.logs({
+      range: text(f.range),
+      provider: text(f.provider),
+      model: text(f.model),
+      tool: text(f.tool),
+      status: f.status === 'ok' || f.status === 'error' ? f.status : undefined,
+      limit: typeof f.limit === 'number' ? f.limit : undefined,
+    });
+  });
+  ipcMain.handle('codefree:log-prompts', async (event, on: unknown) => {
+    if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
+    return bridge.logPrompts(on === true);
+  });
   ipcMain.handle('codefree:health', async (event) => {
     if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
     return bridge.health();

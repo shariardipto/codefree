@@ -64,6 +64,13 @@
       "when": 1796202420968,
       "tag": "0008_usage_key",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796212971228,
+      "tag": "0009_usage_log_detail",
+      "breakpoints": true
     }
   ]
 }

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Usage (doc/07-clients.md, dashboard; ADR-043): the tokens and requests your devices sent, by day and by model, as
-// each device uploads its totals once a day; and what's left where a provider says (a balance on your key), or the
-// free-tier allowance the catalog lists. Nothing per request leaves your devices.
+// Usage (doc/07-clients.md, dashboard; ADR-043, ADR-051): the tokens and requests your devices sent, by day, provider,
+// model and tool, with success rate and speed, as each device uploads its totals once a day; and what's left where a
+// provider says (a balance on your key), or the free-tier allowance the catalog lists. Nothing per request leaves
+// your devices: in the desktop app, this computer's own analytics and request log come first (analytics.tsx).
 import { BarChart, Table } from '@codefree/ui';
 import { useState } from 'react';
 import { useSettings, useUsage } from '../app/state.js';
 import { Notice, Page, Panel } from '../components/ui.js';
-import { problemText } from '../lib/settings.js';
+import { problemText, type UsageView } from '../lib/settings.js';
+import { DeviceAnalytics } from './analytics.js';
 import { useCatalog } from './providers.js';
 
 const number = (n: number) => n.toLocaleString('en');
@@ -14,6 +16,42 @@ const number = (n: number) => n.toLocaleString('en');
 const percent = (ok: number, failed: number) =>
   ok + failed === 0 ? '—' : `${Math.round((ok / (ok + failed)) * 100)}%`;
 const ms = (value: number | undefined) => (value === undefined ? '—' : `${number(value)} ms`);
+
+/** Each provider's totals, from its models': averages weighted by successful requests. */
+export function byProvider(models: UsageView['by_model']) {
+  const out = new Map<
+    string,
+    {
+      provider: string;
+      requests: number;
+      failures: number;
+      input_tokens: number;
+      output_tokens: number;
+      latency_ms?: number;
+    }
+  >();
+  const weight = new Map<string, number>();
+  for (const m of models) {
+    const p = out.get(m.provider) ?? {
+      provider: m.provider,
+      requests: 0,
+      failures: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+    };
+    p.requests += m.requests;
+    p.failures += m.failures ?? 0;
+    p.input_tokens += m.input_tokens;
+    p.output_tokens += m.output_tokens;
+    if (m.latency_ms !== undefined && m.requests > 0) {
+      const w = weight.get(m.provider) ?? 0;
+      p.latency_ms = Math.round(((p.latency_ms ?? 0) * w + m.latency_ms * m.requests) / (w + m.requests));
+      weight.set(m.provider, w + m.requests);
+    }
+    out.set(m.provider, p);
+  }
+  return [...out.values()];
+}
 
 export function UsagePage() {
   const [days, setDays] = useState(30);
@@ -26,9 +64,11 @@ export function UsagePage() {
       input: t.input + d.input_tokens,
       output: t.output + d.output_tokens,
       requests: t.requests + d.requests,
+      failures: t.failures + (d.failures ?? 0),
     }),
-    { input: 0, output: 0, requests: 0 },
+    { input: 0, output: 0, requests: 0, failures: 0 },
   );
+  const providers = byProvider(data?.by_model ?? []);
   const connected = [...new Set((settings.data?.settings.connections ?? []).map((c) => c.provider))];
   const allowances = connected.flatMap((id) => {
     const tier = catalog.data?.catalog?.providers.find((p) => p.id === id)?.free_tier;
@@ -41,6 +81,8 @@ export function UsagePage() {
 
   return (
     <Page title="Usage">
+      <DeviceAnalytics />
+      <h2 className="text-lg font-semibold">All your devices</h2>
       <div className="flex items-end gap-2">
         <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="usage-days">
           Period
@@ -60,7 +102,8 @@ export function UsagePage() {
       <Panel title="Totals">
         {total && total.requests + total.input + total.output > 0 ? (
           <p>
-            {number(total.requests)} requests, {number(total.input)} tokens in and {number(total.output)} out.
+            {number(total.requests)} requests, {percent(total.requests, total.failures)} succeeded,{' '}
+            {number(total.input)} tokens in and {number(total.output)} out.
           </p>
         ) : (
           <p className="text-sm">
@@ -94,10 +137,52 @@ export function UsagePage() {
         </p>
       </Panel>
       {data && data.days.length > 0 && (
-        <Panel title="Requests per day">
-          <BarChart
-            title="Requests per day"
-            points={data.days.map((d) => ({ label: d.day.slice(5), value: d.requests }))}
+        <Panel title="Per day">
+          <div className="flex flex-wrap gap-6">
+            <BarChart
+              title="Requests per day"
+              points={data.days.map((d) => ({ label: d.day.slice(5), value: d.requests }))}
+            />
+            <BarChart
+              title="Tokens per day"
+              points={data.days.map((d) => ({
+                label: d.day.slice(5),
+                value: d.input_tokens + d.output_tokens,
+              }))}
+            />
+          </div>
+        </Panel>
+      )}
+      {providers.length > 0 && (
+        <Panel title="By provider">
+          <Table
+            caption="Each provider's requests, success rate and speed, as your devices measured them"
+            rows={providers}
+            rowKey={(p) => p.provider}
+            initialSort={{ key: 'requests', direction: 'descending' }}
+            columns={[
+              { key: 'provider', label: 'Provider', render: (p) => p.provider, sort: (p) => p.provider },
+              {
+                key: 'requests',
+                label: 'Requests',
+                render: (p) => number(p.requests),
+                sort: (p) => p.requests,
+              },
+              { key: 'success', label: 'Success rate', render: (p) => percent(p.requests, p.failures) },
+              { key: 'latency', label: 'Latency', render: (p) => ms(p.latency_ms) },
+              {
+                key: 'in',
+                label: 'Tokens in',
+                render: (p) => number(p.input_tokens),
+                sort: (p) => p.input_tokens,
+              },
+              {
+                key: 'out',
+                label: 'Tokens out',
+                render: (p) => number(p.output_tokens),
+                sort: (p) => p.output_tokens,
+              },
+            ]}
           />
         </Panel>
       )}

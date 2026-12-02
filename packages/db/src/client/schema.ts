@@ -172,6 +172,14 @@ export const usageLog = sqliteTable(
     ttftMs: integer('ttft_ms'),
     /** A FailureKind, or null on success. */
     errorKind: text('error_kind'),
+    /** The request log (ADR-051): what the client asked for, the provider's error, and on a request's last row the
+     * route taken and the status sent back. Kept 90 days on this device; nothing per request leaves it. */
+    requested: text('requested'),
+    error: text('error'),
+    route: text('route'),
+    status: integer('status'),
+    /** The last user message, only when this device keeps prompts (off by default). */
+    prompt: text('prompt'),
   },
   (t) => [index('usage_log_at_idx').on(t.at)],
 );

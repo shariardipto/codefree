@@ -936,7 +936,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - a setup page per tool on the website
 - **Done:** CLI tests write and undo each tool's config in a temporary home, and desktop tests connect one tool.
 
-### P6-15 [ ] Analytics and logs
+### P6-15 [x] Analytics and logs
 
 - **Read:** 14-decisions (ADR-051); 04-gateway (health).
 - **Make:**

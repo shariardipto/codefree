@@ -47,11 +47,12 @@ import {
   RouteFailedError,
   type RoutePolicy,
   type RouteRequest,
+  type RouteSuccess,
   routeRequest,
 } from '../router.js';
 import type { Random } from '../strategy.js';
 import { recoverToolCalls } from '../tool-text.js';
-import { errorResponse, GatewayError } from './errors.js';
+import { errorResponse, GatewayError, statusOf } from './errors.js';
 import { fromWebPage, hostAllowed, loopbackHosts } from './guards.js';
 import { checkToolToken, MCP_SCOPE, sameSecret, type TokenStore, type ToolToken } from './tokens.js';
 import { assertUrlAllowed, type ResolveHost, UrlBlockedError } from './url-guard.js';
@@ -79,10 +80,15 @@ export interface RouteResolver {
   models(token: ToolToken): Promise<string[]>;
 }
 
-/** One row per attempt (doc/04, usage). Never prompt text. */
+/**
+ * One row per attempt (doc/04, usage; ADR-051): each attempt that failed over, then the one that answered or failed
+ * last, which also carries the route taken and the status the client got. Prompt text only when the sink keeps it.
+ */
 export interface UsageEntry {
   at: number;
   tool: string;
+  /** What the client asked for: a model, a profile or `codefree/auto`. */
+  requested?: string;
   provider: string;
   model: string;
   /** The key that served it: per-key monthly caps count by it (ADR-046). */
@@ -93,10 +99,37 @@ export interface UsageEntry {
   /** A stream's time to its first token (ADR-051). */
   ttftMs?: number;
   errorKind?: string;
+  /** The provider's error, cleaned and short. */
+  error?: string;
+  /** The request's last entry only: the route taken (`provider/model; fallbacks=...`) and the status sent back. */
+  route?: string;
+  status?: number;
+  /** The request's last entry only, and only when the sink keeps prompts: the last user message, up to 2,000 characters. */
+  prompt?: string;
 }
 
 export interface UsageSink {
   record(entry: UsageEntry): void | Promise<void>;
+  /** True when this device keeps prompt text in its log (off unless the user turns it on there). */
+  keepPrompts?(): boolean;
+}
+
+/** A request, for its log entries. */
+interface RequestLog {
+  token: ToolToken;
+  requested: string;
+  prompt?: string;
+}
+
+const PROMPT_CHARS = 2000;
+
+/** The last user message's text, for a log that keeps prompts. */
+function promptOf(req: CanonicalRequest): string {
+  const last = [...req.messages].reverse().find((m) => m.role === 'user');
+  return (last?.content ?? [])
+    .map((p) => (p.type === 'text' ? p.text : ''))
+    .join('')
+    .slice(0, PROMPT_CHARS);
 }
 
 /** `codefree gateway` control, behind the local admin token. */
@@ -284,17 +317,46 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
     return { upstream, call };
   }
 
-  function recordFailures(token: ToolToken, attempts: readonly AttemptLog[]) {
-    for (const failed of attempts.slice(0, -1)) {
-      recordUsage({
-        at: now(),
-        tool: token.tool,
-        provider: failed.route.provider,
-        keyId: failed.route.keyId,
-        model: failed.route.model,
-        latencyMs: failed.ms,
-        ...(failed.kind ? { errorKind: failed.kind } : {}),
-      });
+  const keepPrompts = () => options.usage?.keepPrompts?.() === true;
+
+  /** One attempt's entry. */
+  const attemptEntry = (log: RequestLog, attempt: AttemptLog): UsageEntry => ({
+    at: now(),
+    tool: log.token.tool,
+    requested: log.requested,
+    provider: attempt.route.provider,
+    keyId: attempt.route.keyId,
+    model: attempt.route.model,
+    latencyMs: attempt.ms,
+    ...(attempt.ttftMs !== undefined ? { ttftMs: attempt.ttftMs } : {}),
+    ...(attempt.kind ? { errorKind: attempt.kind } : {}),
+    ...(attempt.message ? { error: cleanErrorMessage(attempt.message, 300) } : {}),
+  });
+
+  /** The request's last entry: its attempt, the route taken, the status sent back and the prompt if kept. */
+  const lastEntry = (log: RequestLog, attempts: readonly AttemptLog[], status: number): UsageEntry => ({
+    ...attemptEntry(log, attempts.at(-1) as AttemptLog),
+    route: routeHeader(attempts),
+    status,
+    ...(log.prompt ? { prompt: log.prompt } : {}),
+  });
+
+  function recordFailures(log: RequestLog, attempts: readonly AttemptLog[]) {
+    for (const failed of attempts.slice(0, -1)) recordUsage(attemptEntry(log, failed));
+  }
+
+  /** Routes a request and logs what failed over; when every route fails, logs every attempt and the status sent. */
+  async function routed<T>(log: RequestLog, run: Promise<RouteSuccess<T>>): Promise<RouteSuccess<T>> {
+    try {
+      const outcome = await run;
+      recordFailures(log, outcome.attempts);
+      return outcome;
+    } catch (error) {
+      if (error instanceof RouteFailedError && error.attempts.length > 0) {
+        recordFailures(log, error.attempts);
+        recordUsage(lastEntry(log, error.attempts, statusOf(toGatewayError(error).type)));
+      }
+      throw error;
     }
   }
 
@@ -318,31 +380,29 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
     const byKey = new Map(upstreams.map((u) => [routeKey(u.route), u]));
     const abort = new AbortController();
     request.signal?.addEventListener('abort', () => abort.abort(), { once: true });
-    const outcome = await routeRequest<EmbeddingResponse>(
-      upstreams.map((u) => u.route),
-      { inputTokens: estimateEmbeddingTokens(req.input), maxOutputTokens: 0, embedding: true },
-      policy,
-      {
-        health: options.health,
-        now,
-        classify,
-        signal: abort.signal,
-        ...(options.random ? { random: options.random } : {}),
-        attempt: async (route) => {
-          const { upstream, call } = await prepare(byKey, route, abort.signal);
-          const value = await embed(upstream.endpoint, { ...req, model: route.model }, call);
-          return { value, outputTokens: 0 };
+    const log: RequestLog = { token, requested };
+    const outcome = await routed(
+      log,
+      routeRequest<EmbeddingResponse>(
+        upstreams.map((u) => u.route),
+        { inputTokens: estimateEmbeddingTokens(req.input), maxOutputTokens: 0, embedding: true },
+        policy,
+        {
+          health: options.health,
+          now,
+          classify,
+          signal: abort.signal,
+          ...(options.random ? { random: options.random } : {}),
+          attempt: async (route) => {
+            const { upstream, call } = await prepare(byKey, route, abort.signal);
+            const value = await embed(upstream.endpoint, { ...req, model: route.model }, call);
+            return { value, outputTokens: 0 };
+          },
         },
-      },
+      ),
     );
-    recordFailures(token, outcome.attempts);
     recordUsage({
-      at: now(),
-      tool: token.tool,
-      provider: outcome.route.provider,
-      keyId: outcome.route.keyId,
-      model: outcome.route.model,
-      latencyMs: outcome.attempts.at(-1)?.ms ?? 0,
+      ...lastEntry(log, outcome.attempts, 200),
       inputTokens: outcome.value.usage.inputTokens,
       outputTokens: 0,
     });
@@ -371,38 +431,40 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
     const byKey = new Map(upstreams.map((u) => [routeKey(u.route), u]));
     const abort = new AbortController();
     request.signal?.addEventListener('abort', () => abort.abort(), { once: true });
-    const outcome = await routeRequest<FimResponse>(
-      upstreams.map((u) => u.route),
-      { inputTokens: estimateFimTokens(req), maxOutputTokens: req.maxTokens ?? 256, fim: true },
-      policy,
-      {
-        health: options.health,
-        now,
-        classify,
-        signal: abort.signal,
-        ...(options.random ? { random: options.random } : {}),
-        attempt: async (route) => {
-          const { upstream, call } = await prepare(byKey, route, abort.signal);
-          if (!upstream.fimStyle)
-            throw new GatewayError('invalid_request', `${route.model} can't fill in the middle.`);
-          const value = await fillInMiddle(
-            upstream.endpoint,
-            upstream.fimStyle,
-            { ...req, model: route.model },
-            call,
-          );
-          return { value, outputTokens: value.usage.outputTokens };
+    const log: RequestLog = {
+      token,
+      requested,
+      ...(keepPrompts() ? { prompt: req.prompt.slice(-PROMPT_CHARS) } : {}),
+    };
+    const outcome = await routed(
+      log,
+      routeRequest<FimResponse>(
+        upstreams.map((u) => u.route),
+        { inputTokens: estimateFimTokens(req), maxOutputTokens: req.maxTokens ?? 256, fim: true },
+        policy,
+        {
+          health: options.health,
+          now,
+          classify,
+          signal: abort.signal,
+          ...(options.random ? { random: options.random } : {}),
+          attempt: async (route) => {
+            const { upstream, call } = await prepare(byKey, route, abort.signal);
+            if (!upstream.fimStyle)
+              throw new GatewayError('invalid_request', `${route.model} can't fill in the middle.`);
+            const value = await fillInMiddle(
+              upstream.endpoint,
+              upstream.fimStyle,
+              { ...req, model: route.model },
+              call,
+            );
+            return { value, outputTokens: value.usage.outputTokens };
+          },
         },
-      },
+      ),
     );
-    recordFailures(token, outcome.attempts);
     recordUsage({
-      at: now(),
-      tool: token.tool,
-      provider: outcome.route.provider,
-      keyId: outcome.route.keyId,
-      model: outcome.route.model,
-      latencyMs: outcome.attempts.at(-1)?.ms ?? 0,
+      ...lastEntry(log, outcome.attempts, 200),
       inputTokens: outcome.value.usage.inputTokens,
       outputTokens: outcome.value.usage.outputTokens,
     });
@@ -446,31 +508,27 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
     const byKey = new Map(upstreams.map((u) => [routeKey(u.route), u]));
     const abort = new AbortController();
     request.signal?.addEventListener('abort', () => abort.abort(), { once: true });
-    const outcome = await routeRequest<MediaResponse>(
-      upstreams.map((u) => u.route),
-      { inputTokens: 0, maxOutputTokens: 0, media: kind },
-      policy,
-      {
-        health: options.health,
-        now,
-        classify,
-        signal: abort.signal,
-        ...(options.random ? { random: options.random } : {}),
-        attempt: async (route) => {
-          const { upstream, call } = await prepare(byKey, route, abort.signal);
-          return { value: await sendMedia(upstream.endpoint, req, route.model, call) };
+    const log: RequestLog = { token, requested };
+    const outcome = await routed(
+      log,
+      routeRequest<MediaResponse>(
+        upstreams.map((u) => u.route),
+        { inputTokens: 0, maxOutputTokens: 0, media: kind },
+        policy,
+        {
+          health: options.health,
+          now,
+          classify,
+          signal: abort.signal,
+          ...(options.random ? { random: options.random } : {}),
+          attempt: async (route) => {
+            const { upstream, call } = await prepare(byKey, route, abort.signal);
+            return { value: await sendMedia(upstream.endpoint, req, route.model, call) };
+          },
         },
-      },
+      ),
     );
-    recordFailures(token, outcome.attempts);
-    recordUsage({
-      at: now(),
-      tool: token.tool,
-      provider: outcome.route.provider,
-      keyId: outcome.route.keyId,
-      model: outcome.route.model,
-      latencyMs: outcome.attempts.at(-1)?.ms ?? 0,
-    });
+    recordUsage(lastEntry(log, outcome.attempts, outcome.value.status));
     return new Response(outcome.value.body, {
       status: outcome.value.status,
       headers: { 'content-type': outcome.value.contentType, [ROUTE_HEADER]: routeHeader(outcome.attempts) },
@@ -507,43 +565,39 @@ export function createGateway(options: GatewayOptions): (request: Request) => Pr
     const abort = new AbortController();
     request.signal?.addEventListener('abort', () => abort.abort(), { once: true });
 
-    const outcome = await routeRequest<Outcome>(
-      upstreams.map((u) => u.route),
-      needs,
-      policy,
-      {
-        health: options.health,
-        now,
-        classify,
-        signal: abort.signal,
-        ...(options.random ? { random: options.random } : {}),
-        attempt: async (route) => {
-          const { upstream, call } = await prepare(byKey, route, abort.signal);
-          const started = now();
-          const providerRequest = { ...req, model: route.model };
-          if (req.stream) {
-            const events = stream(upstream.endpoint, providerRequest, call);
-            const first = await events.next(); // a provider that fails before its first byte still fails over
-            return { value: { kind: 'stream', first, events }, ttftMs: now() - started };
-          }
-          const response = await complete(upstream.endpoint, providerRequest, call);
-          return { value: { kind: 'complete', response }, outputTokens: response.usage.outputTokens };
+    const log: RequestLog = { token, requested, ...(keepPrompts() ? { prompt: promptOf(req) } : {}) };
+    const outcome = await routed(
+      log,
+      routeRequest<Outcome>(
+        upstreams.map((u) => u.route),
+        needs,
+        policy,
+        {
+          health: options.health,
+          now,
+          classify,
+          signal: abort.signal,
+          ...(options.random ? { random: options.random } : {}),
+          attempt: async (route) => {
+            const { upstream, call } = await prepare(byKey, route, abort.signal);
+            const started = now();
+            const providerRequest = { ...req, model: route.model };
+            if (req.stream) {
+              const events = stream(upstream.endpoint, providerRequest, call);
+              const first = await events.next(); // a provider that fails before its first byte still fails over
+              return { value: { kind: 'stream', first, events }, ttftMs: now() - started };
+            }
+            const response = await complete(upstream.endpoint, providerRequest, call);
+            return { value: { kind: 'complete', response }, outputTokens: response.usage.outputTokens };
+          },
         },
-      },
+      ),
     );
 
-    recordFailures(token, outcome.attempts);
-    const winner = outcome.attempts.at(-1);
     const headers = { [ROUTE_HEADER]: routeHeader(outcome.attempts) };
     const logSuccess = (usage?: { inputTokens: number; outputTokens: number }) =>
       recordUsage({
-        at: now(),
-        tool: token.tool,
-        provider: outcome.route.provider,
-        keyId: outcome.route.keyId,
-        model: outcome.route.model,
-        latencyMs: winner?.ms ?? 0,
-        ...(winner?.ttftMs !== undefined ? { ttftMs: winner.ttftMs } : {}),
+        ...lastEntry(log, outcome.attempts, 200),
         ...(usage ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens } : {}),
       });
 

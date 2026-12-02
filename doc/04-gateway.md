@@ -18,7 +18,7 @@ The gateway runs inside the CLI on `127.0.0.1:4141` (change the port with `--por
 
 Errors use the client's own wire format (OpenAI or Anthropic error objects).
 
-**Server:** `createGateway` in `@codefree/gateway-core/server` is a fetch handler (`Request → Response`); the CLI binds it to 127.0.0.1. On every request it checks the Host allowlist (loopback names on the gateway's port), then the Origin (a request with one comes from a web page, and none may call the gateway: 403, and never a CORS answer), then the token, in that order. The token store, route resolver, usage sink and DNS lookup are injected.
+**Server:** `createGateway` in `@codefree/gateway-core/server` is a fetch handler (`Request → Response`); the CLI binds it to 127.0.0.1. On every request it checks the Host allowlist (loopback names on the gateway's port), then the Origin (a request with one comes from a web page, and none may call the gateway: 403, and never a CORS answer), then the token, in that order. The token store, route resolver, usage sink and DNS lookup are injected. The usage sink gets one entry per call to a provider (ADR-051). A request's last entry adds the route taken and the status sent back, and every attempt is logged when all of them fail. Prompt text goes in only when the sink's `keepPrompts()` says so (doc/07-clients.md, analytics).
 
 **Local tool tokens:**
 

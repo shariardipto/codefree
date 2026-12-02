@@ -20,6 +20,7 @@ import {
   type TokenStore,
 } from '@codefree/gateway-core/server';
 import { eq, like } from 'drizzle-orm';
+import { keepPrompts, pruneLog } from './analytics.js';
 import { parseArgs } from './args.js';
 import { loadCliCatalog } from './catalog.js';
 import { sessionToken } from './commands/common.js';
@@ -83,10 +84,15 @@ export async function createLocalGateway(
   let data: ResolverData = await loadResolverData(db, await loadLocalKeys(services), await catalog());
   let hasCaps = false;
   let capsReload = false;
+  // Prompt text goes in the request log only when this device keeps it (analytics.ts); read again on each reload.
+  let prompts = false;
   const reload = async () => {
     data = await loadResolverData(db, await loadLocalKeys(services), await catalog());
     hasCaps = (await cachedSettings(db)).settings.connections.some((x) => x.caps);
+    prompts = await keepPrompts(services);
   };
+  // The request log keeps 90 days: rows older go on the first request, then once a day.
+  let pruned = 0;
   await reload();
   // Provider answers that leave free-list marks (free-marks.ts): a paid-plan answer hides that model at once.
   const providerFetch = watchingFetch(
@@ -176,6 +182,7 @@ export async function createLocalGateway(
     now,
     fetch: providerFetch,
     usage: {
+      keepPrompts: () => prompts,
       record: async (entry) => {
         if (entry.errorKind === 'auth') keyRejected = true;
         // A key with a monthly cap may have reached it with this request: the routes are read again after it's logged.
@@ -191,7 +198,16 @@ export async function createLocalGateway(
           latencyMs: entry.latencyMs,
           ttftMs: entry.ttftMs ?? null,
           errorKind: entry.errorKind ?? null,
+          requested: entry.requested ?? null,
+          error: entry.error ?? null,
+          route: entry.route ?? null,
+          status: entry.status ?? null,
+          prompt: prompts ? (entry.prompt ?? null) : null,
         });
+        if (now() - pruned > 86_400_000) {
+          pruned = now();
+          await pruneLog(services);
+        }
         if (capsReload) {
           capsReload = false;
           await reload();

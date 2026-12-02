@@ -17,6 +17,10 @@ contextBridge.exposeInMainWorld(
     agents: () => ipcRenderer.invoke('codefree:agents'),
     agent: (action: 'connect' | 'undo', tool: string) =>
       ipcRenderer.invoke('codefree:agent', String(action), String(tool)),
+    /** This computer's analytics and request log (ADR-051). */
+    analytics: (range: string) => ipcRenderer.invoke('codefree:analytics', String(range)),
+    logs: (filter: Record<string, unknown>) => ipcRenderer.invoke('codefree:logs', filter),
+    logPrompts: (on: boolean) => ipcRenderer.invoke('codefree:log-prompts', on === true),
     testModel: (model: string, connection?: string) =>
       ipcRenderer.invoke(
         'codefree:test-model',

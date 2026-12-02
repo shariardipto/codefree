@@ -320,8 +320,15 @@ describe('the dashboard', () => {
     // The Models page read the usage before these totals existed: a fresh load reads them again.
     await page.reload();
     await nav('Usage');
-    await page.getByText('3 requests, 1,200 tokens in and 300 out.').waitFor();
+    await page.getByText('3 requests, 100% succeeded, 1,200 tokens in and 300 out.').waitFor();
     await page.getByText('openrouter: 4.5 USD left').waitFor();
+    // By provider, with tokens per day; this computer's own analytics are the desktop app's.
+    await page
+      .getByRole('table', { name: /Each provider's requests/ })
+      .getByText('groq')
+      .waitFor();
+    await page.getByRole('img', { name: 'Tokens per day' }).waitFor();
+    expect(await page.getByText('This computer').count()).toBe(0);
     await expectAccessible('usage');
   });
 

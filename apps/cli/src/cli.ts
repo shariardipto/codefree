@@ -3,6 +3,7 @@
 import { has, parseArgs } from './args.js';
 import { login, logout, whoami } from './commands/account.js';
 import { acp, code, run, serve } from './commands/agent.js';
+import { logs, stats } from './commands/analytics.js';
 import { bridge } from './commands/bridge.js';
 import { type Ctx, emit, sessionToken } from './commands/common.js';
 import { catalogCommand, models, profiles, providers, sync, tokens, usage } from './commands/data.js';
@@ -28,9 +29,11 @@ export const HELP = `codefree: your AI keys, connected once, usable everywhere.
   profiles list | add <name> --model <id> [--mode auto] | remove <name>
   chat "<message>" [--model <name>]
   gateway start [--background] | stop | status | autostart [--off]   [--port 4141]
-  setup <tool> [--profile <name>] [--dry-run] [--autostart]   launch <tool> [-- tool args]
-                                 tools: claude-code, codex, continue, aider, cline, generic
+  setup <tool> [--profile <name>] [--dry-run] [--undo] [--autostart] | setup --status   launch <tool> [-- tool args]
+                                 tools: claude-code, codex, continue, aider, cursor, zed, goose and more (setup --status), generic
   keys add|list|test|import|export|cap   tokens list | revoke <id>      apikey [--rotate]   sync     doctor     usage [--days 7]     catalog [--refresh]
+  stats [--range 24h|7d|30d|90d] [--by provider|model|tool]        this computer's calls, success, tokens, latency p50/p95
+  logs [--range 7d] [--provider <id>] [--model <id>] [--tool <name>] [--ok|--errors] [--limit 100] | logs prompts on|off
   code [task]                    the coding agent, in this folder: asks before edits, Undo all at the end
   run "<task>" [--allow-edits] [--allow-commands safe|all]   one task, no questions (--json: events as lines)
   serve --stdio                  the agent for VS Code (JSON-RPC)
@@ -161,6 +164,12 @@ export async function runCli(argv: readonly string[], services: Services): Promi
         break;
       case 'usage':
         await usage(ctx);
+        break;
+      case 'stats':
+        await stats(ctx);
+        break;
+      case 'logs':
+        await logs(ctx, action, target);
         break;
       case 'apikey': {
         // The local API key for apps (ADR-050): shown again, or replaced with --rotate.
