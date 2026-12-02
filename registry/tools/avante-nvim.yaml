@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# avante.nvim takes an OpenAI-compatible provider in its Lua setup. Setup shows the values to paste.
+id: avante-nvim
+name: "avante.nvim"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "__inherited_from": "openai"
+    "endpoint": "{base_url}"
+    "api key": "{token}"
+    "model": "{model}"

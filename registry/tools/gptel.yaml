@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: CC0-1.0
+# gptel takes an OpenAI-compatible backend from gptel-make-openai. Setup shows the values to paste.
+id: gptel
+name: "gptel (Emacs)"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    ":host and :endpoint": "{base_url}"
+    ":key": "{token}"
+    ":models": "{model}"

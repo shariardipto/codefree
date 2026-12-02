@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# Msty adds an OpenAI-compatible remote provider. Setup shows the values to paste.
+id: msty
+name: "Msty"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "Provider": "OpenAI compatible"
+    "API endpoint": "{base_url}"
+    "API key": "{token}"
+    "Model": "{model}"

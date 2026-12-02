@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# Roo Code keeps its provider settings inside VS Code. Setup shows the values to paste.
+id: roo-code
+name: "Roo Code"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "API Provider": "OpenAI Compatible"
+    "Base URL": "{base_url}"
+    "API Key": "{token}"
+    "Model": "{model}"

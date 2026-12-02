@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: CC0-1.0
+# Zed adds an OpenAI-compatible provider in its agent settings. Setup shows the values to paste.
+id: zed
+name: "Zed"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "Provider": "OpenAI compatible"
+    "API URL": "{base_url}"
+    "API key": "{token}"
+    "Model": "{model}"
+detect:
+  paths:
+    - "~/.config/zed"
+    - "~/AppData/Roaming/Zed"

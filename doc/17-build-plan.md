@@ -927,7 +927,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - history kept on the device
 - **Done:** desktop tests run each setting against a scripted model.
 
-### P6-14 [ ] Agents in one click
+### P6-14 [x] Agents in one click
 
 - **Read:** 07-clients (agents); `apps/cli/src/setup`.
 - **Make:**

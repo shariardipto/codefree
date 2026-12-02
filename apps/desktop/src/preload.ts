@@ -13,6 +13,10 @@ contextBridge.exposeInMainWorld(
     apiKey: (rotate?: boolean) => ipcRenderer.invoke('codefree:api-key', rotate === true),
     /** Each free model's health, and a one-request test (ADR-050). */
     health: () => ipcRenderer.invoke('codefree:health'),
+    /** The Agents page: each tool's status, and Connect and Undo (ADR-050). */
+    agents: () => ipcRenderer.invoke('codefree:agents'),
+    agent: (action: 'connect' | 'undo', tool: string) =>
+      ipcRenderer.invoke('codefree:agent', String(action), String(tool)),
     testModel: (model: string, connection?: string) =>
       ipcRenderer.invoke(
         'codefree:test-model',

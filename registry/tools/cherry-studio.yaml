@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# Cherry Studio adds an OpenAI-type provider in its model settings. Setup shows the values to paste.
+id: cherry-studio
+name: "Cherry Studio"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "Provider type": "OpenAI"
+    "API host": "{base_url}"
+    "API key": "{token}"
+    "Model": "{model}"

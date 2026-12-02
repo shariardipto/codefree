@@ -179,12 +179,30 @@ describe('tool manifests', () => {
   const tools = readdirSync(toolDir).filter((f) => f.endsWith('.yaml'));
 
   it('covers every tool setup supports', () => {
+    // About 20 tools in one click (ADR-050): five write their config files, the rest show the values to paste.
     expect(tools.map((f) => f.replace('.yaml', '')).sort()).toEqual([
       'aider',
+      'avante-nvim',
+      'chatbox',
+      'cherry-studio',
       'claude-code',
       'cline',
       'codex',
       'continue',
+      'crush',
+      'cursor',
+      'goose',
+      'gptel',
+      'jan',
+      'jetbrains-ai',
+      'kilo-code',
+      'librechat',
+      'msty',
+      'open-webui',
+      'qwen-code',
+      'roo-code',
+      'void',
+      'zed',
     ]);
   });
 

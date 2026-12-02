@@ -138,6 +138,61 @@ describe('codefree setup', () => {
     expect(await d.run('setup', 'nope')).toBe(ExitCode.usage);
   });
 
+  it.each([
+    ['claude-code', '.claude/settings.json', '{"env":{"FOO":"bar"}}\n'],
+    ['codex', '.codex/config.toml', 'model = "o3"\n'],
+    ['continue', '.continue/config.yaml', 'name: Mine\n'],
+    ['aider', '.aider.conf.yml', 'model: gpt-4o\n'],
+  ])(
+    '%s: --undo puts the backup back, or removes a file setup created, and revokes the token',
+    async (tool, relative, existing) => {
+      const d = world.device({ interactive: false });
+      // Undo with nothing set up is refused.
+      expect(await d.run('setup', tool, '--undo')).toBe(ExitCode.usage);
+      // A config that was there: the backup goes back, and the backup file is gone.
+      const path = await seed(d, relative, existing);
+      expect(await d.run('setup', tool, '--profile', 'coding', '--json')).toBe(ExitCode.ok);
+      const { backup } = d.io.json<{ backup: string }>();
+      expect(await read(d, relative)).not.toBe(existing);
+      expect(await d.run('setup', tool, '--undo', '--json')).toBe(ExitCode.ok);
+      expect(d.io.json()).toEqual({ tool, restored: path });
+      expect(await read(d, relative)).toBe(existing);
+      await expect(readFile(backup, 'utf8')).rejects.toThrow();
+      await d.run('tokens', 'list', '--json');
+      expect(d.io.json<Array<{ revoked: boolean }>>().every((x) => x.revoked)).toBe(true);
+      // A config setup created: undo removes it.
+      const e = world.device({ interactive: false });
+      expect(await e.run('setup', tool, '--profile', 'coding')).toBe(ExitCode.ok);
+      expect(await e.run('setup', tool, '--undo', '--json')).toBe(ExitCode.ok);
+      expect(e.io.json()).toEqual({ tool, removed: join(e.home, relative) });
+      await expect(read(e, relative)).rejects.toThrow();
+    },
+  );
+
+  it('--status shows each tool installed and connected, and undo for a tool to paste revokes its key', async () => {
+    const d = world.device({ interactive: false });
+    await mkdir(join(d.home, '.codex'), { recursive: true });
+    await mkdir(join(d.home, '.cursor'), { recursive: true });
+    expect(await d.run('setup', 'cursor', '--profile', 'coding')).toBe(ExitCode.ok);
+    expect(await d.run('setup', '--status', '--json')).toBe(ExitCode.ok);
+    const status = d.io.json<Array<{ id: string; installed: boolean | null; connected: boolean }>>();
+    expect(status.length).toBeGreaterThanOrEqual(22);
+    const of = (id: string) => status.find((s) => s.id === id);
+    expect(of('codex')).toMatchObject({ installed: true, connected: false });
+    expect(of('aider')).toMatchObject({ installed: true }); // its config sits in the home folder itself
+    expect(of('cursor')).toMatchObject({ installed: true, connected: true });
+    expect(of('goose')).toMatchObject({ installed: false, connected: false });
+    expect(of('roo-code')).toMatchObject({ installed: null });
+    expect(await d.run('setup', 'cursor', '--undo')).toBe(ExitCode.ok);
+    expect(d.io.stdout.at(-1)).toContain("Cursor's Codefree key no longer works.");
+    await d.run('tokens', 'list', '--json');
+    expect(d.io.json()).toEqual([expect.objectContaining({ tool: 'cursor', revoked: true })]);
+    expect(await d.run('setup', '--status', '--json')).toBe(ExitCode.ok);
+    expect(
+      d.io.json<Array<{ id: string; connected: boolean }>>().find((s) => s.id === 'cursor')?.connected,
+    ).toBe(false);
+  });
+
   it('adds model aliases for Claude Code to the settings', async () => {
     const webToken = await world.seedAccount('u-setup', 'setup@example.com');
     const d = world.device({ webToken, interactive: false });

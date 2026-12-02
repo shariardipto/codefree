@@ -16,6 +16,8 @@ export interface ToolInfo {
   };
   launch?: { command: string; args?: string[]; env?: Record<string, string> };
   aliases?: string[];
+  /** Where the tool is found when installed (~ for home). */
+  detect?: { paths?: string[] };
 }
 
 export const TOOLS: readonly ToolInfo[] = [
@@ -42,6 +44,51 @@ export const TOOLS: readonly ToolInfo[] = [
       "env": {
         "OPENAI_API_BASE": "{base_url}",
         "OPENAI_API_KEY": "{token}"
+      }
+    }
+  },
+  {
+    "id": "avante-nvim",
+    "name": "avante.nvim",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "__inherited_from": "openai",
+        "endpoint": "{base_url}",
+        "api key": "{token}",
+        "model": "{model}"
+      }
+    }
+  },
+  {
+    "id": "chatbox",
+    "name": "Chatbox",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "Provider": "Custom (OpenAI API compatible)",
+        "API host": "{base_url}",
+        "API key": "{token}",
+        "Model": "{model}"
+      }
+    }
+  },
+  {
+    "id": "cherry-studio",
+    "name": "Cherry Studio",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "Provider type": "OpenAI",
+        "API host": "{base_url}",
+        "API key": "{token}",
+        "Model": "{model}"
       }
     }
   },
@@ -153,6 +200,245 @@ export const TOOLS: readonly ToolInfo[] = [
           "apiKey": "{token}"
         }
       }
+    }
+  },
+  {
+    "id": "crush",
+    "name": "Crush",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "type": "openai",
+        "base_url": "{base_url}",
+        "api_key": "{token}",
+        "model": "{model}"
+      }
+    },
+    "detect": {
+      "paths": [
+        "~/.config/crush"
+      ]
+    }
+  },
+  {
+    "id": "cursor",
+    "name": "Cursor",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "Settings": "Models, then OpenAI API key",
+        "Override OpenAI Base URL": "{base_url}",
+        "OpenAI API key": "{token}",
+        "Add model": "{model}"
+      }
+    },
+    "detect": {
+      "paths": [
+        "~/.cursor"
+      ]
+    }
+  },
+  {
+    "id": "goose",
+    "name": "Goose",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "Provider": "OpenAI (compatible)",
+        "Host": "{base_url}",
+        "API key": "{token}",
+        "Model": "{model}"
+      }
+    },
+    "detect": {
+      "paths": [
+        "~/.config/goose"
+      ]
+    }
+  },
+  {
+    "id": "gptel",
+    "name": "gptel (Emacs)",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        ":host and :endpoint": "{base_url}",
+        ":key": "{token}",
+        ":models": "{model}"
+      }
+    }
+  },
+  {
+    "id": "jan",
+    "name": "Jan",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "Provider": "OpenAI compatible",
+        "Base URL": "{base_url}",
+        "API key": "{token}",
+        "Model": "{model}"
+      }
+    }
+  },
+  {
+    "id": "jetbrains-ai",
+    "name": "JetBrains AI Assistant",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "Provider": "OpenAI-compatible",
+        "URL": "{base_url}",
+        "API key": "{token}",
+        "Model": "{model}"
+      }
+    }
+  },
+  {
+    "id": "kilo-code",
+    "name": "Kilo Code",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "API Provider": "OpenAI Compatible",
+        "Base URL": "{base_url}",
+        "API Key": "{token}",
+        "Model": "{model}"
+      }
+    }
+  },
+  {
+    "id": "librechat",
+    "name": "LibreChat",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "name": "Codefree",
+        "baseURL": "{base_url}",
+        "apiKey": "{token}",
+        "models.default": "{model}"
+      }
+    }
+  },
+  {
+    "id": "msty",
+    "name": "Msty",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "Provider": "OpenAI compatible",
+        "API endpoint": "{base_url}",
+        "API key": "{token}",
+        "Model": "{model}"
+      }
+    }
+  },
+  {
+    "id": "open-webui",
+    "name": "Open WebUI",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "Connection": "OpenAI API",
+        "URL": "{base_url}",
+        "Key": "{token}",
+        "Model": "{model}"
+      }
+    }
+  },
+  {
+    "id": "qwen-code",
+    "name": "Qwen Code",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "OPENAI_BASE_URL": "{base_url}",
+        "OPENAI_API_KEY": "{token}",
+        "OPENAI_MODEL": "{model}"
+      }
+    },
+    "detect": {
+      "paths": [
+        "~/.qwen"
+      ]
+    }
+  },
+  {
+    "id": "roo-code",
+    "name": "Roo Code",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "API Provider": "OpenAI Compatible",
+        "Base URL": "{base_url}",
+        "API Key": "{token}",
+        "Model": "{model}"
+      }
+    }
+  },
+  {
+    "id": "void",
+    "name": "Void",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "Provider": "OpenAI-Compatible",
+        "Endpoint": "{base_url}",
+        "API key": "{token}",
+        "Model": "{model}"
+      }
+    },
+    "detect": {
+      "paths": [
+        "~/.void-editor"
+      ]
+    }
+  },
+  {
+    "id": "zed",
+    "name": "Zed",
+    "protocol": "openai-chat",
+    "base_url": "v1",
+    "config": {
+      "kind": "manual",
+      "fields": {
+        "Provider": "OpenAI compatible",
+        "API URL": "{base_url}",
+        "API key": "{token}",
+        "Model": "{model}"
+      }
+    },
+    "detect": {
+      "paths": [
+        "~/.config/zed",
+        "~/AppData/Roaming/Zed"
+      ]
     }
   }
 ] as const as readonly ToolInfo[];

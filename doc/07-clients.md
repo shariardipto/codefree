@@ -30,7 +30,7 @@ The signed-in part of the website, and the same screens in the desktop app. It m
 | Models | The free models your enabled providers offer (the catalog's, or the ones named when connecting), each marked Free model or Free plan by the free list, with a free plan's billing note; paid models, and those a provider answered "needs a paid plan" for, stay hidden (ADR-045). Without the catalog no model shows, since none is known to be free. Use picks one: the connection's chosen model and the default profile's only model, as `codefree models use` does |
 | Usage | Totals for 7, 30 or 90 days, by model and by day, from the devices' daily uploads (ADR-043); what's left: balances providers report, and free-tier allowances from the catalog |
 | Profiles | Your profiles (`codefree/<name>`), pinned or auto; add or remove |
-| Tools (`/tools`) | The CLI's install command per OS and a `codefree setup <tool>` command per tool |
+| Tools (`/tools`) | The CLI's install command per OS, a `codefree setup <tool>` command per tool with a link to its page (`/tool?id=<id>`), and in the desktop app the Agents panel |
 | Devices | List with last-seen time, revoke. Approve CLI codes (`/device`) and IDE connect (`/connect/vscode`) |
 | Settings | Linked sign-ins, theme, language, delete the account (type the email) |
 | Chat (desktop only) | See Desktop |
@@ -250,3 +250,17 @@ One key per connection. A second key for a provider is a second connection, and 
   - The settings and the history stay on the device.
 - **VS Code:** "Codefree: Ask a model" picks a model, sends one prompt through the CLI, and shows the answer with its route, time and tokens. `codefree chat --json` now reports the latency and tokens, and takes `--system`, `--temperature` and `--max-tokens`.
 - **Markdown:** a code fence's info string may be anything (` ```notes.md `), and the parser consumes at least one line on every pass, so no reply can hang the page.
+
+## Agents in one click (ADR-050)
+
+- **Tools:** 22 in `registry/tools/`.
+  - Four have config files that setup merges into: Claude Code (JSON), Codex (TOML), Continue and Aider (YAML).
+  - The rest keep their settings themselves (`kind: manual`), so setup prints the values to paste: Cline, Cursor, Roo Code, Kilo Code, Zed, Goose, JetBrains AI Assistant, Open WebUI, LibreChat, Jan, Chatbox, Cherry Studio, Msty, Qwen Code, Crush, avante.nvim, gptel and Void.
+  - A manifest may list `detect.paths` (`~` for the home folder), the places that show the tool is installed.
+- **CLI:**
+  - `codefree setup <tool>` backs up the config, merges Codefree into it, and records what it did in the local meta `setup_history`.
+  - `--dry-run` shows the diff and writes nothing.
+  - `--undo` puts the backup back (and deletes it), or removes a file setup created, and revokes the tool's tokens.
+  - `setup --status` lists each tool as installed (its config folder or a detect path exists), not found, or unknown, and as connected (set up and not undone).
+- **Desktop app:** the Tools page starts with "Agents on this computer": each tool with its status, Connect, and Undo once connected. These go through the bridge (`agents`, `connectAgent`, `undoAgent`), which needs a session.
+- **Website:** each tool has a page at `/tool?id=<id>`: the setup, dry-run and undo commands, and the file setup changes or the values it prints.

@@ -6,16 +6,29 @@
   "additionalProperties": false,
   "required": ["id", "name", "protocol", "base_url", "config"],
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$" },
-    "name": { "type": "string", "minLength": 1 },
-    "protocol": { "enum": ["openai-chat", "openai-responses", "anthropic-messages"] },
-    "base_url": { "enum": ["root", "v1"], "description": "Gateway root, or {root}/v1." },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,40}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "protocol": {
+      "enum": ["openai-chat", "openai-responses", "anthropic-messages"]
+    },
+    "base_url": {
+      "enum": ["root", "v1"],
+      "description": "Gateway root, or {root}/v1."
+    },
     "config": {
       "type": "object",
       "additionalProperties": false,
       "required": ["kind"],
       "properties": {
-        "kind": { "enum": ["json", "toml", "yaml", "manual"] },
+        "kind": {
+          "enum": ["json", "toml", "yaml", "manual"]
+        },
         "path": {
           "type": "string",
           "description": "Config file, ~ for the home folder. Not used by manual."
@@ -23,7 +36,9 @@
         "set": {
           "type": "object",
           "description": "Keys to set. json and yaml: dotted paths. toml: top-level keys.",
-          "additionalProperties": { "type": "string" }
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "tables": {
           "type": "object",
@@ -32,8 +47,15 @@
             "type": "object",
             "additionalProperties": {
               "anyOf": [
-                { "type": "string" },
-                { "type": "object", "additionalProperties": { "type": "string" } }
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
               ]
             }
           }
@@ -44,25 +66,66 @@
           "additionalProperties": false,
           "required": ["path", "match", "item"],
           "properties": {
-            "path": { "type": "string" },
-            "match": { "type": "object", "additionalProperties": { "type": "string" } },
-            "item": { "type": "object", "additionalProperties": { "type": "string" } }
+            "path": {
+              "type": "string"
+            },
+            "match": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "item": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
           }
         },
         "fields": {
           "type": "object",
           "description": "manual only: values the user pastes into the tool's settings.",
-          "additionalProperties": { "type": "string" }
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       },
       "allOf": [
         {
-          "if": { "properties": { "kind": { "const": "manual" } } },
-          "then": { "required": ["fields"], "properties": { "fields": { "type": "object" } } }
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "manual"
+              }
+            }
+          },
+          "then": {
+            "required": ["fields"],
+            "properties": {
+              "fields": {
+                "type": "object"
+              }
+            }
+          }
         },
         {
-          "if": { "properties": { "kind": { "enum": ["json", "toml", "yaml"] } } },
-          "then": { "required": ["path"], "properties": { "path": { "type": "string", "minLength": 1 } } }
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": ["json", "toml", "yaml"]
+              }
+            }
+          },
+          "then": {
+            "required": ["path"],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
         }
       ]
     },
@@ -71,16 +134,47 @@
       "additionalProperties": false,
       "required": ["command"],
       "properties": {
-        "command": { "type": "string" },
-        "args": { "type": "array", "items": { "type": "string" } },
-        "env": { "type": "object", "additionalProperties": { "type": "string" } }
+        "command": {
+          "type": "string"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
       }
     },
     "aliases": {
       "type": "array",
       "description": "Model-name patterns this tool sends, aliased to the chosen profile.",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
     },
-    "docs_url": { "type": "string", "format": "uri" }
+    "docs_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "detect": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the tool is found when installed: ~ for the home folder. Shows the tool as installed on the Agents page.",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
   }
 }

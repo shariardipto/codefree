@@ -445,7 +445,18 @@ describe('the dashboard', () => {
     await nav('Tools', 'Set up your tools');
     await page.getByText('codefree setup claude-code').waitFor();
     await page.getByText(/install\.sh \| sh$/).waitFor();
+    // The Agents panel is the desktop app's: the website shows the commands.
+    expect(await page.getByRole('list', { name: 'Agents' }).count()).toBe(0);
     await expectAccessible('setup');
+    // Each tool has its own setup page: the command, dry run and undo, and what setup writes or prints.
+    await page.getByRole('link', { name: 'How to set up Codex' }).click();
+    await heading('Set up Codex').waitFor();
+    await page.getByText('codefree setup codex --undo').waitFor();
+    await page.getByText('~/.codex/config.toml').waitFor();
+    await expectAccessible('tool');
+    await page.goto(`${world.origin}/tool?id=cursor`);
+    await heading('Set up Cursor').waitFor();
+    await page.getByRole('list', { name: 'Values to paste' }).getByText('{base_url}').waitFor();
   });
 
   it('switches the theme', async () => {

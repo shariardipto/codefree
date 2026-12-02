@@ -19,6 +19,8 @@ export type MetaKey =
   | 'model_lists'
   /** The local API key for apps, sealed under the local master key (stats.ts). */
   | 'api_key'
+  /** What `codefree setup` wrote, for undo (setup/commands.ts). */
+  | 'setup_history'
   /** The models discovered for a connection on this machine. */
   | `models:${string}`
   /** The UTC day this machine last uploaded its usage (usage-upload.ts). */

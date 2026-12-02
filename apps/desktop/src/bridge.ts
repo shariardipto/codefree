@@ -148,6 +148,16 @@ export class CliBridge {
     return this.call({ kind: 'testModel', model, ...(connection ? { connection } : {}) });
   }
 
+  /** Each coding tool: installed, connected (the Agents page). */
+  async agents(): Promise<unknown> {
+    return this.call({ kind: 'agents' });
+  }
+
+  /** Connects a tool, or undoes its setup, through the CLI on this computer. */
+  async agent(action: 'connect' | 'undo', tool: string): Promise<unknown> {
+    return this.call({ kind: action === 'connect' ? 'connectAgent' : 'undoAgent', tool });
+  }
+
   /** The signed catalog the CLI keeps; the page checks its signature again itself. */
   async catalog(): Promise<{ body: string; signature: string } | undefined> {
     const answer = await this.call({ kind: 'catalog' });

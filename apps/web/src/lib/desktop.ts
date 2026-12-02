@@ -18,6 +18,19 @@ export interface DesktopBridge {
   signIn(): Promise<DesktopSignIn>;
   /** The local API key for apps (ADR-050), or null signed out; `rotate` replaces it. Desktop app only. */
   apiKey?(rotate?: boolean): Promise<{ base_url: string; key: string } | null>;
+  /** Each coding tool on this computer, and Connect and Undo (ADR-050). Desktop app only. */
+  agents?(): Promise<{ tools?: AgentStatus[]; error?: unknown }>;
+  agent?(
+    action: 'connect' | 'undo',
+    tool: string,
+  ): Promise<{
+    fields?: Record<string, string>;
+    path?: string;
+    backup?: string | null;
+    restored?: string;
+    removed?: string;
+    body?: string;
+  }>;
   /** Each free model's health on this computer (ADR-050). Desktop app only. */
   health?(): Promise<{ saved_at: string | null; models: ModelHealth[] } | null>;
   /** One short request to a model from this computer. Desktop app only. */
@@ -46,3 +59,11 @@ export function desktopBridge(): DesktopBridge | null {
 
 /** How often the sign-in screen asks the app whether the CLI signed in: a local call, never to the server. */
 export const SIGN_IN_POLL_MS = 1500;
+
+export interface AgentStatus {
+  id: string;
+  name: string;
+  kind: string;
+  installed: boolean | null;
+  connected: boolean;
+}

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: CC0-1.0
+# Void adds an OpenAI-compatible provider in its settings. Setup shows the values to paste.
+id: void
+name: "Void"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "Provider": "OpenAI-Compatible"
+    "Endpoint": "{base_url}"
+    "API key": "{token}"
+    "Model": "{model}"
+detect:
+  paths:
+    - "~/.void-editor"

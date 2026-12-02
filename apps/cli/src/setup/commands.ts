@@ -2,7 +2,7 @@
 // setup, launch and gateway autostart (doc/04-gateway.md, external agents).
 //   setup <tool>   mints a tool token, backs up the tool's config and writes the gateway into it (--dry-run: diff)
 //   launch <tool>  writes nothing: runs the tool with a 12-hour token in its environment
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, posix } from 'node:path';
 import { clientSchema as c } from '@codefree/db/client';
 import { generateToolToken, hashToken } from '@codefree/gateway-core/server';
@@ -13,7 +13,8 @@ import { flag, has } from '../args.js';
 import { type Ctx, emit } from '../commands/common.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
 import { DEFAULT_GATEWAY_PORT, gatewayAdminToken } from '../gateway-runtime.js';
-import { approveLocalTool, knownTools } from '../manifests.js';
+import { getMeta, setMeta } from '../local.js';
+import { approveLocalTool, type KnownTool, knownTools } from '../manifests.js';
 import { changeSettings } from '../settings-sync.js';
 import { applyJson, applyToml, applyYaml, fill, lineDiff } from './writers.js';
 
@@ -145,47 +146,57 @@ async function setupGeneric(ctx: Ctx): Promise<void> {
   );
 }
 
-export async function setup(ctx: Ctx, toolId: string | undefined): Promise<void> {
-  const tools = await knownTools(await ctx.services.db());
-  if (!toolId)
-    throw usageError(
-      `Usage: codefree setup <tool> [--profile <name>] [--dry-run]. Tools: ${tools.map((t) => t.id).join(', ')}, generic`,
-    );
-  if (toolId === 'generic') return setupGeneric(ctx);
-  const tool = tools.find((t) => t.id === toolId);
-  if (!tool)
-    throw usageError(`Unknown tool '${toolId}'. Tools: ${tools.map((t) => t.id).join(', ')}, generic`);
-  const dry = has(ctx.args, 'dry-run');
+/** One tool's setup, for undo (ADR-050): the file written, the backup made, or that the file was new. */
+interface SetupRecord {
+  tool: string;
+  path?: string;
+  backup?: string | null;
+  created?: boolean;
+  at: number;
+}
+
+const history = async (ctx: Ctx) =>
+  (await getMeta<SetupRecord[]>(await ctx.services.db(), 'setup_history')) ?? [];
+
+export type Configured =
+  | { tool: string; fields: Record<string, string> }
+  | { tool: string; path: string; diff: string }
+  | { tool: string; path: string; backup: string | null; model: string };
+
+/**
+ * Configures one tool and records it for undo, printing nothing (the desktop app calls it through the bridge).
+ * A manual tool gets its values to paste; a file tool gets its config merged, after a backup.
+ */
+export async function configureTool(
+  ctx: Ctx,
+  tool: KnownTool,
+  options: { dry?: boolean } = {},
+): Promise<Configured> {
+  const dry = options.dry === true;
   // A tool added on this device writes its config only once this device approves it (manifests.ts).
   if (!dry) await approveLocalTool(ctx.services, ctx.args, tool);
   const profile = await chosenProfile(ctx);
   const token = dry ? DRY_RUN_TOKEN : await mintToken(ctx, tool.id, profile);
   const vars = { base_url: baseUrl(ctx, tool), token, model: `codefree/${profile}`, profile };
+  const db = await ctx.services.db();
+  const remember = async (record: Omit<SetupRecord, 'at'>) =>
+    setMeta(
+      db,
+      'setup_history',
+      [...(await history(ctx)), { ...record, at: ctx.services.clock.now() }].slice(-100),
+    );
 
   if (tool.config.kind === 'manual') {
     const fields = Object.fromEntries(
       Object.entries(tool.config.fields ?? {}).map(([k, v]) => [k, fill(v, vars)]),
     );
-    emit(ctx, { tool: tool.id, fields }, () =>
-      [
-        `Open ${tool.name}'s settings and enter:`,
-        ...Object.entries(fields).map(([k, v]) => `  ${k}: ${v}`),
-      ].join('\n'),
-    );
-    return;
+    if (!dry) await remember({ tool: tool.id });
+    return { tool: tool.id, fields };
   }
-
   const path = expandHome(ctx, tool.config.path as string);
   const existing = await readFile(path, 'utf8').catch(() => undefined);
   const next = render(tool, existing, vars, path);
-  if (dry) {
-    emit(
-      ctx,
-      { tool: tool.id, path, diff: lineDiff(existing ?? '', next) },
-      () => `${path}\n${lineDiff(existing ?? '', next)}`,
-    );
-    return;
-  }
+  if (dry) return { tool: tool.id, path, diff: lineDiff(existing ?? '', next) };
   let backup: string | null = null;
   if (existing !== undefined && existing !== next) {
     const stamp = new Date(ctx.services.clock.now()).toISOString().replace(/[-:]/g, '').replace(/\..*$/, '');
@@ -196,18 +207,139 @@ export async function setup(ctx: Ctx, toolId: string | undefined): Promise<void>
   // A new file holds a token, so only the user may read it; an existing file keeps its permissions.
   await writeFile(path, next, existing === undefined ? { mode: 0o600 } : {});
   await ensureAliases(ctx, tool, profile);
+  await remember({ tool: tool.id, path, backup, created: existing === undefined });
+  return { tool: tool.id, path, backup, model: vars.model };
+}
+
+/**
+ * Undoes a tool's last setup (ADR-050): the backup goes back, a file setup created is removed, and the tool's tokens
+ * stop working. Prints nothing.
+ */
+export async function undoTool(
+  ctx: Ctx,
+  toolId: string,
+): Promise<{ tool: string; restored?: string; removed?: string }> {
+  const db = await ctx.services.db();
+  const records = await history(ctx);
+  const at = records.map((r) => r.tool).lastIndexOf(toolId);
+  if (at < 0) throw usageError(`${toolId} wasn't set up on this computer, so there's nothing to undo.`);
+  const record = records[at] as SetupRecord;
+  let restored: string | undefined;
+  let removed: string | undefined;
+  if (record.path && record.backup) {
+    await copyFile(record.backup, record.path);
+    await rm(record.backup, { force: true });
+    restored = record.path;
+  } else if (record.path && record.created) {
+    await rm(record.path, { force: true });
+    removed = record.path;
+  }
+  await db
+    .update(c.localToken)
+    .set({ revokedAt: ctx.services.clock.now() })
+    .where(and(eq(c.localToken.tool, toolId), isNull(c.localToken.revokedAt)));
+  await setMeta(
+    db,
+    'setup_history',
+    records.filter((_, i) => i !== at),
+  );
+  return { tool: toolId, ...(restored ? { restored } : {}), ...(removed ? { removed } : {}) };
+}
+
+export interface ToolStatus {
+  id: string;
+  name: string;
+  kind: string;
+  /** Found on this computer: its config folder, or a place it keeps its files. Null when Codefree can't tell. */
+  installed: boolean | null;
+  /** Set up with Codefree on this computer, and not undone. */
+  connected: boolean;
+}
+
+/** Every tool, installed or not, connected or not (the Agents page; `codefree setup --status`). */
+export async function toolStatus(ctx: Ctx): Promise<ToolStatus[]> {
+  const tools = await knownTools(await ctx.services.db());
+  const done = new Set((await history(ctx)).map((r) => r.tool));
+  const exists = async (path: string) =>
+    (await stat(expandHome(ctx, path)).catch(() => undefined)) !== undefined;
+  const out: ToolStatus[] = [];
+  for (const tool of tools) {
+    const places = tool.config.path ? [dirname(tool.config.path)] : ((tool as ToolInfo).detect?.paths ?? []);
+    let installed: boolean | null = null;
+    if (places.length > 0) {
+      installed = false;
+      for (const place of places) if (await exists(place)) installed = true;
+    }
+    out.push({
+      id: tool.id,
+      name: tool.name,
+      kind: tool.config.kind,
+      installed,
+      connected: done.has(tool.id),
+    });
+  }
+  return out;
+}
+
+export async function setup(ctx: Ctx, toolId: string | undefined): Promise<void> {
+  const tools = await knownTools(await ctx.services.db());
+  if (has(ctx.args, 'status')) {
+    const status = await toolStatus(ctx);
+    emit(ctx, status, () =>
+      status
+        .map(
+          (s) =>
+            `${s.name}: ${s.connected ? 'connected' : s.installed ? 'installed' : s.installed === false ? 'not found' : 'unknown'}`,
+        )
+        .join('\n'),
+    );
+    return;
+  }
+  if (!toolId)
+    throw usageError(
+      `Usage: codefree setup <tool> [--profile <name>] [--dry-run] [--undo] | setup --status. Tools: ${tools.map((t) => t.id).join(', ')}, generic`,
+    );
+  if (toolId === 'generic') return setupGeneric(ctx);
+  const tool = tools.find((t) => t.id === toolId);
+  if (!tool)
+    throw usageError(`Unknown tool '${toolId}'. Tools: ${tools.map((t) => t.id).join(', ')}, generic`);
+  if (has(ctx.args, 'undo')) {
+    const undone = await undoTool(ctx, tool.id);
+    emit(ctx, undone, () =>
+      undone.restored
+        ? `Put back ${tool.name}'s config from its backup: ${undone.restored}.`
+        : undone.removed
+          ? `Removed the config setup wrote for ${tool.name}: ${undone.removed}.`
+          : `${tool.name}'s Codefree key no longer works.`,
+    );
+    return;
+  }
+  const done = await configureTool(ctx, tool, { dry: has(ctx.args, 'dry-run') });
+  if ('fields' in done) {
+    emit(ctx, done, () =>
+      [
+        `Open ${tool.name}'s settings and enter:`,
+        ...Object.entries(done.fields).map(([k, v]) => `  ${k}: ${v}`),
+      ].join('\n'),
+    );
+    return;
+  }
+  if ('diff' in done) {
+    emit(ctx, done, () => `${done.path}\n${done.diff}`);
+    return;
+  }
   const offer = ctx.services.io.interactive && !has(ctx.args, 'autostart') && ctx.services.exec !== undefined;
   const wantsAutostart =
     has(ctx.args, 'autostart') ||
     (offer &&
       /^y/i.test(await ctx.services.io.prompt('Start the gateway automatically when you log in? [y/N] ')));
   if (wantsAutostart) await autostart(ctx);
-  emit(ctx, { tool: tool.id, path, backup, model: vars.model }, () =>
+  emit(ctx, done, () =>
     [
-      `Configured ${tool.name} to use codefree/${profile} through the gateway.`,
-      `  ${path}`,
-      ...(backup ? [`  Backup: ${backup}`] : []),
-      'Start the gateway with `codefree gateway start`, or `codefree gateway autostart`.',
+      `Configured ${tool.name} to use ${done.model} through the gateway.`,
+      `  ${done.path}`,
+      ...(done.backup ? [`  Backup: ${done.backup}`] : []),
+      `Undo it with \`codefree setup ${tool.id} --undo\`. Start the gateway with \`codefree gateway start\`, or \`codefree gateway autostart\`.`,
     ].join('\n'),
   );
 }

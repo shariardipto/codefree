@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# JetBrains IDEs take an OpenAI-compatible provider in the AI Assistant settings. Setup shows the values to paste.
+id: jetbrains-ai
+name: "JetBrains AI Assistant"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "Provider": "OpenAI-compatible"
+    "URL": "{base_url}"
+    "API key": "{token}"
+    "Model": "{model}"

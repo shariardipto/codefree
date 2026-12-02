@@ -16,9 +16,9 @@ playwright-report/
 THIRD_PARTY_NOTICES.md
 STATUS.md
 AGENTS.md
-# Editor settings are personal.
+
 .vscode/
 *.vsix
 
-# The desktop packager stages the CLI binary here (apps/desktop/scripts/package.mjs).
+
 apps/desktop/cli-bin/

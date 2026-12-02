@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: CC0-1.0
+# Goose configures an OpenAI-compatible provider with `goose configure`. Setup shows the values to paste.
+id: goose
+name: "Goose"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "Provider": "OpenAI (compatible)"
+    "Host": "{base_url}"
+    "API key": "{token}"
+    "Model": "{model}"
+detect:
+  paths:
+    - "~/.config/goose"

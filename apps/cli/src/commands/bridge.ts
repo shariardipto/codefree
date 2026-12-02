@@ -21,8 +21,10 @@ import { has } from '../args.js';
 import { signedCatalogCopy } from '../catalog.js';
 import { CliError, ExitCode, usageError } from '../errors.js';
 import { DEFAULT_GATEWAY_PORT } from '../gateway-runtime.js';
+import { knownTools } from '../manifests.js';
 import type { Services } from '../services.js';
 import { pullSettings } from '../settings-sync.js';
+import { configureTool, toolStatus, undoTool } from '../setup/commands.js';
 import { localApiKey, modelHealth, testModel, todayStats } from '../stats.js';
 import { type Ctx, sessionToken } from './common.js';
 
@@ -129,16 +131,31 @@ export async function bridge(ctx: Ctx): Promise<void> {
     if (request.kind === 'gateway') return { id, ...(await desktopGatewayToken(services)) };
     // The tray's live numbers and the local API key for apps (stats.ts): signed in only (ADR-049).
     if (
-      (request.kind === 'stats' ||
-        request.kind === 'apiKey' ||
-        request.kind === 'health' ||
-        request.kind === 'testModel') &&
+      ['stats', 'apiKey', 'health', 'testModel', 'agents', 'connectAgent', 'undoAgent'].includes(
+        String(request.kind),
+      ) &&
       !(await sessionToken(services))
     )
       return refuse(id, 401, 'unauthenticated', 'Sign in with the CLI.');
     if (request.kind === 'stats') return { id, ...(await todayStats(services)) };
     // Each free model's health, and one short test request from this computer (ADR-050).
     if (request.kind === 'health') return { id, ...(await modelHealth(services)) };
+    // The Agents page: each tool's status, and Connect and Undo (setup/commands.ts; ADR-050).
+    if (request.kind === 'agents') return { id, tools: await toolStatus(ctx) };
+    if (
+      (request.kind === 'connectAgent' || request.kind === 'undoAgent') &&
+      typeof request.tool === 'string'
+    ) {
+      const tool = (await knownTools(await services.db())).find((t) => t.id === request.tool);
+      if (!tool) return refuse(id, 404, 'not_found', 'No such tool.');
+      try {
+        return request.kind === 'connectAgent'
+          ? { id, ...(await configureTool(ctx, tool)) }
+          : { id, ...(await undoTool(ctx, tool.id)) };
+      } catch (error) {
+        return refuse(id, 400, 'setup_failed', error instanceof Error ? error.message : String(error));
+      }
+    }
     if (request.kind === 'testModel' && typeof request.model === 'string')
       return {
         id,

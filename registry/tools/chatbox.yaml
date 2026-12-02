@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# Chatbox adds a custom OpenAI-compatible provider in its settings. Setup shows the values to paste.
+id: chatbox
+name: "Chatbox"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "Provider": "Custom (OpenAI API compatible)"
+    "API host": "{base_url}"
+    "API key": "{token}"
+    "Model": "{model}"

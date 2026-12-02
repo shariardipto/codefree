@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# LibreChat lists custom endpoints in librechat.yaml. Setup shows the values to paste.
+id: librechat
+name: "LibreChat"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "name": "Codefree"
+    "baseURL": "{base_url}"
+    "apiKey": "{token}"
+    "models.default": "{model}"

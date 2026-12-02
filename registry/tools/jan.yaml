@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# Jan adds an OpenAI-compatible model provider in its settings. Setup shows the values to paste.
+id: jan
+name: "Jan"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "Provider": "OpenAI compatible"
+    "Base URL": "{base_url}"
+    "API key": "{token}"
+    "Model": "{model}"

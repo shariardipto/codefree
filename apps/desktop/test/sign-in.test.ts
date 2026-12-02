@@ -4,7 +4,7 @@
 // starts `codefree login`, the browser approves the code, and the app loads the account through the CLI's session;
 // signing the CLI out signs the app out.
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -60,6 +60,7 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
   /** A model server on this computer, as Ollama would be: tests never call a real provider. */
   let model: Server;
   let modelPort = 0;
+  let userHome = '';
 
   beforeAll(async () => {
     world = await createWebWorld();
@@ -73,7 +74,9 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     const bun = bunExecutable();
     const home = mkdtempSync(join(tmpdir(), 'codefree-desktop-home-'));
     const userData = mkdtempSync(join(tmpdir(), 'codefree-desktop-data-'));
-    temp.push(home, userData);
+    // The user's home folder, where the Agents page writes a tool's config.
+    userHome = mkdtempSync(join(tmpdir(), 'codefree-desktop-user-'));
+    temp.push(home, userData, userHome);
     const env = { ...process.env } as Record<string, string>;
     delete env.ELECTRON_RUN_AS_NODE;
     gatewayPort = await freePort();
@@ -156,6 +159,8 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
     cliEnv = {
       ...env,
       CODEFREE_HOME: home,
+      HOME: userHome,
+      USERPROFILE: userHome,
       CODEFREE_SERVER: world.origin,
       CODEFREE_GATEWAY_PORT: String(gatewayPort),
       CI: 'true',
@@ -345,6 +350,29 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
 
     await click('Stop the gateway');
     await expect.poll(labels, { timeout: 60_000 }).toContain('Gateway: stopped');
+  });
+
+  it('connects a coding tool from the Agents page, and undoes it', async () => {
+    const page = (await app?.firstWindow()) as Page;
+    const main = page.getByRole('navigation', { name: 'Main' });
+    await main.getByRole('link', { name: 'Tools', exact: true }).click();
+    const agents = page.getByRole('list', { name: 'Agents' });
+    const codex = agents.getByRole('listitem').filter({ hasText: /^Codex/ });
+    await codex.getByText('Not found').waitFor({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Connect Codex' }).click();
+    await page.getByText(/Configured Codex: /).waitFor({ timeout: 30_000 });
+    await codex.getByText('Connected').waitFor();
+    const config = join(userHome, '.codex', 'config.toml');
+    expect(readFileSync(config, 'utf8')).toContain('codefree');
+    // A tool that keeps its settings itself gets the values to paste.
+    await page.getByRole('button', { name: 'Connect Cursor' }).click();
+    await page.getByText("Open Cursor's settings and enter these:").waitFor({ timeout: 30_000 });
+    await page.getByText(/cfk_/).first().waitFor();
+    // Undo removes the file Codefree created.
+    await page.getByRole('button', { name: 'Undo Codex' }).click();
+    await page.getByText('Removed the config Codefree wrote for Codex.').waitFor({ timeout: 30_000 });
+    expect(existsSync(config)).toBe(false);
+    await codex.getByText('Connected').waitFor({ state: 'detached' });
   });
 
   it('is signed out when the CLI signs out', async () => {

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: CC0-1.0
+# Cursor takes an OpenAI base URL and key in its model settings. Setup shows the values to paste.
+id: cursor
+name: "Cursor"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "Settings": "Models, then OpenAI API key"
+    "Override OpenAI Base URL": "{base_url}"
+    "OpenAI API key": "{token}"
+    "Add model": "{model}"
+detect:
+  paths:
+    - "~/.cursor"

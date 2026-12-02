@@ -22,7 +22,7 @@ import { ModelDetailPage } from '../pages/models-table.js';
 import { ProfilesPage } from '../pages/profiles.js';
 import { ProvidersPage } from '../pages/providers.js';
 import { SettingsPage } from '../pages/settings.js';
-import { SetupPage } from '../pages/setup.js';
+import { SetupPage, ToolPage } from '../pages/setup.js';
 import { SignInPage } from '../pages/sign-in.js';
 import { UsagePage } from '../pages/usage.js';
 import { useApp } from './state.js';
@@ -122,6 +122,7 @@ const privacyRoute = createRoute({
   component: PrivacyPage,
 });
 const termsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/terms', component: TermsPage });
+const toolRoute = createRoute({ getParentRoute: () => rootRoute, path: '/tool', component: ToolPage });
 const galleryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/gallery',
@@ -147,6 +148,7 @@ export const router = createRouter({
     settingsRoute,
     privacyRoute,
     termsRoute,
+    toolRoute,
     galleryRoute,
   ]),
 });

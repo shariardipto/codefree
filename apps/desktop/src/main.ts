@@ -175,6 +175,20 @@ async function start(): Promise<void> {
     if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
     return (await bridge.apiKey(rotate === true)) ?? null;
   });
+  ipcMain.handle('codefree:agents', async (event) => {
+    if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
+    return bridge.agents();
+  });
+  ipcMain.handle('codefree:agent', async (event, action: unknown, tool: unknown) => {
+    if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
+    if (
+      (action !== 'connect' && action !== 'undo') ||
+      typeof tool !== 'string' ||
+      !/^[a-z0-9-]{1,41}$/.test(tool)
+    )
+      throw new Error('Not a tool.');
+    return bridge.agent(action, tool);
+  });
   ipcMain.handle('codefree:health', async (event) => {
     if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
     return bridge.health();

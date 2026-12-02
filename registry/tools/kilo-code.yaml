@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# Kilo Code keeps its provider settings inside VS Code. Setup shows the values to paste.
+id: kilo-code
+name: "Kilo Code"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "API Provider": "OpenAI Compatible"
+    "Base URL": "{base_url}"
+    "API Key": "{token}"
+    "Model": "{model}"

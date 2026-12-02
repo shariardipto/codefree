@@ -87,6 +87,8 @@ export interface ToolInfo {
   };
   launch?: { command: string; args?: string[]; env?: Record<string, string> };
   aliases?: string[];
+  /** Where the tool is found when installed (~ for home). */
+  detect?: { paths?: string[] };
 }
 
 export const TOOLS: readonly ToolInfo[] = ${JSON.stringify(tools, null, 2)} as const as readonly ToolInfo[];

@@ -94,7 +94,11 @@ describe.skipIf(noDisplay)('the desktop app', () => {
         typeof (globalThis as { process?: unknown }).process,
         Object.keys(window.codefreeDesktop ?? {}),
       ]),
-    ).toEqual(['undefined', 'undefined', ['status', 'signIn', 'apiKey', 'health', 'testModel']]);
+    ).toEqual([
+      'undefined',
+      'undefined',
+      ['status', 'signIn', 'apiKey', 'health', 'agents', 'agent', 'testModel'],
+    ]);
   });
 
   it('puts the gateway in the tray, and the chat reaches it only through the app (no page access, no pairing)', async () => {

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: CC0-1.0
+# Qwen Code reads an OpenAI-compatible endpoint from its environment. Setup shows the values to paste.
+id: qwen-code
+name: "Qwen Code"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "OPENAI_BASE_URL": "{base_url}"
+    "OPENAI_API_KEY": "{token}"
+    "OPENAI_MODEL": "{model}"
+detect:
+  paths:
+    - "~/.qwen"

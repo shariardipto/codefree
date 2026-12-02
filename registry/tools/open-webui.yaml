@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: CC0-1.0
+# Open WebUI adds an OpenAI API connection in its admin settings. Setup shows the values to paste.
+id: open-webui
+name: "Open WebUI"
+protocol: openai-chat
+base_url: v1
+config:
+  kind: manual
+  fields:
+    "Connection": "OpenAI API"
+    "URL": "{base_url}"
+    "Key": "{token}"
+    "Model": "{model}"
