@@ -11,5 +11,13 @@ contextBridge.exposeInMainWorld(
     signIn: () => ipcRenderer.invoke('codefree:sign-in'),
     /** The local API key for apps (ADR-050): kept by the CLI; `rotate` replaces it. */
     apiKey: (rotate?: boolean) => ipcRenderer.invoke('codefree:api-key', rotate === true),
+    /** Each free model's health, and a one-request test (ADR-050). */
+    health: () => ipcRenderer.invoke('codefree:health'),
+    testModel: (model: string, connection?: string) =>
+      ipcRenderer.invoke(
+        'codefree:test-model',
+        String(model),
+        connection === undefined ? undefined : String(connection),
+      ),
   }),
 );

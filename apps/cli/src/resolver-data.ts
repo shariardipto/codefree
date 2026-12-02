@@ -205,7 +205,10 @@ export async function loadResolverData(
                     on: e.on,
                   })),
                 }
-              : { kind: 'auto' as const },
+              : {
+                  kind: 'auto' as const,
+                  ...(doc.routing.strategy ? { strategy: doc.routing.strategy } : {}),
+                },
         }
       : {}),
     ...(typeof preferred === 'string' ? { defaultProfile: preferred } : {}),

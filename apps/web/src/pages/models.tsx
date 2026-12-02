@@ -11,6 +11,7 @@ import { useChange, useSettings } from '../app/state.js';
 import { Button, Field, Notice, Page, Panel } from '../components/ui.js';
 import { type CatalogProvider, FREE_LABEL, freeModels } from '../lib/catalog.js';
 import { problemText, refreshLists } from '../lib/settings.js';
+import { BudgetPanel, FreeModelsTable, StrategyPanel } from './models-table.js';
 import { useCatalog } from './providers.js';
 
 export function ModelsPage() {
@@ -185,6 +186,9 @@ export function ModelsPage() {
           </ol>
         )}
       </Panel>
+      {routing.mode === 'auto' && <StrategyPanel />}
+      <BudgetPanel />
+      <FreeModelsTable />
       {inUse ? (
         <Notice>
           In use: <strong>{inUse.model}</strong>, as codefree/{profileName}. Tools you set up use it.

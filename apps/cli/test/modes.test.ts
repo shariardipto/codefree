@@ -65,3 +65,29 @@ describe('models mode, enable, disable and order', () => {
     expect(await a.run('chat', 'again', '--model', 'codefree/coding', '--json')).toBe(ExitCode.ok);
   });
 });
+
+describe('models health, test and strategy, and renaming a chain (ADR-050)', () => {
+  it('tests a model with one request, reports its health, sets the strategy and renames a profile', async () => {
+    const d = world.device({ interactive: false, stdin: `${GROQ_KEY}\n` });
+    expect(await d.run('providers', 'add', 'groq', '--key-stdin')).toBe(ExitCode.ok);
+    expect(await d.run('models', 'health', '--json')).toBe(ExitCode.ok);
+    expect(d.io.json<{ models: Array<{ model: string; state: string }> }>().models).toContainEqual(
+      expect.objectContaining({ model: 'qwen-coder', state: 'untested' }),
+    );
+    expect(await d.run('models', 'test', 'groq/qwen-coder', '--json')).toBe(ExitCode.ok);
+    expect(d.io.json()).toMatchObject({ ok: true, provider: 'groq', model: 'qwen-coder' });
+    expect(await d.run('models', 'test', 'nothing-like-this', '--json')).toBe(ExitCode.error);
+
+    expect(await d.run('models', 'strategy', 'speed', '--json')).toBe(ExitCode.ok);
+    expect(d.io.json()).toEqual({ strategy: 'speed' });
+    expect(await d.run('models', 'strategy', '--weights', '0.5,0.1,0.3,0.1', '--json')).toBe(ExitCode.ok);
+    expect(d.io.json()).toEqual({ strategy: { quality: 0.5, speed: 0.1, reliability: 0.3, headroom: 0.1 } });
+    expect(await d.run('models', 'strategy', '--weights', '2,0,0,0')).toBe(ExitCode.usage);
+    expect(await d.run('chat', 'hi', '--model', 'codefree/coding', '--json')).toBe(ExitCode.ok);
+
+    expect(await d.run('profiles', 'add', 'fast', '--model', 'qwen-coder')).toBe(ExitCode.ok);
+    expect(await d.run('profiles', 'rename', 'fast', 'quick', '--json')).toBe(ExitCode.ok);
+    expect(await d.run('profiles', 'list', '--json')).toBe(ExitCode.ok);
+    expect(d.io.json<Array<{ name: string }>>().map((p) => p.name)).toEqual(['quick']);
+  });
+});

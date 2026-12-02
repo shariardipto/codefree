@@ -6,7 +6,14 @@ import { catalogProvider } from '@codefree/catalog';
 import { clientSchema as c } from '@codefree/db/client';
 import { assertUrlAllowed, UrlBlockedError } from '@codefree/gateway-core/server';
 import { PROVIDERS } from '@codefree/registry';
-import { type Connection, keyHint, type ModelEntry, type Profile, type SettingsChange } from '@codefree/sync';
+import {
+  type Connection,
+  keyHint,
+  type ModelEntry,
+  type Profile,
+  type Settings,
+  type SettingsChange,
+} from '@codefree/sync';
 import { desc, eq, gte, like } from 'drizzle-orm';
 import { flag, flagAll, has } from '../args.js';
 import { cachedCatalog, loadCliCatalog, modelEntry } from '../catalog.js';
@@ -24,6 +31,7 @@ import {
   rebuildFromSettings,
   rememberModels,
 } from '../settings-sync.js';
+import { modelHealth, testModel } from '../stats.js';
 import { currentBalances } from '../usage-upload.js';
 import { type Ctx, emit, sessionToken } from './common.js';
 
@@ -336,6 +344,68 @@ export async function models(ctx: Ctx, action?: string, target?: string): Promis
   if (action === 'use') return useModel(ctx, target);
   if (action === 'mode' || action === 'enable' || action === 'disable' || action === 'order')
     return modelMode(ctx, action, ctx.args.positionals.slice(2));
+  if (action === 'health') {
+    const health = await modelHealth(ctx.services);
+    return emit(
+      ctx,
+      health,
+      () =>
+        health.models
+          .map(
+            (m) =>
+              `${m.provider}/${m.model}  ${m.state}${m.until ? ` until ${m.until} (${m.reason})` : ''}${m.ttft_ms ? `  first token ${m.ttft_ms} ms` : ''}`,
+          )
+          .join('\n') || 'No free models yet.',
+    );
+  }
+  if (action === 'test') {
+    if (!target) throw usageError('Usage: codefree models test <model>');
+    const result = await testModel(ctx.services, target);
+    emit(ctx, result, () =>
+      result.ok
+        ? `${result.provider}/${result.model} answered in ${result.latency_ms} ms.`
+        : `${result.model}: ${result.error}`,
+    );
+    if (!result.ok)
+      throw new CliError(result.error ?? 'The model did not answer.', ExitCode.error, 'model_test_failed');
+    return;
+  }
+  if (action === 'strategy') {
+    const weights = flag(ctx.args, 'weights');
+    let strategy: NonNullable<NonNullable<Settings['routing']>['strategy']>;
+    if (weights) {
+      const [quality, speed, reliability, headroom] = weights.split(',').map(Number);
+      const all = [quality, speed, reliability, headroom];
+      if (
+        all.some((w) => w === undefined || !Number.isFinite(w) || w < 0 || w > 1) ||
+        all.every((w) => w === 0)
+      )
+        throw usageError('--weights takes four numbers from 0 to 1: quality,speed,reliability,headroom.');
+      strategy = {
+        quality: quality as number,
+        speed: speed as number,
+        reliability: reliability as number,
+        headroom: headroom as number,
+      };
+    } else if (
+      target === 'balanced' ||
+      target === 'quality' ||
+      target === 'speed' ||
+      target === 'reliability'
+    ) {
+      strategy = target;
+    } else
+      throw usageError(
+        'Usage: codefree models strategy balanced|quality|speed|reliability | --weights q,s,r,h',
+      );
+    await changeSettings(ctx, [{ op: 'set_strategy', strategy }]);
+    return emit(
+      ctx,
+      { strategy },
+      () =>
+        `Auto ranks by ${typeof strategy === 'string' ? strategy : 'your weights'} within each size class.`,
+    );
+  }
   if (action !== undefined && action !== 'list') throw usageError(MODES_USAGE);
   const db = await ctx.services.db();
   const rows = await db.select().from(c.connection);
@@ -457,6 +527,21 @@ export async function profiles(
     return;
   }
   if (!name) throw usageError(`Usage: codefree profiles ${action} <name>`);
+  if (action === 'rename') {
+    // A fallback chain is a pinned profile: renaming keeps its models and order (ADR-050).
+    const to = ctx.args.positionals[3];
+    const { settings } = await cachedSettings(db);
+    const profile = settings.profiles.find((p) => p.name === name);
+    if (!profile || !to) throw usageError('Usage: codefree profiles rename <name> <new name>');
+    const changes: SettingsChange[] = [
+      { op: 'remove_profile', name },
+      { op: 'put_profile', profile: { ...profile, name: to } },
+    ];
+    if (settings.preferences.default_profile === name)
+      changes.push({ op: 'set_preference', name: 'default_profile', value: to });
+    await changeSettings(ctx, changes);
+    return emit(ctx, { profile: to, was: name }, () => `Renamed codefree/${name} to codefree/${to}.`);
+  }
   const [existing] = await db.select().from(c.profile).where(eq(c.profile.name, name));
   if (action === 'add') {
     const mode = flag(ctx.args, 'mode') ?? 'pinned';

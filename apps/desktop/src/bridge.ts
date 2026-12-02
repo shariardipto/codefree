@@ -137,6 +137,17 @@ export class CliBridge {
       : undefined;
   }
 
+  /** Each free model's health on this computer (the CLI's `models health`). */
+  async health(): Promise<unknown> {
+    const answer = await this.call({ kind: 'health' });
+    return answer.status === undefined ? answer : null;
+  }
+
+  /** One short request to a model from this computer. */
+  async testModel(model: string, connection?: string): Promise<unknown> {
+    return this.call({ kind: 'testModel', model, ...(connection ? { connection } : {}) });
+  }
+
   /** The signed catalog the CLI keeps; the page checks its signature again itself. */
   async catalog(): Promise<{ body: string; signature: string } | undefined> {
     const answer = await this.call({ kind: 'catalog' });

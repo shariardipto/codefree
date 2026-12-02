@@ -18,6 +18,7 @@ import { GalleryPage } from '../pages/gallery.js';
 import { HomePage } from '../pages/home.js';
 import { PrivacyPage, TermsPage } from '../pages/legal.js';
 import { ModelsPage } from '../pages/models.js';
+import { ModelDetailPage } from '../pages/models-table.js';
 import { ProfilesPage } from '../pages/profiles.js';
 import { ProvidersPage } from '../pages/providers.js';
 import { SettingsPage } from '../pages/settings.js';
@@ -83,6 +84,11 @@ const providersRoute = createRoute({
 });
 const chatRoute = createRoute({ getParentRoute: () => rootRoute, path: '/chat', component: ChatPage });
 const modelsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/models', component: ModelsPage });
+const modelRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/model',
+  component: ModelDetailPage,
+});
 const usageRoute = createRoute({ getParentRoute: () => rootRoute, path: '/usage', component: UsagePage });
 const profilesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -129,6 +135,7 @@ export const router = createRouter({
     signInRoute,
     providersRoute,
     modelsRoute,
+    modelRoute,
     usageRoute,
     // The website runs no AI (ADR-040): the chat is the desktop app's alone.
     ...(desktopBridge() ? [chatRoute] : []),

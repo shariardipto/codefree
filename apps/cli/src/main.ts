@@ -190,7 +190,8 @@ const gatewayHost: GatewayHost = {
     const gateway = await createLocalGateway(services, { port, uploadUsage: true });
     const server = Bun.serve({ hostname: '127.0.0.1', port, fetch: gateway.handler });
     writeFileSync(pidFile, String(process.pid));
-    const timer = setInterval(() => void gateway.saveHealth(), 5 * 60_000);
+    // Saved every minute: the Models pages show it as each model's health (ADR-050).
+    const timer = setInterval(() => void gateway.saveHealth(), 60_000);
     // Signed in: the account's settings now; after that, only when a request needs them (ADR-042).
     await pullSettings({ services, args: parseArgs([]) }).catch(() => undefined);
     const shutdown = async () => {

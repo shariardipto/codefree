@@ -226,3 +226,15 @@ One key per connection. A second key for a provider is a second connection, and 
 - **Export:** `codefree keys export <file> --yes` writes every key in plain text, readable by the user only, to that file and nowhere else, after a warning. The website never receives keys, so it can't export them.
 - **The local API key for apps:** `codefree apikey` and the desktop app's "API key for apps" panel (show, copy, new key).
 - **CLI:** `codefree keys add|list|test|import|export|cap`.
+
+## Models page (ADR-048, ADR-050)
+
+- **Free models table** (`apps/web/src/pages/models-table.tsx`). It shows every free model of each enabled key: size class, free kind, context, tools, vision, availability, health and the free limits. It has search, provider and size filters, sorting, and a page per model (`/model?id=<connection>/<model>`).
+- **Availability** comes from the server's model list for that key: Available, Not listed, or Not checked, with the time of the list.
+- **Health** is healthy, untested, resting until a time (with the reason), failing, or off.
+  - In the desktop app it's live: the CLI's `models health` reads the gateway's routing state, which is saved every minute.
+  - On the website it's the devices' daily totals, "measured on your devices".
+- **Test** (desktop app, and `codefree models test <model>` in the CLI) sends one short request from the device, which uses a little free quota.
+- **Strategy:** Auto ranks within each size class by balanced, quality, speed or reliability, or by the user's own weights (`routing.strategy`; `codefree models strategy`).
+- **Fallback chains** are pinned profiles, which can be created, reordered and renamed (`codefree profiles rename`).
+- **The month's free-token budget** adds up published monthly quotas, and daily quotas times 30. A provider-wide quota counts once per key, and the page says how many models publish no quota.

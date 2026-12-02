@@ -81,7 +81,7 @@ export interface Alias {
 
 /** How the default route picks models (ADR-048): every free model best first, or the user's list in order. */
 export type ModelMode =
-  | { kind: 'auto' }
+  | { kind: 'auto'; strategy?: Strategy }
   | { kind: 'manual'; entries: Array<{ connectionId: string; model: string; on: boolean }> };
 
 export interface ResolverData {
@@ -114,7 +114,7 @@ function resolveMode(data: ResolverData): Resolution {
   );
   if (upstreams.length === 0)
     throw new GatewayError('invalid_request', 'No free model is connected yet. Connect a provider first.');
-  return { upstreams, policy: { strategy: 'balanced', explore: true, tiered: true } };
+  return { upstreams, policy: { strategy: mode.strategy ?? 'balanced', explore: true, tiered: true } };
 }
 
 const isModeName = (data: ResolverData, name: string) =>

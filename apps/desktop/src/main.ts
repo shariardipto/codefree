@@ -170,6 +170,15 @@ async function start(): Promise<void> {
     if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
     return (await bridge.apiKey(rotate === true)) ?? null;
   });
+  ipcMain.handle('codefree:health', async (event) => {
+    if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
+    return bridge.health();
+  });
+  ipcMain.handle('codefree:test-model', async (event, model: unknown, connection: unknown) => {
+    if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');
+    if (typeof model !== 'string' || model.length > 300) throw new Error('Not a model.');
+    return bridge.testModel(model, typeof connection === 'string' ? connection : undefined);
+  });
   let signingIn: Promise<SignInStart> | undefined;
   ipcMain.handle('codefree:sign-in', async (event): Promise<SignInStart> => {
     if (!isAppUrl(event.senderFrame?.url)) throw new Error('Only the app may ask.');

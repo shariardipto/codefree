@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Profiles (doc/07-clients.md, dashboard): named model lists tools ask for as codefree/<name>. Pinned profiles try
 // their models in order; auto picks among your connections. Models picks the default profile's model.
-import type { Profile } from '@codefree/sync';
+
+import type { Profile, SettingsChange } from '@codefree/sync';
+import { IconButton } from '@codefree/ui';
 import { type FormEvent, useState } from 'react';
 import { useChange, useSettings } from '../app/state.js';
 import { Button, Field, Notice, Page, Panel } from '../components/ui.js';
@@ -17,6 +19,14 @@ export function ProfilesPage() {
   const [busy, setBusy] = useState(false);
   const profiles = settings.data?.settings.profiles ?? [];
 
+  const [renames, setRenames] = useState<Record<string, string>>({});
+  /** A chain with one model moved up or down. */
+  const moved = (p: Profile, at: number, by: number): Profile => {
+    const models = [...p.models];
+    const [m] = models.splice(at, 1);
+    if (m) models.splice(Math.max(0, Math.min(models.length, at + by)), 0, m);
+    return { ...p, models };
+  };
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -49,18 +59,77 @@ export function ProfilesPage() {
         ) : (
           <ul className="flex flex-col gap-2">
             {profiles.map((p) => (
-              <li key={p.name} className="flex items-center justify-between gap-2">
+              <li
+                key={p.name}
+                className="flex flex-col gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-800"
+              >
                 <span>
-                  <code>codefree/{p.name}</code> · {p.mode} ·{' '}
-                  {p.models.map((m) => m.model).join(' → ') || 'every model'}
+                  <code>codefree/{p.name}</code> · {p.mode === 'pinned' ? 'fallback chain' : 'auto'}
                 </span>
-                <Button
-                  variant="danger"
-                  disabled={busy}
-                  onClick={() => void run(() => change([{ op: 'remove_profile', name: p.name }]))}
+                {p.mode === 'pinned' && (
+                  <ol className="cf-list" aria-label={`Order of codefree/${p.name}`}>
+                    {p.models.map((m, i) => (
+                      <li
+                        key={`${m.model}/${m.connection_id ?? ''}`}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <code>{m.model}</code>
+                        <span className="flex gap-1">
+                          <IconButton
+                            label={`Move ${m.model} up in ${p.name}`}
+                            disabled={busy || i === 0}
+                            onClick={() =>
+                              void run(() => change([{ op: 'put_profile', profile: moved(p, i, -1) }]))
+                            }
+                          >
+                            ↑
+                          </IconButton>
+                          <IconButton
+                            label={`Move ${m.model} down in ${p.name}`}
+                            disabled={busy || i === p.models.length - 1}
+                            onClick={() =>
+                              void run(() => change([{ op: 'put_profile', profile: moved(p, i, 1) }]))
+                            }
+                          >
+                            ↓
+                          </IconButton>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                <form
+                  className="flex flex-wrap items-end gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const to = (renames[p.name] ?? '').trim();
+                    if (!to || to === p.name) return;
+                    // A rename keeps the models and their order; the default profile follows it.
+                    const changes: SettingsChange[] = [
+                      { op: 'remove_profile', name: p.name },
+                      { op: 'put_profile', profile: { ...p, name: to } },
+                    ];
+                    if (settings.data?.settings.preferences.default_profile === p.name)
+                      changes.push({ op: 'set_preference', name: 'default_profile', value: to });
+                    void run(() => change(changes));
+                  }}
                 >
-                  Remove
-                </Button>
+                  <Field
+                    label={`New name for ${p.name}`}
+                    value={renames[p.name] ?? ''}
+                    onChange={(e) => setRenames({ ...renames, [p.name]: e.target.value })}
+                  />
+                  <Button variant="secondary" type="submit" disabled={busy}>
+                    Rename
+                  </Button>
+                  <Button
+                    variant="danger"
+                    disabled={busy}
+                    onClick={() => void run(() => change([{ op: 'remove_profile', name: p.name }]))}
+                  >
+                    Remove
+                  </Button>
+                </form>
               </li>
             ))}
           </ul>

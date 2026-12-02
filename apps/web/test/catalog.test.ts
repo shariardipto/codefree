@@ -100,3 +100,46 @@ describe('free and paid models', () => {
     expect(freeModels(undefined, ['a'])).toEqual([]);
   });
 });
+
+describe('the month’s free-token budget (ADR-050)', () => {
+  it('counts monthly quotas, daily ones times 30, a provider-wide quota once per key, and says what it skips', async () => {
+    const { freeRows, monthlyBudget } = await import('../src/pages/models-table.js');
+    const free = { source: ['https://example.com/free'], checked: '2026-12-02' };
+    const groq = provider('groq', {
+      free: {
+        kind: 'plan',
+        rule: 'all',
+        billing_note: 'Keep billing off.',
+        model_limits: { a: { tpd: 100 }, b: { tokens_per_month: 5000 } },
+        ...free,
+      },
+      models: [
+        { id: 'a', free: 'plan' },
+        { id: 'b', free: 'plan' },
+        { id: 'c', free: 'plan' },
+      ],
+    });
+    const router = provider('openrouter', {
+      free: { kind: 'model', rule: 'named', ids: ['*'], limits: { tpd: 10 }, ...free },
+      models: [
+        { id: 'x', free: 'model' },
+        { id: 'y', free: 'model' },
+      ],
+    });
+    const settings = {
+      format: 1 as const,
+      connections: [
+        { id: 'g', provider: 'groq', label: 'Groq', enabled: true },
+        { id: 'o', provider: 'openrouter', label: 'OpenRouter', enabled: true },
+      ],
+      profiles: [],
+      aliases: [],
+      mcp_servers: [],
+      preferences: {},
+    };
+    const rows = freeRows(settings, [groq, router], {});
+    expect(rows).toHaveLength(5);
+    // a: 100 × 30, b: 5000, c: none published; OpenRouter's 10 a day once for its key: 300.
+    expect(monthlyBudget(rows)).toEqual({ tokens: 3000 + 5000 + 300, unknown: 1 });
+  });
+});

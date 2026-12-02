@@ -242,6 +242,68 @@ describe('the dashboard', () => {
       .toBe('auto');
   });
 
+  it('lists every free model with its availability and health, sets the strategy, shows the budget and a model page', async () => {
+    const served = parseCatalog(await (await fetch(`${world.origin}/catalog/v1/catalog.json`)).text());
+    if (!served) throw new Error('no catalog');
+    world.deps.freeList = async () => freeListOf(served);
+    world.deps.fetch = (async () => Response.json({ data: [{ id: 'qwen-coder' }] })) as typeof fetch;
+    try {
+      await nav('Models');
+      const table = page.getByRole('region', { name: 'Free models' });
+      await page.getByRole('button', { name: "Refresh Groq's models" }).click();
+      await table.getByRole('row').filter({ hasText: 'qwen-coder' }).getByText('Available').waitFor();
+      await table.getByRole('row').filter({ hasText: 'llama-3.1-8b-free' }).getByText('Not listed').waitFor();
+      await table.getByRole('row').filter({ hasText: 'qwen-coder' }).getByText('untested').waitFor();
+      expect(await table.getByRole('row').filter({ hasText: 'llama-3.3-70b' }).count()).toBe(0); // paid: hidden
+
+      await page.getByLabel('Auto ranks within each size class by').selectOption('speed');
+      await expect
+        .poll(
+          async () =>
+            (JSON.parse((await settingsRow())?.document ?? '{}') as { routing?: { strategy?: string } })
+              .routing?.strategy,
+        )
+        .toBe('speed');
+      await page
+        .getByRole('region', { name: "This month's free tokens" })
+        .getByText('tokens a month', { exact: false })
+        .waitFor();
+      await expectAccessible('models table');
+
+      await table.getByRole('link', { name: 'qwen-coder' }).click();
+      await heading('qwen-coder').waitFor();
+      await page.getByText('Free: Free plan').waitFor();
+      await page.getByText('Available: available', { exact: false }).waitFor();
+      await expectAccessible('model page');
+    } finally {
+      world.deps.freeList = undefined;
+      world.deps.fetch = undefined;
+    }
+  });
+
+  it('creates, reorders and renames a fallback chain', async () => {
+    await nav('Profiles');
+    await page.getByLabel('Name', { exact: true }).fill('chain');
+    await page.getByLabel('Models').fill('qwen-coder llama-3.1-8b-free');
+    await page.getByRole('button', { name: 'Save profile' }).click();
+    const order = page.getByRole('list', { name: 'Order of codefree/chain' });
+    await order.getByRole('listitem').first().waitFor();
+    await page.getByRole('button', { name: 'Move qwen-coder down in chain' }).click();
+    await expect
+      .poll(async () => order.getByRole('listitem').first().textContent())
+      .toContain('llama-3.1-8b-free');
+    await page.getByLabel('New name for chain').fill('chain-two');
+    await page.getByRole('button', { name: 'Rename' }).click();
+    await page.getByText('codefree/chain-two').waitFor();
+    const doc = JSON.parse((await settingsRow())?.document ?? '{}') as {
+      profiles: Array<{ name: string; models: Array<{ model: string }> }>;
+    };
+    expect(doc.profiles.find((x) => x.name === 'chain-two')?.models.map((m) => m.model)).toEqual([
+      'llama-3.1-8b-free',
+      'qwen-coder',
+    ]);
+  });
+
   it('shows usage: what devices uploaded, and what a provider says is left', async () => {
     const [user] = await world.deps.db.select().from(serverSchema.user);
     const today = new Date().toISOString().slice(0, 10);
@@ -255,6 +317,8 @@ describe('the dashboard', () => {
       version: 1,
       updatedAt: Date.now(),
     });
+    // The Models page read the usage before these totals existed: a fresh load reads them again.
+    await page.reload();
     await nav('Usage');
     await page.getByText('3 requests, 1,200 tokens in and 300 out.').waitFor();
     await page.getByText('openrouter: 4.5 USD left').waitFor();
@@ -263,7 +327,7 @@ describe('the dashboard', () => {
 
   it('builds a profile', async () => {
     await nav('Profiles');
-    await page.getByLabel('Name').fill('fast');
+    await page.getByLabel('Name', { exact: true }).fill('fast');
     await page.getByLabel('Models').fill('llama-3.3-70b, qwen-coder');
     await page.getByRole('button', { name: 'Save profile' }).click();
     await page.getByText('codefree/fast').waitFor();

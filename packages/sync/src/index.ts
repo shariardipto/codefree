@@ -38,6 +38,7 @@ export {
   type SettingsProblem,
   SettingsSchema,
   type SettingsStore,
+  StrategySchema,
   settingsBytes,
   updateSettings,
 } from './settings.js';

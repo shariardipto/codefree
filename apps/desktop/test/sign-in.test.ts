@@ -231,6 +231,15 @@ describe.skipIf(noDisplay)('desktop sign-in through the CLI', () => {
       })
       .toEqual([expect.objectContaining({ name: 'coding', models: ['echo-model'] })]);
 
+    // The Models table's Test: one short request from this computer, through the app's CLI (ADR-050).
+    const row = page
+      .getByRole('region', { name: 'Free models' })
+      .getByRole('row')
+      .filter({ hasText: 'echo-model' });
+    await row.getByRole('button', { name: 'Test' }).click();
+    await row.getByText(/Answered in/).waitFor({ timeout: 30_000 });
+    await page.getByText('Health is live from this computer.').waitFor();
+
     // Chat with it, from this computer to the model server, through the app and the local gateway.
     await main.getByRole('link', { name: 'Chat', exact: true }).click();
     await page.getByLabel('Model').selectOption('codefree/coding');

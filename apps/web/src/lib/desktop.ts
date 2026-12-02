@@ -18,6 +18,25 @@ export interface DesktopBridge {
   signIn(): Promise<DesktopSignIn>;
   /** The local API key for apps (ADR-050), or null signed out; `rotate` replaces it. Desktop app only. */
   apiKey?(rotate?: boolean): Promise<{ base_url: string; key: string } | null>;
+  /** Each free model's health on this computer (ADR-050). Desktop app only. */
+  health?(): Promise<{ saved_at: string | null; models: ModelHealth[] } | null>;
+  /** One short request to a model from this computer. Desktop app only. */
+  testModel?(
+    model: string,
+    connection?: string,
+  ): Promise<{ ok: boolean; model: string; latency_ms?: number; error?: string }>;
+}
+
+export interface ModelHealth {
+  connection: string;
+  provider: string;
+  model: string;
+  state: 'healthy' | 'untested' | 'resting' | 'failing' | 'off';
+  until?: string;
+  reason?: string;
+  successes: number;
+  failures: number;
+  ttft_ms?: number;
 }
 
 /** The desktop app's bridge, or null in a browser. */

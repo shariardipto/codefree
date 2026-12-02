@@ -893,7 +893,7 @@ Every free model on every client, with a full local control center (ADR-045 to A
   - **Where:** in the desktop app, on the website (checks through the server's list call), and in the CLI (`codefree keys add|list|test|import|export|cap`)
 - **Done:** tests cover each action, and the export is written only where the user picked.
 
-### P6-12 [ ] Models: availability, health, scores, strategies and chains
+### P6-12 [x] Models: availability, health, scores, strategies and chains
 
 - **Read:** 04-gateway (strategy, health); 14-decisions (ADR-048, ADR-050).
 - **Make:**
